@@ -42,10 +42,12 @@ There is no sign-in yet, so the API only listens on your own machine. Do not exp
 
 ## Sources
 
-The business directory, company websites, the GLEIF register, GDELT news and SEC filings work without keys. For wider
-news and web search, set
-`BRAVE_SEARCH_API_KEY` in `.env`. Set `RESEARCH_USER_AGENT` to include a contact address, which
-SEC EDGAR asks for. Restart the API and worker after changing `.env`.
+The business directory, news, company websites, the GLEIF register and SEC filings work without keys.
+The worker reads news every 15 minutes and matches it to every company in your verticals. Its first
+start reads 30 days of past news in about 5 minutes on a fast connection, a download of about 4 GB; lower
+`NEWS_HISTORY_DAYS` in `.env` to read less. For wider web search, set `BRAVE_SEARCH_API_KEY`. Set
+`RESEARCH_USER_AGENT` to include a contact address, which SEC EDGAR asks for. Restart the API and
+worker after changing `.env`.
 
 To try the engine alone:
 

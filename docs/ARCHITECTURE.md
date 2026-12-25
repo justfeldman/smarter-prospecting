@@ -1,6 +1,6 @@
 # Architecture
 
-Status: milestones 1 to 4 are built, except that news search has not been proven on live articles. Items under [Open decisions](#open-decisions) are not settled.
+Status: milestones 1 to 5 are built. Items under [Open decisions](#open-decisions) are not settled.
 
 ## 1. System overview
 
@@ -72,6 +72,8 @@ overwrite pipeline stage, owner or next step.
 | LeadClassification | A person overruling the rules | target, large, non-target, needs review | Built |
 | OwnershipCheck / OwnershipEvidence | Who owns a company, from one look at the sources | independent, part of a group or unknown; parent, confidence, quotes, URLs, retrieval dates, status of each source | Built |
 | OwnershipCorrection | A person overruling the checks | ownership, parent, note, date. Only ever added to | Built |
+| NewsArticle / NewsFinding | An article that names a company, and what it reports | headline, link, publication or first-seen date, excerpt; category, confidence | Built |
+| NewsSource | How far a news source has been read | from, until, last error | Built |
 | Company | Researched profile | name, industry, headquarters, ownership, website, primary bank | Built |
 | FinancialPeriod | One fiscal year | revenue, EBITDA, debt, cash, interest expense, employees | Built |
 | Prospect | Pipeline state | company, vertical, stage and every stage reached. Fit score, owner and next step for samples only | Built |
@@ -126,7 +128,7 @@ Rules:
 | Source | Credentials | Provides |
 |---|---|---|
 | Company website | None | Home, about and news pages, plus up to six linked articles |
-| GDELT news | None | News from the last three months, with the text of each article where allowed |
+| News feeds and GDELT | None | Articles the worker already read in bulk and found to name the company |
 | News and web search | `BRAVE_SEARCH_API_KEY` | News, acquisitions, expansion, financing, appointments |
 | SEC EDGAR | None (contact address requested) | Form 8-K reports from the past two years |
 | Sample sources | None | Bundled fictional evidence, for the fictional companies only |
@@ -156,6 +158,30 @@ No list of well-known names is kept, because real companies do not belong in the
 private or foreign groups with a small local office are therefore missed until someone reclassifies
 them. A single shared word with a listed company only leads to review.
 
+### News
+
+News is read once and compared with every company in every vertical, pursued or not. Searching for
+each company separately does not work without a key: GDELT limits its search to one request in five
+seconds and asks heavier users to read its bulk files.
+
+- `smarter_research/news/sources.py` reads trade publications and press releases through their own
+  feeds, which state publication dates, and GDELT's bulk list of world news, which only states when
+  an article was first seen. That date is always labelled as such.
+- The worker reads new items every 15 minutes, after any research. The first start goes back
+  `NEWS_HISTORY_DAYS` (30 unless set; GDELT keeps about 90), roughly seven seconds a day of news.
+- `news/watchlist.py` decides which companies an article may be about. Ordinary words such as
+  "Summit" need the company's own town in the text, common two-word names need the region, and an
+  article about "Osprey" is not credited to "Osprey Canada". Some real news is missed as a result.
+- The article is opened, where its site allows, for its date and the sentences naming the company.
+- The same rules as research read the articles. A headline or sentence must name the company to
+  become a finding; other articles are listed as mentions.
+- Each source shows the period it was really read for and its last error. A failed read starts
+  again from the same place, so nothing is skipped silently.
+- Research runs and ownership checks use the stored articles too.
+
+To add a source, add a `NewsSource` to `news_sources()`. Sites that refuse automated readers are left
+alone. A company added by hand is followed from then on; earlier world news is not read again.
+
 ### Who owns it?
 
 Ownership is a fact about the company. Whether to pursue it is a banking decision. They are stored
@@ -170,7 +196,7 @@ apart, and ownership never changes a lead's classification, hides it or removes 
 - Finding no parent is never evidence of independence. Neither is "independent brokerage", which
   means independent of insurers, nor "Canadian-owned" or "privately held".
 - `research/` collects through `ownership_collectors()`: the website's home, about, team and
-  acquisition pages with their footers, the global register of legal entities (GLEIF), news (GDELT)
+  acquisition pages with their footers, the global register of legal entities (GLEIF), stored news
   and, with a key, one Brave search. To connect another source, add a `Collector` to that list.
 - `smarter_ai/ownership.py` reads the text with fixed rules. Every conclusion quotes a sentence that
   is checked against the collected source before it is stored.
@@ -244,7 +270,7 @@ a proxy, name resolution is the proxy's, so the proxy must enforce its own rules
 | Charts | Small in-house components | Current charts are simple bars; revisit at Peer Analysis |
 | Job queue | PostgreSQL | No second service to run |
 | Lead source | City of Mississauga open data | Free, licensed for this, has industry codes and size |
-| Search provider | GDELT without a key; Brave Search optional | Free to start. Brave covers more |
+| News | Read in bulk and matched to every company; Brave Search optional | Free, no key, covers leads nobody has researched yet |
 | Analysis | Fixed rules that quote sources | Works without an AI provider and cannot invent text |
 | Ownership | Stored per company, apart from lead classification | A fact and a banking decision change for different reasons |
 | Corporate records | GLEIF register | Free, official and states parents. Wikidata was rejected: its rules for robots exclude the API |
@@ -272,7 +298,7 @@ a proxy, name resolution is the proxy's, so the proxy must enforce its own rules
 2. **Live Research (done):** research engine, job queue, database, API and the Live Research section.
 3. **Verticals, Lead Finder and news (built).**
 4. **Ownership (built):** who owns each company, with evidence and corrections.
-5. **Live news:** confirm news search on live articles.
+5. **Live news (built):** feeds and world news matched to every lead and prospect.
 6. **Peer Analysis and Qualification.**
 7. **Key Contacts and Outreach Email.**
 8. **Production:** authentication, AI analysis and hosting.

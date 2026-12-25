@@ -10,6 +10,8 @@ import { control, Field } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { StatStrip } from "@/components/ui/stat-strip";
 import { Tag } from "@/components/ui/tag";
+import { formatDate } from "@/lib/format";
+import { CATEGORY_LABELS } from "@/lib/research";
 import { OWNERSHIP_LABELS, summariseOwnership } from "@/lib/ownership";
 import { errorMessage, researchApi } from "@/lib/research-api";
 import {
@@ -114,6 +116,7 @@ function LeadRow({
           {lead.isIdealSize && lead.classification === "target" && (
             <Tag tone="accent">Ideal size</Tag>
           )}
+          {lead.trigger && <Tag tone="accent">Reason to call</Tag>}
           {lead.isNew && <Tag tone="accent">New this week</Tag>}
           {lead.status !== "new" && (
             <Tag tone={lead.status === "being_worked" ? "notice" : "neutral"}>
@@ -166,6 +169,16 @@ function LeadRow({
           </select>
           <span>{lead.classificationReason}</span>
         </div>
+        {lead.trigger && (
+          <p className="mt-1.5 break-words">
+            {lead.trigger.statement}
+            <span className="block text-xs text-muted">
+              {CATEGORY_LABELS[lead.trigger.category]} ·{" "}
+              {formatDate(lead.trigger.happenedOn, "long")}. Sources are on the
+              vertical&rsquo;s dashboard
+            </span>
+          </p>
+        )}
         <details className="group mt-1">
           <summary className="inline-flex min-h-10 cursor-pointer items-center text-xs text-muted sm:min-h-8">
             <span className="mr-1.5 group-open:rotate-90" aria-hidden>

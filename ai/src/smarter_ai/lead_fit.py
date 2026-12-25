@@ -11,9 +11,7 @@ from collections.abc import Iterable, Sequence
 from enum import StrEnum
 
 from pydantic import BaseModel
-from smarter_research.names import core_name
-
-from smarter_ai.rules import GENERIC_NAME_WORDS
+from smarter_research.names import GENERIC_NAME_WORDS, core_name
 
 
 class Classification(StrEnum):

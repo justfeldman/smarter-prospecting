@@ -5,6 +5,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import psycopg
@@ -13,11 +14,16 @@ from smarter_ai.rules import RuleBasedAnalyzer
 from smarter_ai.schema import Analyzer, reject_unsupported
 from smarter_research import engine
 from smarter_research.collectors.base import Collector, SourceUnavailable
+from smarter_research.collectors.stored_news import StoredNewsCollector
 from smarter_research.directories import listed, mississauga
+from smarter_research.http import PublicWebFetcher
+from smarter_research.news.sources import Match, NewsSource, complete, news_sources
+from smarter_research.news.watchlist import Watchlist
 from smarter_research.schema import SourceFinished, SourceStarted, SourceStatus, Subject
 
 from smarter_backend import repository as repo
-from smarter_backend.settings import database_url
+from smarter_backend.contracts import NewsSourceOut
+from smarter_backend.settings import database_url, news_history_days
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +31,7 @@ POLL_SECONDS = 1.0
 HEARTBEAT_SECONDS = 15
 DIRECTORY_MAX_AGE_DAYS = 7
 DIRECTORY_CHECK_SECONDS = 3600
+NEWS_EVERY_MINUTES = 15
 NO_SOURCES = "No source could be read, so nothing is known yet. See each source for the reason."
 
 CollectorFactory = Callable[[Subject], Sequence[Collector]]
@@ -56,7 +63,7 @@ def _heartbeat(url: str, run_id: UUID, attempt: int) -> Iterator[None]:
 
 def work_once(
     url: str,
-    collectors_for: CollectorFactory = engine.collectors_for,
+    collectors_for: CollectorFactory | None = None,
     analyzer: Analyzer | None = None,
 ) -> bool:
     """Process one run. Returns False when the queue is empty."""
@@ -70,7 +77,12 @@ def work_once(
         run = repo.ClaimedRun(conn, run_id, attempt)
         try:
             with _heartbeat(url, run_id, attempt):
-                _research(run, subject, collectors_for(subject), analyzer)
+                if collectors_for:
+                    collectors = collectors_for(subject)
+                else:
+                    news = repo.stored_news(conn, repo.company_key(conn, subject.slug))
+                    collectors = engine.collectors_for(subject, news)
+                _research(run, subject, collectors, analyzer)
         except repo.LostRun:
             logger.warning("Run %s was taken over by another worker", run_id)
         except psycopg.Error:
@@ -107,7 +119,8 @@ def check_ownership_once(url: str, collectors: Sequence[Collector]) -> bool:
         claimed = repo.claim_ownership_check(conn)
         if claimed is None:
             return False
-        check_id, attempt, subject = claimed
+        check_id, attempt, subject, key = claimed
+        collectors = [*collectors, StoredNewsCollector(repo.stored_news(conn, key))]
         try:
             events = [e for e in engine.run(subject, collectors) if isinstance(e, SourceFinished)]
             if not {e.status for e in events} & {SourceStatus.COLLECTED, SourceStatus.EMPTY}:
@@ -130,6 +143,45 @@ def check_ownership_once(url: str, collectors: Sequence[Collector]) -> bool:
                 conn, check_id, attempt, "The check failed unexpectedly. Try again."
             )
     return True
+
+
+def read_news_once(url: str, sources: Sequence[NewsSource], fetcher: PublicWebFetcher) -> bool:
+    """Read the next part of one news source. Returns False when all are up to date."""
+    with repo.connect(url) as conn:
+        conn.autocommit = True
+        companies = repo.watched_companies(conn)
+        if not companies:
+            return False
+        progress = repo.news_progress(conn)
+        now = datetime.now(UTC)
+        source = next((s for s in sources if _is_due(progress.get(s.name), now)), None)
+        if source is None:
+            return False
+        read = progress.get(source.name)
+        since = read.read_until if read else now - timedelta(days=news_history_days())
+        try:
+            batch = source.read(since, Watchlist(companies))
+        except SourceUnavailable as error:
+            logger.warning("%s: %s", source.label, error)
+            repo.fail_news(conn, source.name, source.label, since, str(error))
+            return True
+        known = repo.known_articles(conn, batch.matches)
+        names = {company.key: company.name for company in companies}
+        new = [
+            Match(key, complete(article, names[key], fetcher))
+            for key, article in batch.matches
+            if (key, article.url) not in known
+        ]
+        repo.save_news(conn, source.name, source.label, batch._replace(matches=new), companies)
+        if new:
+            logger.info("%s: %s new articles name a company", source.label, len(new))
+    return True
+
+
+def _is_due(read: NewsSourceOut | None, now: datetime) -> bool:
+    if read is None or (read.is_behind and read.error is None):
+        return True
+    return now - read.checked_at > timedelta(minutes=NEWS_EVERY_MINUTES)
 
 
 def refresh_directories(url: str) -> None:
@@ -155,6 +207,7 @@ def main() -> None:
     logger.info("Worker ready")
     next_directory_check = 0.0
     ownership_sources = engine.ownership_collectors()
+    news, fetcher = news_sources(), PublicWebFetcher()
     while True:
         try:
             if time.monotonic() >= next_directory_check:
@@ -165,8 +218,12 @@ def main() -> None:
         except psycopg.Error:
             logger.exception("The directory could not be saved")
         try:
-            # Research someone asked for comes before ownership checks, which queue by the hundred.
-            worked = work_once(url) or check_ownership_once(url, ownership_sources)
+            # Research someone asked for comes first, ownership checks queue by the hundred.
+            worked = (
+                work_once(url)
+                or read_news_once(url, news, fetcher)
+                or check_ownership_once(url, ownership_sources)
+            )
         except psycopg.Error:
             logger.exception("Database problem; retrying")
             worked = False

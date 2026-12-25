@@ -1,7 +1,7 @@
 import "server-only";
 import { BACKEND_URL } from "@/lib/backend-url";
 import type { Prospect } from "@/types";
-import type { Lead, PursuedCompany, Vertical } from "@/types/verticals";
+import type { Lead, News, PursuedCompany, Vertical } from "@/types/verticals";
 
 /** Only what a directory or the person who added it stated is known. */
 function toProspect(company: PursuedCompany): Prospect {
@@ -61,6 +61,11 @@ export const listVerticals = () => load<Vertical[]>("/verticals");
 export const listPursued = () => load<PursuedCompany[]>("/prospects");
 export const listLeads = (vertical: string) =>
   load<Lead[]>(`/verticals/${encodeURIComponent(vertical)}/leads`);
+
+export const getVerticalNews = (vertical: string) =>
+  load<News>(`/verticals/${encodeURIComponent(vertical)}/news`);
+export const getProspectNews = (slug: string) =>
+  load<News>(`/prospects/${encodeURIComponent(slug)}/news`);
 
 export async function getAddedProspect(slug: string): Promise<Prospect | null> {
   const response = await get(`/prospects/${encodeURIComponent(slug)}`);

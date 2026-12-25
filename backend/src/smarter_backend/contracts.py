@@ -164,6 +164,18 @@ class VerticalOut(ApiModel):
     directory_updated_at: datetime | None
 
 
+class NewsSourceOut(ApiModel):
+    """How far a source has been read. Outside that, silence means nothing."""
+
+    source: str
+    label: str
+    read_from: datetime
+    read_until: datetime
+    is_behind: bool
+    checked_at: datetime
+    error: str | None
+
+
 class LeadOut(ApiModel):
     id: UUID
     name: str
@@ -184,6 +196,7 @@ class LeadOut(ApiModel):
     hidden_by: HiddenBy | None
     is_ideal_size: bool
     ownership: OwnershipOut
+    trigger: Trigger | None
 
 
 class LeadClassification(ApiModel):
@@ -244,6 +257,20 @@ class FindingOut(ApiModel):
     def possible_relevance(self) -> str | None:
         """An inference about the category, not a reported fact."""
         return POSSIBLE_RELEVANCE.get(self.category)
+
+
+class CompanyNews(ApiModel):
+    name: str
+    # Set once the company is a prospect.
+    company_slug: str | None
+    findings: list[FindingOut]
+    # Articles that name the company and report nothing we recognise.
+    mentions: list[EvidenceOut]
+
+
+class NewsOut(ApiModel):
+    companies: list[CompanyNews]
+    sources: list[NewsSourceOut]
 
 
 class RunDetail(RunSummary):

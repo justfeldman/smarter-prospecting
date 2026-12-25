@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Sequence
+from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -16,16 +17,22 @@ from smarter_ai.lead_fit import (
     public_key,
 )
 from smarter_ai.ownership import Ownership, OwnershipConclusion
+from smarter_ai.rules import RuleBasedAnalyzer
 from smarter_ai.schema import Finding
 from smarter_research.collectors.base import Collector
 from smarter_research.directories.mississauga import DirectoryBusiness
+from smarter_research.news.sources import Match, NewsBatch
+from smarter_research.news.watchlist import Company
 from smarter_research.schema import Evidence, SourceFinished, SourceStatus, Subject
 
 from smarter_backend.contracts import (
+    CompanyNews,
     EvidenceOut,
     FindingOut,
     LeadOut,
     NewCompany,
+    NewsOut,
+    NewsSourceOut,
     OwnershipCorrection,
     OwnershipOut,
     ProspectOut,
@@ -69,6 +76,7 @@ LISTED = """
 """
 # How ownership names a company. See 005_ownership.sql.
 BUSINESS_KEY = "'directory:' || b.directory || ':' || b.match_key"
+COMPANY_KEY = f"coalesce({BUSINESS_KEY}, 'company:' || c.id)"
 IS_NEW = "(NOT b.is_baseline AND b.first_seen_at > now() - interval '7 days')"
 
 
@@ -80,8 +88,12 @@ def list_verticals(conn: Connection) -> list[VerticalOut]:
             SELECT DISTINCT ON (company_id) id, company_id FROM research_runs
             WHERE status = 'completed' ORDER BY company_id, created_at DESC),
         news AS (
-            SELECT l.company_id, r.category FROM latest_runs l
-            JOIN reasons_to_call r ON r.run_id = l.id),
+            -- A run and the bulk news can report the same thing.
+            SELECT DISTINCT p.company_id, r.category, lower(r.statement) FROM prospects p
+            JOIN companies c ON c.id = p.company_id
+            LEFT JOIN businesses b ON b.id = p.business_id
+            LEFT JOIN latest_runs l ON l.company_id = c.id
+            JOIN reasons_to_call r ON r.run_id = l.id OR r.subject_key = {COMPANY_KEY}),
         pursued AS (
             SELECT p.vertical_id, count(*) AS prospects,
                    count(r.id) AS researched,
@@ -136,6 +148,8 @@ def list_leads(conn: Connection, vertical: str) -> list[LeadOut] | None:
                b.min_employees, b.address, b.phone, b.website, b.location_count,
                {IS_NEW} AS is_new, c.slug AS company_slug, m.classification AS manual,
                {BUSINESS_KEY} AS subject_key,
+               (SELECT to_jsonb(r) FROM reasons_to_call r WHERE r.subject_key = {BUSINESS_KEY}
+                ORDER BY r.happened_on DESC LIMIT 1) AS trigger,
                CASE WHEN p.company_id IS NOT NULL THEN 'prospect'
                     ELSE coalesce(d.decision, 'new') END AS status
         FROM verticals v
@@ -296,7 +310,7 @@ def pursue_lead(conn: Connection, vertical: str, business_id: UUID) -> ProspectO
         "old": f"company:{company['id']}",
         "new": f"directory:{lead['directory']}:{lead['match_key']}",
     }
-    for table in ("ownership_checks", "ownership_corrections"):
+    for table in ("ownership_checks", "ownership_corrections", "news_articles", "news_findings"):
         conn.execute(
             f"""UPDATE {table} SET subject_key = %(new)s WHERE subject_key = %(old)s
                 AND NOT EXISTS (SELECT FROM {table} WHERE subject_key = %(new)s)""",
@@ -362,7 +376,6 @@ def save_public_companies(conn: Connection, names: list[str]) -> None:
 
 # Prospects
 
-COMPANY_KEY = f"coalesce({BUSINESS_KEY}, 'company:' || c.id)"
 PROSPECT = f"""
     SELECT {COMPANY_KEY} AS subject_key, c.slug, c.name, c.website, c.ticker, c.location,
            c.industry, c.phone, c.employee_range,
@@ -378,7 +391,8 @@ PROSPECT = f"""
         ORDER BY created_at DESC LIMIT 1) run ON true
     LEFT JOIN LATERAL (
         SELECT to_jsonb(r) AS trigger FROM reasons_to_call r
-        WHERE r.run_id = run.id ORDER BY r.happened_on DESC LIMIT 1) t ON true
+        WHERE r.run_id = run.id OR r.subject_key = {COMPANY_KEY}
+        ORDER BY r.happened_on DESC LIMIT 1) t ON true
 """
 
 
@@ -553,7 +567,7 @@ def queue_unchecked_leads(conn: Connection, vertical: str) -> int | None:
     return queue_ownership_checks(conn, [row["key"] for row in rows])
 
 
-def claim_ownership_check(conn: Connection) -> tuple[UUID, int, Subject] | None:
+def claim_ownership_check(conn: Connection) -> tuple[UUID, int, Subject, str] | None:
     """Take the oldest waiting check, or one whose worker has stopped responding."""
     stale = f"started_at < now() - interval '{OWNERSHIP_STALE_MINUTES} minutes'"
     with conn.transaction():
@@ -576,7 +590,7 @@ def claim_ownership_check(conn: Connection) -> tuple[UUID, int, Subject] | None:
     subject = Subject(
         slug=str(row["id"]), name=row["name"], website=row["website"], location=row["location"]
     )
-    return row["id"], row["attempt"], subject
+    return row["id"], row["attempt"], subject, row["subject_key"]
 
 
 def fail_ownership_check(conn: Connection, check_id: UUID, attempt: int, error: str) -> None:
@@ -660,6 +674,213 @@ def complete_ownership_check(
             (done["subject_key"],),
         )
         conn.execute("UPDATE ownership_checks SET is_current = true WHERE id = %s", (check_id,))
+
+
+# News
+
+
+NEWS_WINDOW_DAYS = 180
+
+
+def watched_companies(conn: Connection) -> list[Company]:
+    """Every company in a vertical, pursued or not, and those added by hand."""
+    rows = conn.execute(
+        f"""WITH {LISTED}
+            SELECT DISTINCT ON (key) key, name, location FROM (
+                SELECT {BUSINESS_KEY} AS key, b.name, b.address AS location FROM listed b
+                WHERE EXISTS (SELECT FROM verticals v WHERE b.naics_code = ANY(v.naics_codes))
+                UNION ALL
+                SELECT {COMPANY_KEY}, c.name, c.location FROM companies c
+                JOIN prospects p ON p.company_id = c.id
+                LEFT JOIN businesses b ON b.id = p.business_id
+                WHERE NOT c.is_sample) known
+            ORDER BY key"""
+    )
+    return [Company(row["key"], row["name"], row["location"]) for row in rows]
+
+
+def news_progress(conn: Connection) -> dict[str, NewsSourceOut]:
+    rows = conn.execute("SELECT * FROM news_sources ORDER BY label")
+    return {row["source"]: NewsSourceOut.model_validate(row) for row in rows}
+
+
+def known_articles(conn: Connection, matches: Sequence[Match]) -> set[tuple[str, str]]:
+    rows = conn.execute(
+        "SELECT subject_key, url FROM news_articles WHERE url = ANY(%s)",
+        ([match.article.url for match in matches],),
+    )
+    return {(row["subject_key"], row["url"]) for row in rows}
+
+
+def save_news(
+    conn: Connection, source: str, label: str, batch: NewsBatch, companies: Sequence[Company]
+) -> None:
+    """Store new articles, and rewrite what the news reports about their companies."""
+    named = {company.key: company for company in companies}
+    with conn.transaction():
+        changed = set()
+        for key, article in batch.matches:
+            stored = conn.execute(
+                """INSERT INTO news_articles (subject_key, source, url, title, publisher,
+                       published_on, seen_on, retrieved_at, excerpt)
+                   VALUES (%(key)s, %(source)s, %(url)s, %(title)s, %(publisher)s,
+                       %(published_on)s, %(seen_on)s, %(retrieved_at)s, %(excerpt)s)
+                   ON CONFLICT (subject_key, url) DO NOTHING""",
+                {**article.model_dump(), "key": key, "source": source},
+            )
+            if stored.rowcount:
+                changed.add(key)
+        for key in changed:
+            _analyse_news(conn, named[key])
+        conn.execute(
+            """INSERT INTO news_sources (source, label, read_from, read_until, is_behind)
+               VALUES (%(source)s, %(label)s, %(read_from)s, %(read_until)s, %(is_behind)s)
+               ON CONFLICT (source) DO UPDATE SET label = excluded.label, checked_at = now(),
+                   read_from = least(news_sources.read_from, excluded.read_from),
+                   read_until = excluded.read_until, is_behind = excluded.is_behind,
+                   error = NULL""",
+            {
+                "source": source,
+                "label": label,
+                "read_from": batch.read_from,
+                "read_until": batch.read_until,
+                "is_behind": batch.is_behind,
+            },
+        )
+
+
+def fail_news(conn: Connection, source: str, label: str, since: datetime, error: str) -> None:
+    """The next attempt starts from the same place, so nothing is skipped."""
+    conn.execute(
+        """INSERT INTO news_sources (source, label, read_from, read_until, error)
+           VALUES (%s, %s, %s, %s, %s)
+           ON CONFLICT (source) DO UPDATE SET checked_at = now(), error = excluded.error""",
+        (source, label, since, since, error),
+    )
+
+
+def _analyse_news(conn: Connection, company: Company) -> None:
+    subject = Subject(slug=company.key, name=company.name, location=company.location)
+    findings = RuleBasedAnalyzer().analyze(subject, _articles(conn, company.key))
+    conn.execute("DELETE FROM news_findings WHERE subject_key = %s", (company.key,))
+    for finding in findings:
+        conn.execute(
+            """WITH f AS (
+                   INSERT INTO news_findings (subject_key, category, statement, published_on,
+                                              confidence, confidence_reason)
+                   VALUES (%(key)s, %(category)s, %(statement)s, %(published_on)s,
+                           %(confidence)s, %(confidence_reason)s)
+                   RETURNING id)
+               INSERT INTO news_finding_articles
+               SELECT f.id, a.id FROM f, news_articles a
+               WHERE a.subject_key = %(key)s AND a.url = ANY(%(evidence_urls)s)""",
+            {**finding.model_dump(), "key": company.key},
+        )
+
+
+def _articles(conn: Connection, key: str) -> list[Evidence]:
+    rows = conn.execute(
+        """SELECT *, 'news' AS kind FROM news_articles WHERE subject_key = %s
+           AND coalesce(published_on, seen_on, retrieved_at::date) > current_date - %s::int
+           ORDER BY coalesce(published_on, seen_on) DESC NULLS LAST, url""",
+        (key, NEWS_WINDOW_DAYS),
+    )
+    return [Evidence.model_validate(row) for row in rows]
+
+
+def stored_news(conn: Connection, key: str | None) -> list[Evidence] | None:
+    """Articles that name the company. None when no source has been read at all."""
+    read = conn.execute("SELECT FROM news_sources WHERE read_until > read_from LIMIT 1").fetchone()
+    return _articles(conn, key) if key and read is not None else None
+
+
+def vertical_news(conn: Connection, vertical: str) -> NewsOut | None:
+    """News about the vertical's potential leads and prospects, latest first."""
+    leads = list_leads(conn, vertical)
+    if leads is None:
+        return None
+    shown = {
+        lead.id: lead
+        for lead in leads
+        if lead.status == "prospect" or (lead.status == "new" and lead.hidden_by is None)
+    }
+    keys = conn.execute(
+        f"SELECT b.id, {BUSINESS_KEY} AS key FROM businesses b WHERE b.id = ANY(%s)",
+        (list(shown),),
+    )
+    companies = {row["key"]: (shown[row["id"]].name, shown[row["id"]].company_slug) for row in keys}
+    by_hand = conn.execute(
+        """SELECT c.name, c.slug, 'company:' || c.id AS key FROM prospects p
+           JOIN companies c ON c.id = p.company_id JOIN verticals v ON v.id = p.vertical_id
+           WHERE v.slug = %s AND p.business_id IS NULL""",
+        (vertical,),
+    )
+    companies |= {row["key"]: (row["name"], row["slug"]) for row in by_hand}
+    return _news(conn, companies)
+
+
+def prospect_news(conn: Connection, slug: str) -> NewsOut | None:
+    key, company = company_key(conn, slug), get_prospect(conn, slug)
+    if key is None or company is None:
+        return None
+    return _news(conn, {key: (company.name, slug)})
+
+
+def _news(conn: Connection, companies: dict[str, tuple[str, str | None]]) -> NewsOut:
+    articles = {
+        row["id"]: row
+        for row in conn.execute(
+            """SELECT *, 'news' AS kind FROM news_articles WHERE subject_key = ANY(%s)
+               ORDER BY coalesce(published_on, seen_on) DESC NULLS LAST, title""",
+            (list(companies),),
+        )
+    }
+    findings = conn.execute(
+        """SELECT f.*, r.finding_id IS NOT NULL AS is_reason_to_call,
+                  (SELECT array_agg(article_id) FROM news_finding_articles
+                   WHERE finding_id = f.id) AS article_ids
+           FROM news_findings f LEFT JOIN reasons_to_call r ON r.finding_id = f.id
+           WHERE f.subject_key = ANY(%s)""",
+        (list(companies),),
+    ).fetchall()
+    cited = {article_id for row in findings for article_id in row["article_ids"]}
+
+    def latest(items: list[EvidenceOut]) -> date:
+        return max((d for i in items if (d := i.published_on or i.seen_on)), default=date.min)
+
+    found = []
+    for key, (name, slug) in companies.items():
+        reported = [
+            FindingOut(
+                **f,
+                evidence=[
+                    EvidenceOut.model_validate(articles[a])
+                    for a in articles
+                    if a in f["article_ids"]
+                ],
+            )
+            for f in findings
+            if f["subject_key"] == key
+        ]
+        reported.sort(key=lambda f: latest(f.evidence), reverse=True)
+        mentions = [
+            EvidenceOut.model_validate(a)
+            for a in articles.values()
+            if a["subject_key"] == key and a["id"] not in cited
+        ]
+        if reported or mentions:
+            found.append(
+                CompanyNews(name=name, company_slug=slug, findings=reported, mentions=mentions)
+            )
+
+    def order(company: CompanyNews) -> tuple[bool, date]:
+        everything = [e for f in company.findings for e in f.evidence] + company.mentions
+        return any(f.is_reason_to_call for f in company.findings), latest(everything)
+
+    return NewsOut(
+        companies=sorted(found, key=order, reverse=True),
+        sources=list(news_progress(conn).values()),
+    )
 
 
 # Runs, as read by the API

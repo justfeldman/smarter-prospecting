@@ -5,7 +5,6 @@ import httpx
 import pytest
 from smarter_research.collectors.base import NotApplicable, NotConfigured, SourceUnavailable
 from smarter_research.collectors.edgar import EdgarCollector
-from smarter_research.collectors.gdelt import GdeltCollector
 from smarter_research.collectors.gleif import GleifCollector
 from smarter_research.collectors.ownership_pages import OwnershipPagesCollector
 from smarter_research.collectors.sample import SampleCollector
@@ -233,47 +232,6 @@ def test_one_failing_source_does_not_stop_the_others() -> None:
     assert "secret" not in finished[0].detail
 
 
-def gdelt(articles: object, pages: dict[str, str]) -> GdeltCollector:
-    def answer(request: httpx.Request) -> httpx.Response:
-        assert '"Acme Widgets"' in request.url.params["query"]
-        if isinstance(articles, str):
-            return httpx.Response(200, text=articles)
-        return httpx.Response(200, json=articles)
-
-    client = httpx.Client(transport=httpx.MockTransport(answer))
-    return GdeltCollector(fetcher(site(pages)), client)
-
-
-def article(path: str, title: str) -> dict[str, str]:
-    url = f"https://news.example{path}"
-    return {"url": url, "title": title, "seendate": "20260506T101500Z", "domain": "news.example"}
-
-
-def test_gdelt_reads_the_article_and_never_guesses_its_date() -> None:
-    found = gdelt(
-        {
-            "articles": [
-                article("/2026/plant", "Factory news"),
-                article("/gone", "Acme Widgets wins contract"),
-                article("/gone2", "Something else"),
-            ]
-        },
-        PAGES,
-    ).collect(SUBJECT)
-    dated, headline_only = found
-    assert dated.published_on == date(2026, 5, 4)
-    assert "opened a new facility" in dated.excerpt
-    assert (headline_only.published_on, headline_only.seen_on) == (None, date(2026, 5, 6))
-
-
-def test_gdelt_problems_are_not_reported_as_nothing_found() -> None:
-    assert gdelt({}, {}).collect(SUBJECT) == []
-    with pytest.raises(NotApplicable):
-        gdelt("The specified phrase is too short.", {}).collect(SUBJECT)
-    with pytest.raises(SourceUnavailable):
-        gdelt("Please limit requests", {}).collect(SUBJECT)
-
-
 def test_directory_pages_are_read_and_locations_merged() -> None:
     def row(name: str, size: str, web: str | None = None) -> dict[str, object]:
         attributes = {
@@ -300,14 +258,6 @@ def test_directory_pages_are_read_and_locations_merged() -> None:
     failed = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json={})))
     with pytest.raises(SourceUnavailable):
         mississauga.fetch(failed)
-
-
-def test_gdelt_waits_and_retries_when_limited() -> None:
-    answers = iter([httpx.Response(429), httpx.Response(200, json={})])
-    client = httpx.Client(transport=httpx.MockTransport(lambda _: next(answers)))
-    waits: list[float] = []
-    assert GdeltCollector(fetcher(site({})), client, waits.append).collect(SUBJECT) == []
-    assert len(waits) == 1
 
 
 OWNER_HOME = """<title>Acme Widgets</title><a href="/about">About</a>
@@ -392,18 +342,3 @@ def test_register_reports_parents_and_reasons_for_exact_names_only() -> None:
     assert first.url.endswith("/E1")
     assert (second.parent_name, second.no_parent_code) == (None, "NON_PUBLIC")
     assert "not public" in second.excerpt
-
-
-def test_gdelt_is_left_alone_after_refusing() -> None:
-    calls = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        calls.append(request)
-        return httpx.Response(429)
-
-    client = httpx.Client(transport=httpx.MockTransport(handler))
-    collector = GdeltCollector(fetcher(handler), client, sleep=lambda _: None)
-    for _ in range(3):
-        with pytest.raises(SourceUnavailable, match="limiting|not answering"):
-            collector.collect(SUBJECT)
-    assert len(calls) == 3  # One search and its retries, not three.

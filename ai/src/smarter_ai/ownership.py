@@ -11,10 +11,9 @@ from enum import StrEnum
 
 import httpx
 from pydantic import BaseModel, Field
-from smarter_research.names import core_name, mentions
+from smarter_research.names import GENERIC_NAME_WORDS, core_name, mentions
 from smarter_research.schema import CorporateRecord, Evidence, EvidenceKind, Subject
 
-from smarter_ai.rules import GENERIC_NAME_WORDS
 from smarter_ai.schema import Confidence
 
 

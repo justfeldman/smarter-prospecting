@@ -90,7 +90,8 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-25 | Brave Search behind a provider interface; analysis by fixed rules until an AI provider is chosen |
 | 2026-12-25 | The schema assumes a single team |
 | 2026-12-25 | Verticals (territories), leads (directory entries) and prospects (chosen) are separate |
-| 2026-12-25 | Leads come from open business directories; GDELT for news without a key |
+| 2026-12-25 | Leads come from open business directories |
+| 2026-12-25 | News is read in bulk and matched to every company; sites that refuse robots are left alone |
 | 2026-12-25 | Leads are classified by rules when read, hidden but never deleted; a person's choice wins |
 | 2026-12-25 | Ownership is a company fact, stored apart from lead classification; it never hides a lead |
 | 2026-12-25 | Independent needs a statement about ownership; finding no parent is Unknown |

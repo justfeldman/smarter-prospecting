@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { NewsPanel } from "@/components/news/news-panel";
 import { OwnershipPanel } from "@/components/ownership/ownership-panel";
 import { SignalList } from "@/components/prospects/signal-list";
 import { Panel } from "@/components/ui/panel";
@@ -10,11 +11,9 @@ export default async function OverviewPage({
   params,
 }: PageProps<"/prospects/[slug]">) {
   const { slug } = await params;
-  const [prospect, signals] = await Promise.all([
-    dataSource.getProspect(slug),
-    dataSource.listSignals(slug),
-  ]);
+  const prospect = await dataSource.getProspect(slug);
   if (!prospect) notFound();
+  const { isSample } = prospect.company;
 
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
@@ -24,9 +23,13 @@ export default async function OverviewPage({
           <OwnershipPanel slug={slug} ownership={prospect.ownership} />
         )}
         <CompanyMetrics company={prospect.company} />
-        <Panel title="Signals">
-          <SignalList signals={signals} />
-        </Panel>
+        {isSample ? (
+          <Panel title="Signals">
+            <SignalList signals={await dataSource.listSignals(slug)} />
+          </Panel>
+        ) : (
+          <NewsPanel news={await dataSource.getProspectNews(slug)} />
+        )}
       </div>
     </div>
   );

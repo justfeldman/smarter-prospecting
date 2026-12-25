@@ -22,6 +22,7 @@ from smarter_backend.contracts import (
     LeadDecision,
     LeadOut,
     NewCompany,
+    NewsOut,
     OwnershipCorrection,
     OwnershipOut,
     ProspectOut,
@@ -108,6 +109,22 @@ def _known(key: str | None) -> str:
     if key is None:
         raise HTTPException(404, "Company not found")
     return key
+
+
+@app.get("/verticals/{vertical}/news")
+def vertical_news(vertical: str, db: Db) -> NewsOut:
+    found = repo.vertical_news(db, vertical)
+    if found is None:
+        raise HTTPException(404, "Vertical not found")
+    return found
+
+
+@app.get("/prospects/{slug}/news")
+def prospect_news(slug: str, db: Db) -> NewsOut:
+    found = repo.prospect_news(db, slug)
+    if found is None:
+        raise HTTPException(404, "Prospect not found")
+    return found
 
 
 @app.post("/verticals/{vertical}/ownership-checks", status_code=202)

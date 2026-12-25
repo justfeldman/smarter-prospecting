@@ -2,7 +2,7 @@
 
 import type { ProspectStage } from "@/types";
 import type { Ownership } from "./ownership";
-import type { FindingCategory } from "./research";
+import type { Evidence, Finding, FindingCategory } from "./research";
 
 /** An assigned territory. Companies are found within it; it does not own them. */
 export interface Vertical {
@@ -70,6 +70,8 @@ export interface Lead {
   hiddenBy: LeadFilter | null;
   isIdealSize: boolean;
   ownership: Ownership;
+  /** From news that names the company. */
+  trigger: Trigger | null;
 }
 
 /** A recent reported development that may be a reason to call. */
@@ -95,4 +97,30 @@ export interface PursuedCompany {
   researchedAt: string | null;
   trigger: Trigger | null;
   ownership: Ownership;
+}
+
+/** How far a news source has been read. Outside that, silence means nothing. */
+export interface NewsSource {
+  source: string;
+  label: string;
+  readFrom: string;
+  readUntil: string;
+  /** True while older news is still being read. */
+  isBehind: boolean;
+  checkedAt: string;
+  error: string | null;
+}
+
+export interface CompanyNews {
+  name: string;
+  /** Null until the company is a prospect. */
+  companySlug: string | null;
+  findings: Finding[];
+  /** Articles that name the company and report nothing we recognise. */
+  mentions: Evidence[];
+}
+
+export interface News {
+  companies: CompanyNews[];
+  sources: NewsSource[];
 }

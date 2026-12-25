@@ -120,3 +120,25 @@ def test_a_republished_article_is_not_corroboration() -> None:
     subject = Subject(slug="acme", name="Acme Bolt Widgets")
     (finding,) = RuleBasedAnalyzer().analyze(subject, [evidence(title, 1), evidence(title, 2)])
     assert finding.confidence is Confidence.MEDIUM
+
+
+def test_news_about_someone_else_is_not_a_finding() -> None:
+    subject = Subject(slug="x", name="Tamarind Ridge Foods")
+    other = Evidence(
+        kind=EvidenceKind.NEWS,
+        url="https://news.example/1",
+        title="Osprey acquires Birch Capital",
+        publisher="News",
+        published_on=date(2026, 5, 4),
+        excerpt="Osprey acquired Birch in May. Tamarind Ridge Foods sponsored the event in Peel.",
+    )
+    assert RuleBasedAnalyzer().analyze(subject, [other]) == []
+    named = other.model_copy(
+        update={"excerpt": "Birch grew. Tamarind Ridge Foods acquired a bakery in Peel last week."}
+    )
+    [finding] = RuleBasedAnalyzer().analyze(subject, [named])
+    assert finding.statement == "Tamarind Ridge Foods acquired a bakery in Peel last week."
+
+
+def test_a_question_reports_nothing() -> None:
+    assert classify("Can acquisitions carry the growth story?") is None

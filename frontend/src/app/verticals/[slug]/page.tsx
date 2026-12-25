@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { NewsPanel } from "@/components/news/news-panel";
 import { PursuedList } from "@/components/prospects/pursued-list";
 import { BackendNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
@@ -43,9 +44,10 @@ export default async function VerticalPage({
   params,
 }: PageProps<"/verticals/[slug]">) {
   const { slug } = await params;
-  const [verticals, companies] = await Promise.all([
+  const [verticals, companies, news] = await Promise.all([
     dataSource.listVerticals(),
     dataSource.listPursued(),
+    dataSource.getVerticalNews(slug),
   ]);
   if (!verticals || !companies) return <BackendNotice />;
   const vertical = verticals.find((v) => v.slug === slug);
@@ -85,6 +87,7 @@ export default async function VerticalPage({
       <Panel title="Ideal prospect" className="mb-5">
         <IdealSizeForm vertical={vertical} />
       </Panel>
+      <NewsPanel news={news} showCompanies className="mb-5" />
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <Panel title="Reason to call now">
           <PursuedList

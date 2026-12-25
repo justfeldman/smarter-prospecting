@@ -13,10 +13,13 @@ from smarter_ai.schema import Finding
 from smarter_backend import repository as repo
 from smarter_backend.api import app
 from smarter_backend.migrate import migrate
-from smarter_backend.worker import check_ownership_once, work_once
+from smarter_backend.worker import check_ownership_once, read_news_once, work_once
 from smarter_research.collectors.base import SourceUnavailable
 from smarter_research.directories.mississauga import DirectoryBusiness
+from smarter_research.http import PublicWebFetcher
 from smarter_research.names import core_name
+from smarter_research.news.sources import Match, NewsBatch
+from smarter_research.news.watchlist import Watchlist
 from smarter_research.schema import Evidence, EvidenceKind, Subject
 
 URL = os.environ.get("TEST_DATABASE_URL", "")
@@ -31,7 +34,8 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     with psycopg.connect(URL) as conn:
         conn.execute(
             "TRUNCATE research_runs, businesses, directory_imports, prospects, "
-            "public_companies, ownership_checks, ownership_corrections CASCADE"
+            "public_companies, ownership_checks, ownership_corrections, news_sources, "
+            "news_articles, news_findings CASCADE"
         )
         conn.execute("DELETE FROM companies WHERE NOT is_sample")
     with TestClient(app) as client:
@@ -145,7 +149,7 @@ def test_search_is_reported_as_not_configured(api: TestClient) -> None:
     configured = {p["name"]: p["configured"] for p in api.get("/providers").json()}
     assert configured == {
         "company_website": True,
-        "gdelt_news": True,
+        "news": True,
         "web_search": False,
         "sec_edgar": True,
     }
@@ -365,7 +369,7 @@ def test_ownership_is_checked_stored_with_evidence_and_hides_nothing(api: TestCl
     [evidence] = found["evidence"]
     assert evidence["url"] == "https://acme.example/about"
     assert (evidence["quote"], bool(evidence["retrievedAt"])) == (GROUP, True)
-    assert [s["status"] for s in found["sources"]] == ["collected", "empty"]
+    assert [s["status"] for s in found["sources"]] == ["collected", "empty", "unavailable"]
     # Already answered, so a second batch has nothing to do.
     again = api.post("/verticals/insurance-brokerages/ownership-checks").json()
     assert again == {"queued": 0}
@@ -458,3 +462,109 @@ def test_a_stalled_ownership_check_is_retried_then_given_up(api: TestClient) -> 
         assert repo.claim_ownership_check(conn) is None
     found = api.get("/prospects/birch-brokers").json()["ownership"]
     assert (found["isChecking"], "several times" in found["error"]) == (False, True)
+
+
+# News
+
+
+class Wire:
+    """A news source with the given headlines, which it can fail to deliver."""
+
+    name = "wire"
+    label = "Wire"
+
+    def __init__(self, *titles: str, down: bool = False, behind: bool = False) -> None:
+        self.titles, self.down, self.behind = titles, down, behind
+        self.asked: list[datetime] = []
+
+    def read(self, since: datetime, watchlist: Watchlist) -> NewsBatch:
+        self.asked.append(since)
+        if self.down:
+            raise SourceUnavailable("The wire is down")
+        today = datetime.now(UTC)
+        matches = [
+            Match(
+                key,
+                Evidence(
+                    kind=EvidenceKind.NEWS,
+                    url=f"https://wire.example/{number}",
+                    title=title,
+                    publisher="Wire",
+                    published_on=today.date(),
+                    excerpt=title,
+                ),
+            )
+            for number, title in enumerate(self.titles)
+            for key in watchlist.find(title)
+        ]
+        return NewsBatch(matches, since, today, self.behind)
+
+
+def read_news(wire: Wire) -> bool:
+    return read_news_once(URL, [wire], PublicWebFetcher())
+
+
+def due_again() -> None:
+    with repo.connect(URL) as conn:
+        conn.execute("UPDATE news_sources SET checked_at = now() - interval '1 hour'")
+
+
+DEAL = "Tamarind Ridge Brokers acquires a Mississauga firm"
+MENTION = "Tamarind Ridge Brokers at the Mississauga food drive"
+
+
+def test_news_reaches_leads_the_vertical_and_the_prospect(api: TestClient) -> None:
+    load(listing("Tamarind Ridge Brokers"), listing("Quiet Harbour Brokers"))
+    assert read_news(Wire(DEAL, MENTION, "Another firm in Mississauga acquires a rival"))
+    lead = leads(api)["Tamarind Ridge Brokers"]
+    assert (lead["trigger"]["category"], lead["trigger"]["statement"]) == ("acquisition", DEAL)
+    assert leads(api)["Quiet Harbour Brokers"]["trigger"] is None
+
+    news = api.get("/verticals/insurance-brokerages/news").json()
+    [company] = news["companies"]
+    assert company["name"] == "Tamarind Ridge Brokers"
+    [finding] = company["findings"]
+    assert (finding["isReasonToCall"], finding["evidence"][0]["url"]) == (
+        True,
+        "https://wire.example/0",
+    )
+    assert [m["title"] for m in company["mentions"]] == [MENTION]
+    assert news["sources"][0]["label"] == "Wire"
+
+    slug = api.post(f"{LEADS}/{lead['id']}/pursue").json()["slug"]
+    assert api.get(f"/prospects/{slug}").json()["trigger"]["statement"] == DEAL
+    assert vertical(api)["acquisitionCount"] == 1
+    assert len(api.get(f"/prospects/{slug}/news").json()["companies"][0]["findings"]) == 1
+    assert api.get("/prospects/halvorsen-cold-chain/news").status_code == 404
+
+
+def test_a_failed_source_continues_where_it_stopped(api: TestClient) -> None:
+    load(listing("Tamarind Ridge Brokers"))
+    assert read_news(first := Wire(down=True))
+    failed = api.get("/verticals/insurance-brokerages/news").json()["sources"][0]
+    assert failed["error"] == "The wire is down"
+    assert not read_news(Wire(DEAL))  # Not hammered: it waits its turn.
+    due_again()
+    assert read_news(second := Wire(DEAL, behind=True))
+    assert second.asked == first.asked  # Nothing skipped.
+    assert read_news(Wire(DEAL))  # Behind, so it goes straight on.
+    assert not read_news(Wire(DEAL))
+    news = api.get("/verticals/insurance-brokerages/news").json()
+    assert news["sources"][0]["error"] is None
+    assert len(news["companies"][0]["findings"]) == 1  # Read twice, stored once.
+
+
+def test_ownership_uses_the_news_and_says_when_none_was_read(api: TestClient) -> None:
+    load(listing("Tamarind Ridge Brokers"))
+    path = f"{LEADS}/{leads(api)['Tamarind Ridge Brokers']['id']}/ownership-check"
+    read_news(Wire("Osprey Group acquires Tamarind Ridge Brokers"))
+    api.post(path)
+    check("We sell insurance.")
+    found = leads(api)["Tamarind Ridge Brokers"]["ownership"]
+    assert (found["ownership"], found["parentName"]) == ("part_of_group", "Osprey Group")
+    assert found["evidence"][0]["publisher"] == "Wire"
+
+
+def test_no_companies_means_no_reading(api: TestClient) -> None:
+    assert not read_news(wire := Wire(DEAL))
+    assert wire.asked == []

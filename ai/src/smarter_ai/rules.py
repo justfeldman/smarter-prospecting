@@ -2,7 +2,7 @@
 
 import re
 
-from smarter_research.names import core_name
+from smarter_research.names import GENERIC_NAME_WORDS, core_name, names_company
 from smarter_research.schema import Evidence, EvidenceKind, Subject
 
 from smarter_ai.schema import Category, Confidence, Finding
@@ -80,20 +80,13 @@ NOISE = re.compile(
     re.I,
 )
 
-# Words that many companies share, and so do not tell one from another.
-GENERIC_NAME_WORDS = set(
-    "management property properties insurance insurances brokers broker brokerage brokerages "
-    "agency agencies services service solutions solution systems technologies technology tech "
-    "software digital consulting consultants financial partners canada canadian ontario "
-    "international global enterprises industries manufacturing foods components realty".split()
-)
-
 SAME_STORY_OVERLAP = 0.6
 SAME_STORY_DAYS = 14
 
 
 def classify(text: str) -> Category | None:
-    if NOISE.search(text):
+    # A headline that asks a question reports nothing.
+    if NOISE.search(text) or text.rstrip().endswith("?"):
         return None
     return next((category for category, pattern in PATTERNS if pattern.search(text)), None)
 
@@ -107,7 +100,7 @@ class RuleBasedAnalyzer:
         for item in evidence:
             if item.kind is EvidenceKind.FILING:
                 findings += self._filing(item)
-            elif category := classify(item.title):
+            elif _is_about(item, item.title, subject) and (category := classify(item.title)):
                 same = next(
                     (s for c, s in stories if c is category and _same_story(s[0], item, subject)),
                     None,
@@ -116,7 +109,7 @@ class RuleBasedAnalyzer:
                     stories.append((category, [item]))
                 else:
                     same.append(item)
-            elif quoted := _quote(item):
+            elif quoted := _quote(item, subject):
                 category, sentence = quoted
                 findings.append(_finding(category, sentence, [item]))
         findings += [_finding(category, items[0].title, items) for category, items in stories]
@@ -142,10 +135,20 @@ class RuleBasedAnalyzer:
         ]
 
 
-def _quote(item: Evidence) -> tuple[Category, str] | None:
+def _is_about(item: Evidence, text: str, subject: Subject) -> bool:
+    """A company's own pages are about it. In other people's, the words must name it."""
+    published_by_others = item.kind in (EvidenceKind.NEWS, EvidenceKind.WEB)
+    return not published_by_others or names_company(text, subject.name)
+
+
+def _quote(item: Evidence, subject: Subject) -> tuple[Category, str] | None:
     """The first sentence in the source that matches a rule."""
     for sentence in re.split(r"(?<=[.!?])\s+|\n", item.excerpt):
-        if 30 <= len(sentence) <= 300 and (category := classify(sentence)):
+        if (
+            30 <= len(sentence) <= 300
+            and _is_about(item, sentence, subject)
+            and (category := classify(sentence))
+        ):
             return category, sentence
     return None
 

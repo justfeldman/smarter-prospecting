@@ -1,5 +1,7 @@
 import {
   getAddedProspect,
+  getProspectNews,
+  getVerticalNews,
   listLeads,
   listPursued,
   listVerticals,
@@ -17,6 +19,8 @@ export const dataSource: DataSource = {
   listVerticals,
   listLeads,
   listPursued,
+  getVerticalNews,
+  getProspectNews,
   listSamples: () => sampleProspects,
   async getProspect(slug) {
     return (

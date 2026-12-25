@@ -11,7 +11,6 @@ from smarter_research.collectors.base import (
     SourceUnavailable,
 )
 from smarter_research.collectors.edgar import EdgarCollector
-from smarter_research.collectors.gdelt import OWNERSHIP_TERMS, GdeltCollector
 from smarter_research.collectors.gleif import GleifCollector
 from smarter_research.collectors.ownership_pages import OwnershipPagesCollector
 from smarter_research.collectors.sample import SampleCollector
@@ -20,10 +19,12 @@ from smarter_research.collectors.search import (
     OwnershipSearchCollector,
     SearchCollector,
 )
+from smarter_research.collectors.stored_news import StoredNewsCollector
 from smarter_research.collectors.website import WebsiteCollector
 from smarter_research.http import PublicWebFetcher
 from smarter_research.schema import (
     EngineEvent,
+    Evidence,
     SourceFinished,
     SourceStarted,
     SourceStatus,
@@ -33,19 +34,20 @@ from smarter_research.schema import (
 logger = logging.getLogger(__name__)
 
 
-def live_collectors() -> list[Collector]:
+def live_collectors(news: list[Evidence] | None = None) -> list[Collector]:
+    """Takes the news already read about the company, or None when none has been read."""
     fetcher = PublicWebFetcher()
     return [
         WebsiteCollector(fetcher),
-        GdeltCollector(fetcher),
+        StoredNewsCollector(news),
         SearchCollector(BraveSearch(os.environ.get("BRAVE_SEARCH_API_KEY"))),
         EdgarCollector(fetcher),
     ]
 
 
-def collectors_for(subject: Subject) -> list[Collector]:
+def collectors_for(subject: Subject, news: list[Evidence] | None = None) -> list[Collector]:
     """Fictional companies must never reach the web: the name could match a real business."""
-    return [SampleCollector()] if subject.is_sample else live_collectors()
+    return [SampleCollector()] if subject.is_sample else live_collectors(news)
 
 
 def ownership_collectors() -> list[Collector]:
@@ -56,7 +58,6 @@ def ownership_collectors() -> list[Collector]:
     return [
         OwnershipPagesCollector(PublicWebFetcher()),
         GleifCollector(PublicWebFetcher()),
-        GdeltCollector(PublicWebFetcher(), terms=OWNERSHIP_TERMS),
         OwnershipSearchCollector(BraveSearch(os.environ.get("BRAVE_SEARCH_API_KEY"))),
     ]
 

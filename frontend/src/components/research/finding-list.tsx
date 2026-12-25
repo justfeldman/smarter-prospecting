@@ -12,7 +12,13 @@ function published(date: string | null) {
   return date ? formatDate(date, "long") : "date not stated";
 }
 
-function Source({ item, isSample }: { item: Evidence; isSample: boolean }) {
+export function Source({
+  item,
+  isSample,
+}: {
+  item: Evidence;
+  isSample: boolean;
+}) {
   return (
     <li className="break-words">
       {isSample ? (
@@ -38,7 +44,13 @@ function Source({ item, isSample }: { item: Evidence; isSample: boolean }) {
   );
 }
 
-function Item({ finding, isSample }: { finding: Finding; isSample: boolean }) {
+export function FindingItem({
+  finding,
+  isSample,
+}: {
+  finding: Finding;
+  isSample: boolean;
+}) {
   return (
     <li className="px-4 py-3">
       <p className="font-medium break-words">{finding.statement}</p>
@@ -79,7 +91,11 @@ export function FindingList({
         {reasons.length > 0 ? (
           <ul className="divide-y divide-line">
             {reasons.map((finding) => (
-              <Item key={finding.id} finding={finding} isSample={isSample} />
+              <FindingItem
+                key={finding.id}
+                finding={finding}
+                isSample={isSample}
+              />
             ))}
           </ul>
         ) : (
@@ -96,7 +112,11 @@ export function FindingList({
           <Panel key={category} title={CATEGORY_LABELS[category]}>
             <ul className="divide-y divide-line">
               {items.map((finding) => (
-                <Item key={finding.id} finding={finding} isSample={isSample} />
+                <FindingItem
+                  key={finding.id}
+                  finding={finding}
+                  isSample={isSample}
+                />
               ))}
             </ul>
           </Panel>
