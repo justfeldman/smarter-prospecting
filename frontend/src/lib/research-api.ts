@@ -4,6 +4,7 @@ import type {
   ResearchRunSummary,
 } from "@/types/research";
 import type { ProspectStage } from "@/types";
+import type { Ownership, OwnershipCorrection } from "@/types/ownership";
 import type {
   Classification,
   Lead,
@@ -81,6 +82,15 @@ export const researchApi = {
       ...send("PUT", `/verticals/${vertical}/leads/${id}/classification`, {
         classification,
       }),
+    ),
+  /** `path` is the company's address: a lead in a vertical, or a prospect. */
+  checkOwnership: (path: string) =>
+    request<Ownership>(...send("POST", `${path}/ownership-check`)),
+  correctOwnership: (path: string, correction: OwnershipCorrection) =>
+    request<Ownership>(...send("PUT", `${path}/ownership`, correction)),
+  checkVertical: (vertical: string) =>
+    request<{ queued: number }>(
+      ...send("POST", `/verticals/${vertical}/ownership-checks`),
     ),
   setIdealSize: (vertical: string, smallest: number, largest: number) =>
     request<void>(

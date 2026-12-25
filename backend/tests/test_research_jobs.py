@@ -13,7 +13,7 @@ from smarter_ai.schema import Finding
 from smarter_backend import repository as repo
 from smarter_backend.api import app
 from smarter_backend.migrate import migrate
-from smarter_backend.worker import work_once
+from smarter_backend.worker import check_ownership_once, work_once
 from smarter_research.collectors.base import SourceUnavailable
 from smarter_research.directories.mississauga import DirectoryBusiness
 from smarter_research.names import core_name
@@ -31,7 +31,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     with psycopg.connect(URL) as conn:
         conn.execute(
             "TRUNCATE research_runs, businesses, directory_imports, prospects, "
-            "public_companies CASCADE"
+            "public_companies, ownership_checks, ownership_corrections CASCADE"
         )
         conn.execute("DELETE FROM companies WHERE NOT is_sample")
     with TestClient(app) as client:
@@ -299,3 +299,162 @@ def test_the_ideal_size_can_be_changed(api: TestClient) -> None:
         assert api.put(path, json={**size, "idealMinEmployees": 901}).status_code == 422
     finally:
         api.put(path, json={k: before[k] for k in ("idealMinEmployees", "idealMaxEmployees")})
+
+
+# Ownership
+
+
+class Pages:
+    """A company website that says one thing, or cannot be read."""
+
+    name = "ownership_pages"
+    label = "Company website"
+
+    def __init__(self, text: str | None) -> None:
+        self.text = text
+
+    def is_configured(self) -> bool:
+        return True
+
+    def collect(self, subject: Subject) -> list[Evidence]:
+        if self.text is None:
+            raise SourceUnavailable("Could not reach the source")
+        return [
+            Evidence(
+                kind=EvidenceKind.COMPANY_WEBSITE,
+                url="https://acme.example/about",
+                title=subject.name,
+                publisher=subject.name,
+                excerpt=self.text,
+            )
+        ]
+
+
+class Register(Pages):
+    name = "register"
+    label = "Register"
+
+    def collect(self, subject: Subject) -> list[Evidence]:
+        return []
+
+
+GROUP = "We are a division of Osprey Holdings."
+LEADS = "/verticals/insurance-brokerages/leads"
+
+
+def check(text: str | None) -> bool:
+    return check_ownership_once(URL, [Pages(text), Register(None)])
+
+
+def test_ownership_is_checked_stored_with_evidence_and_hides_nothing(api: TestClient) -> None:
+    load(listing("Acme Brokers"))
+    lead = leads(api)["Acme Brokers"]
+    assert (lead["ownership"]["ownership"], lead["ownership"]["checkedAt"]) == ("unknown", None)
+
+    queued = api.post("/verticals/insurance-brokerages/ownership-checks")
+    assert (queued.status_code, queued.json()) == (202, {"queued": 1})
+    assert leads(api)["Acme Brokers"]["ownership"]["isChecking"]
+    assert check(GROUP) and not check(GROUP)
+
+    after = leads(api)["Acme Brokers"]
+    found = after.pop("ownership")
+    lead.pop("ownership")
+    assert after == lead  # Classification, filters and status are untouched.
+    assert (found["ownership"], found["parentName"]) == ("part_of_group", "Osprey Holdings")
+    assert (found["isManual"], found["isChecking"], found["confidence"]) == (False, False, "high")
+    [evidence] = found["evidence"]
+    assert evidence["url"] == "https://acme.example/about"
+    assert (evidence["quote"], bool(evidence["retrievedAt"])) == (GROUP, True)
+    assert [s["status"] for s in found["sources"]] == ["collected", "empty"]
+    # Already answered, so a second batch has nothing to do.
+    again = api.post("/verticals/insurance-brokerages/ownership-checks").json()
+    assert again == {"queued": 0}
+
+
+def test_a_correction_outlives_checks_and_directory_reloads(api: TestClient) -> None:
+    load(listing("Acme Brokers"))
+    path = f"{LEADS}/{leads(api)['Acme Brokers']['id']}"
+    corrected = api.put(
+        f"{path}/ownership", json={"ownership": "independent", "note": " Met the owner "}
+    ).json()
+    assert (corrected["isManual"], corrected["note"]) == (True, "Met the owner")
+    assert api.post(f"{path}/ownership-check").json()["isChecking"]
+    check(GROUP)
+    load(listing("Acme Brokers", size=20))
+    found = leads(api)["Acme Brokers"]["ownership"]
+    assert (found["ownership"], found["parentName"]) == ("independent", None)
+    assert (found["checkedOwnership"], found["checkedParentName"]) == (
+        "part_of_group",
+        "Osprey Holdings",
+    )
+
+    released = api.put(f"{path}/ownership", json={"ownership": None}).json()
+    assert (released["ownership"], released["isManual"]) == ("part_of_group", False)
+    with repo.connect(URL) as conn:
+        kept = conn.execute("SELECT count(*) AS n FROM ownership_corrections").fetchall()
+    assert kept[0]["n"] == 2  # Both decisions stay on record.
+
+
+def test_a_gap_in_a_later_check_does_not_erase_the_answer(api: TestClient) -> None:
+    load(listing("Acme Brokers"))
+    path = f"{LEADS}/{leads(api)['Acme Brokers']['id']}/ownership-check"
+    for text, expected in [
+        (GROUP, "part_of_group"),
+        (None, "part_of_group"),  # The website was down.
+        ("We sell insurance.", "unknown"),  # The website no longer says so.
+    ]:
+        api.post(path)
+        check(text)
+        assert leads(api)["Acme Brokers"]["ownership"]["ownership"] == expected
+
+
+def test_a_check_that_reads_nothing_fails(api: TestClient) -> None:
+    load(listing("Acme Brokers"))
+    api.post(f"{LEADS}/{leads(api)['Acme Brokers']['id']}/ownership-check")
+    check_ownership_once(URL, [Pages(None)])
+    found = leads(api)["Acme Brokers"]["ownership"]
+    assert found["checkedAt"] is None
+    assert "nothing is known" in found["error"]
+
+
+def test_ownership_follows_the_company(api: TestClient) -> None:
+    """From one listing to another, and into the pipeline."""
+    load(listing("Acme Brokers"), listing("Acme Brokers", code=524291))
+    lead = leads(api)["Acme Brokers"]
+    api.put(f"{LEADS}/{lead['id']}/ownership", json={"ownership": "independent"})
+    prospect = api.post(f"{LEADS}/{lead['id']}/pursue").json()
+    assert prospect["ownership"]["ownership"] == "independent"
+
+    # A company added by hand keeps its correction when it is later found in the directory.
+    api.post("/companies", json={"name": "Birch Brokers"})
+    api.put(
+        "/prospects/birch-brokers/ownership",
+        json={"ownership": "part_of_group", "parentName": "Osprey"},
+    )
+    load(listing("Birch Brokers"))
+    birch = leads(api)["Birch Brokers"]
+    api.post(f"{LEADS}/{birch['id']}/pursue")
+    assert api.get("/prospects/birch-brokers").json()["ownership"]["parentName"] == "Osprey"
+
+
+def test_ownership_errors(api: TestClient) -> None:
+    # Fictional companies are never looked up.
+    assert api.post("/prospects/halvorsen-cold-chain/ownership-check").status_code == 404
+    assert api.post("/verticals/nope/ownership-checks").status_code == 404
+    api.post("/companies", json={"name": "Birch Brokers"})
+    bad = api.put("/prospects/birch-brokers/ownership", json={"ownership": "maybe"})
+    assert bad.status_code == 422
+
+
+def test_a_stalled_ownership_check_is_retried_then_given_up(api: TestClient) -> None:
+    api.post("/companies", json={"name": "Birch Brokers"})
+    api.post("/prospects/birch-brokers/ownership-check")
+    with repo.connect(URL) as conn:
+        conn.autocommit = True
+        for _ in range(repo.MAX_ATTEMPTS):
+            assert repo.claim_ownership_check(conn) is not None
+            assert repo.claim_ownership_check(conn) is None
+            conn.execute("UPDATE ownership_checks SET started_at = now() - interval '1 hour'")
+        assert repo.claim_ownership_check(conn) is None
+    found = api.get("/prospects/birch-brokers").json()["ownership"]
+    assert (found["isChecking"], "several times" in found["error"]) == (False, True)

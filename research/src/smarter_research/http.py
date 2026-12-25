@@ -102,7 +102,13 @@ class PublicWebFetcher:
                 kept = {
                     k: v for k, v in response.headers.items() if k in ("content-type", "location")
                 }
-                return httpx.Response(response.status_code, headers=kept, content=bytes(body))
+                # The request carries the address that answered, which a redirect may have changed.
+                return httpx.Response(
+                    response.status_code,
+                    headers=kept,
+                    content=bytes(body),
+                    request=httpx.Request("GET", url),
+                )
         except httpx.HTTPError as error:
             host = httpx.URL(url).host
             raise SourceUnavailable(f"Could not reach {host} ({type(error).__name__})") from error

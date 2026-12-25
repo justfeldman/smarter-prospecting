@@ -3,6 +3,8 @@
  * Money is whole US dollars; dates are ISO strings (YYYY-MM-DD).
  */
 
+import type { Ownership } from "./ownership";
+
 export type Confidence = "high" | "medium" | "low";
 
 /** Where a researched fact came from. */
@@ -70,6 +72,8 @@ export interface Prospect {
   owner: string | null;
   nextStep: string | null;
   likelyNeeds: string[];
+  /** Null for the fictional samples, which are never looked up. */
+  ownership: Ownership | null;
 }
 
 export type SignalType =

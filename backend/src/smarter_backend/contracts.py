@@ -8,6 +8,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 from smarter_ai.lead_fit import Classification, HiddenBy
+from smarter_ai.ownership import Ownership
 from smarter_ai.relevance import POSSIBLE_RELEVANCE
 from smarter_ai.schema import Category, Confidence
 from smarter_research.schema import EvidenceKind, SourceStatus
@@ -49,6 +50,69 @@ class NewCompany(ApiModel):
         return url
 
 
+class OwnershipEvidence(ApiModel):
+    url: str
+    title: str
+    publisher: str
+    published_on: date | None
+    retrieved_at: datetime
+    quote: str
+
+
+class SourceOut(ApiModel):
+    source: str
+    label: str
+    status: SourceStatus
+    detail: str
+
+
+class OwnershipOut(ApiModel):
+    """Who owns the company. Says nothing about whether it is a good prospect."""
+
+    ownership: Ownership = Ownership.UNKNOWN
+    parent_name: str | None = None
+    # True when a person decided. The checked_* fields still say what the sources gave.
+    is_manual: bool = False
+    note: str | None = None
+    decided_at: datetime | None = None
+
+    # None until a check has finished.
+    checked_at: datetime | None = None
+    checked_ownership: Ownership | None = None
+    checked_parent_name: str | None = None
+    confidence: Confidence | None = None
+    reason: str | None = None
+    evidence: list[OwnershipEvidence] = []
+    sources: list[SourceOut] = []
+
+    is_checking: bool = False
+    # Why the newest check gave no answer, if it failed.
+    error: str | None = None
+
+
+class OwnershipCorrection(ApiModel):
+    """None returns the company to what the sources say."""
+
+    ownership: Ownership | None
+    parent_name: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("parent_name", "note", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: object) -> object:
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def _parent_only_in_a_group(self) -> Self:
+        if self.ownership is not Ownership.PART_OF_GROUP:
+            self.parent_name = None
+        return self
+
+
+class ChecksQueued(ApiModel):
+    queued: int
+
+
 class Trigger(ApiModel):
     """A recent reported development that may be a reason to call."""
 
@@ -71,6 +135,7 @@ class ProspectOut(ApiModel):
     stage: Stage
     researched_at: datetime | None
     trigger: Trigger | None
+    ownership: OwnershipOut
 
 
 class StageChange(ApiModel):
@@ -118,6 +183,7 @@ class LeadOut(ApiModel):
     is_manual: bool
     hidden_by: HiddenBy | None
     is_ideal_size: bool
+    ownership: OwnershipOut
 
 
 class LeadClassification(ApiModel):
@@ -151,13 +217,6 @@ class RunSummary(ApiModel):
     created_at: datetime
     finished_at: datetime | None
     finding_count: int
-
-
-class SourceOut(ApiModel):
-    source: str
-    label: str
-    status: SourceStatus
-    detail: str
 
 
 class EvidenceOut(ApiModel):

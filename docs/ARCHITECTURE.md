@@ -1,6 +1,6 @@
 # Architecture
 
-Status: milestones 1 to 3 are built, except that news search has not been proven on live articles. Items under [Open decisions](#open-decisions) are not settled.
+Status: milestones 1 to 4 are built, except that news search has not been proven on live articles. Items under [Open decisions](#open-decisions) are not settled.
 
 ## 1. System overview
 
@@ -70,6 +70,8 @@ overwrite pipeline stage, owner or next step.
 | Business | Directory entry; a lead where its code matches a vertical | name, size, address, first and last seen | Built |
 | LeadDecision | Why a lead is not being pursued | being worked already, not a fit | Built |
 | LeadClassification | A person overruling the rules | target, large, non-target, needs review | Built |
+| OwnershipCheck / OwnershipEvidence | Who owns a company, from one look at the sources | independent, part of a group or unknown; parent, confidence, quotes, URLs, retrieval dates, status of each source | Built |
+| OwnershipCorrection | A person overruling the checks | ownership, parent, note, date. Only ever added to | Built |
 | Company | Researched profile | name, industry, headquarters, ownership, website, primary bank | Built |
 | FinancialPeriod | One fiscal year | revenue, EBITDA, debt, cash, interest expense, employees | Built |
 | Prospect | Pipeline state | company, vertical, stage and every stage reached. Fit score, owner and next step for samples only | Built |
@@ -78,10 +80,10 @@ overwrite pipeline stage, owner or next step.
 | ResearchRun | One execution, and its place in the queue | company, status, status of each source, attempt, error | Built |
 | Finding | One claim from a run | category, statement, publication date, confidence and its reason, evidence | Built |
 | Evidence | Captured source material | URL, title, publisher, publication and retrieval dates, excerpt | Built |
-| PeerSet / PeerMetric | Comparable companies | company, peers, metric, median, percentile | Milestone 4 |
-| Qualification | Explains the fit score | criterion, weight, score, rationale, evidence | Milestone 4 |
-| Contact | Decision maker | company, name, title, role in decision, provenance | Milestone 5 |
-| OutreachDraft | Email version | prospect, contact, subject, body, findings cited, status | Milestone 5 |
+| PeerSet / PeerMetric | Comparable companies | company, peers, metric, median, percentile | Milestone 6 |
+| Qualification | Explains the fit score | criterion, weight, score, rationale, evidence | Milestone 6 |
+| Contact | Decision maker | company, name, title, role in decision, provenance | Milestone 7 |
+| OutreachDraft | Email version | prospect, contact, subject, body, findings cited, status | Milestone 7 |
 
 ```mermaid
 erDiagram
@@ -154,6 +156,37 @@ No list of well-known names is kept, because real companies do not belong in the
 private or foreign groups with a small local office are therefore missed until someone reclassifies
 them. A single shared word with a listed company only leads to review.
 
+### Who owns it?
+
+Ownership is a fact about the company. Whether to pursue it is a banking decision. They are stored
+apart, and ownership never changes a lead's classification, hides it or removes it.
+
+| Ownership | Requires |
+|---|---|
+| Independent | A statement about ownership: "family-owned", "owned by its founders", an owner on the team page, or a register entry saying people control it |
+| Part of larger group | A named parent or controlling organisation |
+| Unknown | Everything else, including sources that disagree |
+
+- Finding no parent is never evidence of independence. Neither is "independent brokerage", which
+  means independent of insurers, nor "Canadian-owned" or "privately held".
+- `research/` collects through `ownership_collectors()`: the website's home, about, team and
+  acquisition pages with their footers, the global register of legal entities (GLEIF), news (GDELT)
+  and, with a key, one Brave search. To connect another source, add a `Collector` to that list.
+- `smarter_ai/ownership.py` reads the text with fixed rules. Every conclusion quotes a sentence that
+  is checked against the collected source before it is stored.
+- Clues that do not settle it are kept under Unknown: a franchise, an unnamed parent, an announced
+  but uncompleted sale, a web address that now leads elsewhere, a company of the same name in
+  another city, or a website that never names the company.
+- An answer belongs to the company, so every vertical and the prospect page share it. A correction
+  always wins, survives re-checks and directory reloads, and is never deleted.
+- If a source that supported an answer cannot be read next time, the earlier answer stays.
+- Employee numbers and locations are shown beside ownership but are not used as evidence of it.
+
+Checks run when someone asks, for one company or for every unchecked potential lead in a vertical.
+The worker does them one at a time, after any research. Limits: pages drawn entirely by scripts
+cannot be read, few small companies are in the register, and Ontario's own company register has no
+free access. Many small companies state nothing and stay Unknown.
+
 ### Reasons to call
 
 The view `reasons_to_call` is the only definition: a development in a category that can lead to a
@@ -213,6 +246,8 @@ a proxy, name resolution is the proxy's, so the proxy must enforce its own rules
 | Lead source | City of Mississauga open data | Free, licensed for this, has industry codes and size |
 | Search provider | GDELT without a key; Brave Search optional | Free to start. Brave covers more |
 | Analysis | Fixed rules that quote sources | Works without an AI provider and cannot invent text |
+| Ownership | Stored per company, apart from lead classification | A fact and a banking decision change for different reasons |
+| Corporate records | GLEIF register | Free, official and states parents. Wikidata was rejected: its rules for robots exclude the API |
 | Theme | Light only | One polished theme first; colours are tokens, so dark can follow |
 
 ## 6. Open decisions
@@ -220,21 +255,24 @@ a proxy, name resolution is the proxy's, so the proxy must enforce its own rules
 | Decision | Recommendation | Needed by |
 |---|---|---|
 | Search plan | Confirm the chosen Brave plan permits storing results | Before regular use |
-| Private-company financials | Price a licensed provider | Milestone 4 |
+| Ontario corporate records | Price access if website evidence leaves too many Unknown | After real use |
+| Private-company financials | Price a licensed provider | Milestone 6 |
 | AI provider | Choose one behind `Analyzer`, and compare it with the rules on a fixed set | When AI summaries are wanted |
-| Fit score | Weighted rules your team can inspect, with AI explaining but not setting the score | Milestone 4 |
+| Fit score | Weighted rules your team can inspect, with AI explaining but not setting the score | Milestone 6 |
 | Greater Toronto leads | Look for similar open directories, city by city | When Mississauga is covered |
 | Users and tenancy | The schema assumes one team. Separate organisations would need a column on `companies` | Before real users |
 | Authentication | Managed provider with SSO | Before the backend is reachable from other machines |
-| Contact data | Agree permitted sources, retention and opt-out handling with compliance | Milestone 5 |
-| Sending email | Draft and copy only at first; sending needs compliance review | Milestone 5 |
+| Contact data | Agree permitted sources, retention and opt-out handling with compliance | Milestone 7 |
+| Sending email | Draft and copy only at first; sending needs compliance review | Milestone 7 |
 | Hosting | Choose once data residency requirements are known | Before first deployment |
 
 ## 7. Milestones
 
 1. **Foundation (done):** app shell, design system, Dashboard, Prospects, Company Card, Company Metrics.
 2. **Live Research (done):** research engine, job queue, database, API and the Live Research section.
-3. **Verticals, Lead Finder and news (built):** outstanding: confirm news search on live articles.
-4. **Peer Analysis and Qualification.**
-5. **Key Contacts and Outreach Email.**
-6. **Production:** authentication, AI analysis and hosting.
+3. **Verticals, Lead Finder and news (built).**
+4. **Ownership (built):** who owns each company, with evidence and corrections.
+5. **Live news:** confirm news search on live articles.
+6. **Peer Analysis and Qualification.**
+7. **Key Contacts and Outreach Email.**
+8. **Production:** authentication, AI analysis and hosting.

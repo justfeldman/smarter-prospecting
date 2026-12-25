@@ -35,11 +35,14 @@ Open http://localhost:3000. The worker loads the City of Mississauga Business Di
 start; then use **Lead Finder** to choose businesses in each vertical, and **Research Company** on
 the ones you pursue. Marking a lead "Being worked" keeps it out of your way.
 
+**Check ownership** in Lead Finder looks up who owns the companies in a vertical. It reads each
+website slowly on purpose, so a full vertical takes a while; you can keep working meanwhile.
+
 There is no sign-in yet, so the API only listens on your own machine. Do not expose it.
 
 ## Sources
 
-The business directory, company websites, GDELT news and SEC filings work without keys. For wider
+The business directory, company websites, the GLEIF register, GDELT news and SEC filings work without keys. For wider
 news and web search, set
 `BRAVE_SEARCH_API_KEY` in `.env`. Set `RESEARCH_USER_AGENT` to include a contact address, which
 SEC EDGAR asks for. Restart the API and worker after changing `.env`.

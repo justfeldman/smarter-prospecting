@@ -3,11 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
+import { OwnershipDetails } from "@/components/ownership/ownership-details";
+import { useRefreshWhile } from "@/components/ownership/use-refresh-while";
 import { Button } from "@/components/ui/button";
 import { control, Field } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { StatStrip } from "@/components/ui/stat-strip";
 import { Tag } from "@/components/ui/tag";
+import { OWNERSHIP_LABELS, summariseOwnership } from "@/lib/ownership";
 import { errorMessage, researchApi } from "@/lib/research-api";
 import {
   CLASSIFICATIONS,
@@ -18,6 +21,7 @@ import {
   type LeadFilter,
   type LeadStatus,
 } from "@/types/verticals";
+import { OWNERSHIPS, type OwnershipStatus } from "@/types/ownership";
 
 const PAGE = 25;
 const SIZES = [0, 5, 10, 20, 50, 100];
@@ -162,6 +166,26 @@ function LeadRow({
           </select>
           <span>{lead.classificationReason}</span>
         </div>
+        <details className="group mt-1">
+          <summary className="inline-flex min-h-10 cursor-pointer items-center text-xs text-muted sm:min-h-8">
+            <span className="mr-1.5 group-open:rotate-90" aria-hidden>
+              &#9656;
+            </span>
+            <span className="min-w-0 break-words">
+              Ownership:{" "}
+              <span className="font-medium text-ink">
+                {summariseOwnership(lead.ownership)}
+              </span>
+            </span>
+          </summary>
+          <div className="mb-2 mt-1 max-w-3xl">
+            <OwnershipDetails
+              ownership={lead.ownership}
+              path={`/verticals/${vertical}/leads/${lead.id}`}
+              onChange={(ownership) => onChange({ ...lead, ownership })}
+            />
+          </div>
+        </details>
       </div>
       <div className="mt-2 flex shrink-0 flex-wrap items-center gap-1 md:mt-0">
         {lead.status === "new" && (
@@ -218,7 +242,15 @@ export function LeadFinder({
   vertical: string;
   leads: Lead[];
 }) {
-  const [changed, setChanged] = useState<Record<string, Lead>>({});
+  const router = useRouter();
+  const [edits, setEdits] = useState({
+    loaded,
+    leads: {} as Record<string, Lead>,
+  });
+  // Changes made here count until the page has loaded newer data.
+  const changed = edits.loaded === loaded ? edits.leads : {};
+  const [ownership, setOwnership] = useState<OwnershipStatus | "any">("any");
+  const [queueing, setQueueing] = useState(false);
   const [filters, setFilters] = useState(ALL_ON);
   const [query, setQuery] = useState("");
   const [minSize, setMinSize] = useState(0);
@@ -235,9 +267,29 @@ export function LeadFinder({
   const matching = potential.filter(
     (lead) =>
       lead.status === status &&
+      (ownership === "any" || lead.ownership.ownership === ownership) &&
       (minSize === 0 || (lead.minEmployees ?? 0) >= minSize) &&
       `${lead.name} ${lead.address}`.toLowerCase().includes(words),
   );
+
+  const checking = leads.filter((lead) => lead.ownership.isChecking).length;
+  const unchecked = potential.filter(
+    ({ ownership: o }) => o.checkedAt === null && !o.isChecking,
+  ).length;
+  useRefreshWhile(checking > 0);
+
+  async function checkAll() {
+    setQueueing(true);
+    setError(null);
+    try {
+      await researchApi.checkVertical(vertical);
+      router.refresh();
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setQueueing(false);
+    }
+  }
 
   return (
     <>
@@ -278,7 +330,7 @@ export function LeadFinder({
           ))}
         </div>
       </fieldset>
-      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
         <div className="col-span-2 lg:col-span-1">
           <Field label="Search">
             <input
@@ -309,6 +361,30 @@ export function LeadFinder({
             ))}
           </select>
         </Field>
+        <Field label="Ownership">
+          <select
+            className={control}
+            value={ownership}
+            onChange={(e) => {
+              setOwnership(e.target.value as OwnershipStatus | "any");
+              setShown(PAGE);
+            }}
+          >
+            <option value="any">Any</option>
+            {OWNERSHIPS.map((option) => (
+              <option key={option} value={option}>
+                {OWNERSHIP_LABELS[option]} (
+                {
+                  potential.filter(
+                    (l) =>
+                      l.status === status && l.ownership.ownership === option,
+                  ).length
+                }
+                )
+              </option>
+            ))}
+          </select>
+        </Field>
         <Field label="Status">
           <select
             className={control}
@@ -328,10 +404,23 @@ export function LeadFinder({
         </Field>
       </div>
       {error && <Notice>{error}</Notice>}
-      <p role="status" className="mb-2 text-xs text-muted">
-        {matching.length} {matching.length === 1 ? "business" : "businesses"},
-        ideal size first, then largest
-      </p>
+      <div className="mb-2 flex min-h-10 flex-wrap items-center justify-between gap-x-4 text-xs text-muted">
+        <p role="status">
+          {matching.length} {matching.length === 1 ? "business" : "businesses"},
+          ideal size first, then largest
+          {checking > 0 && `. Checking ownership, ${checking} to go`}
+        </p>
+        {unchecked > 0 && (
+          <button
+            type="button"
+            className={`${secondary} text-sm`}
+            disabled={queueing}
+            onClick={checkAll}
+          >
+            Check ownership of {unchecked} not checked yet
+          </button>
+        )}
+      </div>
       <div className="rounded-lg border border-line bg-surface">
         {matching.length > 0 ? (
           <ul className="divide-y divide-line">
@@ -342,7 +431,13 @@ export function LeadFinder({
                 vertical={vertical}
                 onError={setError}
                 onChange={(next) =>
-                  setChanged((all) => ({ ...all, [next.id]: next }))
+                  setEdits((all) => ({
+                    loaded,
+                    leads: {
+                      ...(all.loaded === loaded ? all.leads : {}),
+                      [next.id]: next,
+                    },
+                  }))
                 }
               />
             ))}

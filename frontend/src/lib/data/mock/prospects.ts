@@ -64,6 +64,7 @@ export const sampleProspects: Prospect[] = [
     fitScore: 91,
     owner: "Dana Whitlock",
     nextStep: "Confirm timing of the Appleton facility with the CFO",
+    ownership: null,
     likelyNeeds: [
       "Construction loan",
       "Equipment finance",
@@ -104,6 +105,7 @@ export const sampleProspects: Prospect[] = [
     fitScore: 87,
     owner: "Marcus Oyelaran",
     nextStep: "Follow up on the introduction sent to the controller",
+    ownership: null,
     likelyNeeds: ["Equipment finance", "Revolving credit", "Foreign exchange"],
   },
   {
@@ -140,6 +142,7 @@ export const sampleProspects: Prospect[] = [
     fitScore: 78,
     owner: "Dana Whitlock",
     nextStep: "Review the sponsor's refinancing history",
+    ownership: null,
     likelyNeeds: ["Term loan refinancing", "Asset-based lending"],
   },
   {
@@ -176,6 +179,7 @@ export const sampleProspects: Prospect[] = [
     fitScore: 82,
     owner: "Priya Raman",
     nextStep: "Prepare a bonding and working capital proposal",
+    ownership: null,
     likelyNeeds: ["Revolving credit", "Letters of credit"],
   },
   {
@@ -212,6 +216,7 @@ export const sampleProspects: Prospect[] = [
     fitScore: 74,
     owner: "Marcus Oyelaran",
     nextStep: "Start company research",
+    ownership: null,
     likelyNeeds: ["Seasonal revolver", "Trade finance"],
   },
   {
@@ -247,6 +252,7 @@ export const sampleProspects: Prospect[] = [
     fitScore: 58,
     owner: "Priya Raman",
     nextStep: "Check covenant history on the venture loan",
+    ownership: null,
     likelyNeeds: ["Venture debt", "Treasury services"],
   },
   {
@@ -283,6 +289,7 @@ export const sampleProspects: Prospect[] = [
     fitScore: 84,
     owner: "Dana Whitlock",
     nextStep: "Send term sheet for the acquisition facility",
+    ownership: null,
     likelyNeeds: ["Acquisition finance", "Merchant services"],
   },
   {
@@ -319,6 +326,7 @@ export const sampleProspects: Prospect[] = [
     fitScore: 76,
     owner: "Priya Raman",
     nextStep: "Arrange a site visit in January",
+    ownership: null,
     likelyNeeds: ["Equipment finance", "Real estate lending"],
   },
   {
@@ -355,6 +363,7 @@ export const sampleProspects: Prospect[] = [
     fitScore: 49,
     owner: "Marcus Oyelaran",
     nextStep: "Decide whether leverage rules this out",
+    ownership: null,
     likelyNeeds: ["Commercial real estate loan"],
   },
   {
@@ -390,6 +399,7 @@ export const sampleProspects: Prospect[] = [
     fitScore: 69,
     owner: "Dana Whitlock",
     nextStep: "Start company research",
+    ownership: null,
     likelyNeeds: ["Equipment finance", "Revolving credit"],
   },
 ];

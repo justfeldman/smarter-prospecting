@@ -35,7 +35,7 @@ export interface ResearchSource {
 
 export interface Evidence {
   id: string;
-  kind: "company_website" | "news" | "web" | "filing";
+  kind: "company_website" | "news" | "web" | "filing" | "corporate_record";
   url: string;
   title: string;
   publisher: string;

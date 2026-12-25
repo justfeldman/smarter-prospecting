@@ -23,6 +23,9 @@ MAX_ARTICLES = 8
 # GDELT asks for at least five seconds between requests.
 RETRIES = 2
 RETRY_SECONDS = 7
+# After it refuses or fails to answer, leave it alone for a while.
+PAUSE_SECONDS = 300
+OWNERSHIP_TERMS = "(acquires OR acquired OR acquisition OR subsidiary OR merger)"
 
 
 class GdeltCollector:
@@ -34,7 +37,10 @@ class GdeltCollector:
         fetcher: PublicWebFetcher,
         client: httpx.Client | None = None,
         sleep: Callable[[float], object] = time.sleep,
+        terms: str = "",
     ) -> None:
+        self._terms = terms
+        self._paused_until = float("-inf")
         self._sleep = sleep
         self._fetcher = fetcher
         self._client = client or httpx.Client(timeout=30)
@@ -55,8 +61,10 @@ class GdeltCollector:
         return list(evidence.values())
 
     def _search(self, name: str) -> list[dict[str, str]]:
+        if time.monotonic() < self._paused_until:
+            raise SourceUnavailable("GDELT is not answering. Try again in a few minutes")
         params = {
-            "query": f'"{name}" sourcelang:english',
+            "query": f'"{name}" {self._terms} sourcelang:english'.replace("  ", " "),
             "mode": "artlist",
             "format": "json",
             "maxrecords": "25",
@@ -71,9 +79,11 @@ class GdeltCollector:
                 self._sleep(RETRY_SECONDS)
                 response = self._client.get(URL, params=params)
         except httpx.HTTPError as error:
+            self._paused_until = time.monotonic() + PAUSE_SECONDS
             raise SourceUnavailable(f"Could not reach GDELT ({type(error).__name__})") from error
         if response.status_code == 429:
-            raise SourceUnavailable("GDELT is limiting requests. Try again in a minute")
+            self._paused_until = time.monotonic() + PAUSE_SECONDS
+            raise SourceUnavailable("GDELT is limiting requests. Try again in a few minutes")
         if not response.is_success:
             raise SourceUnavailable(f"GDELT answered with HTTP {response.status_code}")
         try:

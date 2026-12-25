@@ -1,6 +1,7 @@
 /** Mirrors backend/src/smarter_backend/contracts.py. */
 
 import type { ProspectStage } from "@/types";
+import type { Ownership } from "./ownership";
 import type { FindingCategory } from "./research";
 
 /** An assigned territory. Companies are found within it; it does not own them. */
@@ -68,6 +69,7 @@ export interface Lead {
   /** The filter that hides this lead, if any. Hidden leads are never deleted. */
   hiddenBy: LeadFilter | null;
   isIdealSize: boolean;
+  ownership: Ownership;
 }
 
 /** A recent reported development that may be a reason to call. */
@@ -92,4 +94,5 @@ export interface PursuedCompany {
   stage: ProspectStage;
   researchedAt: string | null;
   trigger: Trigger | null;
+  ownership: Ownership;
 }

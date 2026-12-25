@@ -24,6 +24,7 @@ class EvidenceKind(StrEnum):
     NEWS = "news"
     WEB = "web"
     FILING = "filing"
+    CORPORATE_RECORD = "corporate_record"
 
 
 class Evidence(BaseModel):
@@ -41,6 +42,17 @@ class Evidence(BaseModel):
     excerpt: str
     # Codes supplied by the source itself, such as SEC 8-K item numbers.
     source_codes: list[str] = Field(default_factory=list)
+
+
+class CorporateRecord(Evidence):
+    """An entry in a register of legal entities, with the parent it reports."""
+
+    legal_name: str
+    city: str | None = None
+    country: str | None = None
+    parent_name: str | None = None
+    # The register's own code for why no parent is reported. It rarely means there is none.
+    no_parent_code: str | None = None
 
 
 class SourceStatus(StrEnum):

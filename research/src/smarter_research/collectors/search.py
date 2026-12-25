@@ -1,6 +1,7 @@
 """Web and news search, through any provider that implements SearchProvider."""
 
 import time
+from collections.abc import Iterator
 from datetime import date
 from typing import Any, Protocol
 
@@ -29,7 +30,7 @@ class SearchProvider(Protocol):
 
     def news(self, query: str) -> list[SearchResult]: ...
 
-    def web(self, query: str) -> list[SearchResult]: ...
+    def web(self, query: str, *, any_date: bool = False) -> list[SearchResult]: ...
 
 
 class BraveSearch:
@@ -46,11 +47,14 @@ class BraveSearch:
     def news(self, query: str) -> list[SearchResult]:
         return self._parse(self._get("news/search", query).get("results"))
 
-    def web(self, query: str) -> list[SearchResult]:
-        return self._parse((self._get("web/search", query).get("web") or {}).get("results"))
+    def web(self, query: str, *, any_date: bool = False) -> list[SearchResult]:
+        data = self._get("web/search", query, any_date)
+        return self._parse((data.get("web") or {}).get("results"))
 
-    def _get(self, path: str, query: str) -> dict[str, Any]:
-        params = {"q": query, "count": "20", "freshness": "py"}
+    def _get(self, path: str, query: str, any_date: bool = False) -> dict[str, Any]:
+        params = {"q": query, "count": "20"}
+        if not any_date:
+            params["freshness"] = "py"
         for attempt in (1, 2):
             try:
                 response = self._client.get(
@@ -114,16 +118,9 @@ class SearchCollector:
     def collect(self, subject: Subject) -> list[Evidence]:
         if not self.is_configured():
             raise NotConfigured(f"{self._provider.label} has no API key")
-        name = f'"{search_name(subject.name)}"'
-        searches = [
-            (EvidenceKind.NEWS, self._provider.news, name),
-            (EvidenceKind.NEWS, self._provider.news, f"{name} acquisition OR merger"),
-            (EvidenceKind.NEWS, self._provider.news, f"{name} expansion OR new facility"),
-            (EvidenceKind.WEB, self._provider.web, f"{name} financing OR contract OR appoints"),
-        ]
         found: dict[str, Evidence] = {}
-        for kind, search, query in searches:
-            for result in search(query):
+        for kind, results in self._search(f'"{search_name(subject.name)}"'):
+            for result in results:
                 if mentions(f"{result.title} {result.snippet}", subject.name):
                     found.setdefault(
                         result.url,
@@ -137,3 +134,20 @@ class SearchCollector:
                         ),
                     )
         return list(found.values())
+
+    def _search(self, name: str) -> Iterator[tuple[EvidenceKind, list[SearchResult]]]:
+        news, web = self._provider.news, self._provider.web
+        yield EvidenceKind.NEWS, news(name)
+        yield EvidenceKind.NEWS, news(f"{name} acquisition OR merger")
+        yield EvidenceKind.NEWS, news(f"{name} expansion OR new facility")
+        yield EvidenceKind.WEB, web(f"{name} financing OR contract OR appoints")
+
+
+class OwnershipSearchCollector(SearchCollector):
+    """One search per company, of any date: ownership does not expire after a year."""
+
+    name = "ownership_search"
+
+    def _search(self, name: str) -> Iterator[tuple[EvidenceKind, list[SearchResult]]]:
+        query = f'{name} "acquired by" OR "subsidiary of" OR "division of" OR "family-owned"'
+        yield EvidenceKind.WEB, self._provider.web(query, any_date=True)

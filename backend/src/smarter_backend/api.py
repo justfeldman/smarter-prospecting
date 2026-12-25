@@ -16,11 +16,14 @@ from starlette.concurrency import run_in_threadpool
 
 from smarter_backend import repository as repo
 from smarter_backend.contracts import (
+    ChecksQueued,
     IdealSize,
     LeadClassification,
     LeadDecision,
     LeadOut,
     NewCompany,
+    OwnershipCorrection,
+    OwnershipOut,
     ProspectOut,
     ProviderOut,
     RunDetail,
@@ -99,6 +102,41 @@ def classify_lead(vertical: str, lead_id: UUID, change: LeadClassification, db: 
     if lead is None:
         raise HTTPException(404, "Lead not found")
     return lead
+
+
+def _known(key: str | None) -> str:
+    if key is None:
+        raise HTTPException(404, "Company not found")
+    return key
+
+
+@app.post("/verticals/{vertical}/ownership-checks", status_code=202)
+def check_vertical(vertical: str, db: Db) -> ChecksQueued:
+    """Check every potential lead that has not been checked."""
+    queued = repo.queue_unchecked_leads(db, vertical)
+    if queued is None:
+        raise HTTPException(404, "Vertical not found")
+    return ChecksQueued(queued=queued)
+
+
+@app.post("/verticals/{vertical}/leads/{lead_id}/ownership-check", status_code=202)
+def check_lead(vertical: str, lead_id: UUID, db: Db) -> OwnershipOut:
+    return repo.start_ownership_check(db, _known(repo.lead_key(db, vertical, lead_id)))
+
+
+@app.put("/verticals/{vertical}/leads/{lead_id}/ownership")
+def correct_lead(vertical: str, lead_id: UUID, change: OwnershipCorrection, db: Db) -> OwnershipOut:
+    return repo.correct_ownership(db, _known(repo.lead_key(db, vertical, lead_id)), change)
+
+
+@app.post("/prospects/{slug}/ownership-check", status_code=202)
+def check_prospect(slug: str, db: Db) -> OwnershipOut:
+    return repo.start_ownership_check(db, _known(repo.company_key(db, slug)))
+
+
+@app.put("/prospects/{slug}/ownership")
+def correct_prospect(slug: str, change: OwnershipCorrection, db: Db) -> OwnershipOut:
+    return repo.correct_ownership(db, _known(repo.company_key(db, slug)), change)
 
 
 @app.put("/verticals/{vertical}/ideal-size", status_code=204)

@@ -32,6 +32,7 @@ function toProspect(company: PursuedCompany): Prospect {
     owner: null,
     nextStep: null,
     likelyNeeds: [],
+    ownership: company.ownership,
   };
 }
 

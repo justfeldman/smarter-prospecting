@@ -6,6 +6,8 @@ import pytest
 from smarter_research.collectors.base import NotApplicable, NotConfigured, SourceUnavailable
 from smarter_research.collectors.edgar import EdgarCollector
 from smarter_research.collectors.gdelt import GdeltCollector
+from smarter_research.collectors.gleif import GleifCollector
+from smarter_research.collectors.ownership_pages import OwnershipPagesCollector
 from smarter_research.collectors.sample import SampleCollector
 from smarter_research.collectors.search import BraveSearch, SearchCollector
 from smarter_research.collectors.website import WebsiteCollector
@@ -13,7 +15,13 @@ from smarter_research.directories import mississauga
 from smarter_research.engine import collectors_for, run
 from smarter_research.http import BlockedUrl, PublicWebFetcher
 from smarter_research.names import mentions
-from smarter_research.schema import Evidence, SourceFinished, SourceStatus, Subject
+from smarter_research.schema import (
+    CorporateRecord,
+    Evidence,
+    SourceFinished,
+    SourceStatus,
+    Subject,
+)
 
 Handler = Callable[[httpx.Request], httpx.Response]
 SUBJECT = Subject(slug="acme", name="Acme Widgets, Inc.", website="acme.example")
@@ -300,3 +308,102 @@ def test_gdelt_waits_and_retries_when_limited() -> None:
     waits: list[float] = []
     assert GdeltCollector(fetcher(site({})), client, waits.append).collect(SUBJECT) == []
     assert len(waits) == 1
+
+
+OWNER_HOME = """<title>Acme Widgets</title><a href="/about">About</a>
+  <a href="/2024/deal">Osprey acquires Acme Widgets</a>
+  <p>Acme <b>Widgets</b> makes <a href="/w">widgets</a> for many manufacturers.</p>
+  <footer><div>A division of <a href="https://osprey.example">Osprey Holdings</a></div></footer>"""
+
+
+def test_ownership_pages_keep_footers_and_whole_sentences() -> None:
+    pages = {"/": OWNER_HOME, "/about": "<p>We are a widget maker with a long history here.</p>"}
+    found = {e.url: e for e in OwnershipPagesCollector(fetcher(site(pages))).collect(SUBJECT)}
+    assert set(found) == {"https://acme.example", "https://acme.example/about"}
+    lines = found["https://acme.example"].excerpt.split("\n")
+    assert "A division of Osprey Holdings" in lines
+    assert "Acme Widgets makes widgets for many manufacturers." in lines
+
+
+def test_a_page_drawn_by_scripts_was_not_read() -> None:
+    with pytest.raises(SourceUnavailable, match="without a browser"):
+        OwnershipPagesCollector(fetcher(site({"/": "<div id=root></div>"}))).collect(SUBJECT)
+
+
+def test_ownership_pages_report_the_address_that_answered() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        host = request.headers["host"]
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if host == "acme.example":
+            return httpx.Response(301, headers={"location": "https://osprey.example/acme"})
+        return httpx.Response(200, html="<p>Acme Widgets now works from the Osprey website.</p>")
+
+    found = OwnershipPagesCollector(fetcher(handler)).collect(SUBJECT)
+    assert [e.url for e in found] == ["https://osprey.example/acme"]
+
+
+def register(*entities: tuple[str, str, str]) -> Handler:
+    """Entities as (id, name, status). E1 has a parent; the others say why not."""
+
+    def entity(lei: str, name: str, status: str = "ACTIVE") -> dict[str, object]:
+        kind = "lei-record" if lei == "E1" else "reporting-exception"
+        links = {kind: f"https://api.gleif.org/{lei}/parent"}
+        return {
+            "id": lei,
+            "attributes": {
+                "entity": {
+                    "legalName": {"name": name},
+                    "legalAddress": {"city": "Dayton", "country": "US"},
+                    "status": status,
+                }
+            },
+            "relationships": {"direct-parent": {"links": links}},
+        }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if request.url.path == "/E1/parent":
+            return httpx.Response(200, json={"data": entity("P1", "Osprey Holdings plc")})
+        if request.url.path.endswith("/parent"):
+            return httpx.Response(200, json={"data": {"attributes": {"reason": "NON_PUBLIC"}}})
+        assert request.url.params["filter[entity.legalName]"] == "Acme Widgets"
+        return httpx.Response(200, json={"data": [entity(*e) for e in entities]})
+
+    return handler
+
+
+def test_register_reports_parents_and_reasons_for_exact_names_only() -> None:
+    found = GleifCollector(
+        fetcher(
+            register(
+                ("E1", "ACME WIDGETS INC.", "ACTIVE"),
+                ("E2", "Acme Widgets Ltd", "ACTIVE"),
+                ("E3", "Acme Widgets Fund LP", "ACTIVE"),
+                ("E4", "Acme Widgets", "INACTIVE"),
+            )
+        )
+    ).collect(SUBJECT)
+    assert all(isinstance(e, CorporateRecord) for e in found)
+    first, second = found
+    assert isinstance(first, CorporateRecord) and isinstance(second, CorporateRecord)
+    assert first.parent_name == "Osprey Holdings plc"
+    assert first.url.endswith("/E1")
+    assert (second.parent_name, second.no_parent_code) == (None, "NON_PUBLIC")
+    assert "not public" in second.excerpt
+
+
+def test_gdelt_is_left_alone_after_refusing() -> None:
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(429)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    collector = GdeltCollector(fetcher(handler), client, sleep=lambda _: None)
+    for _ in range(3):
+        with pytest.raises(SourceUnavailable, match="limiting|not answering"):
+            collector.collect(SUBJECT)
+    assert len(calls) == 3  # One search and its retries, not three.

@@ -15,6 +15,7 @@ from smarter_ai.lead_fit import (
     overruled,
     public_key,
 )
+from smarter_ai.ownership import Ownership, OwnershipConclusion
 from smarter_ai.schema import Finding
 from smarter_research.collectors.base import Collector
 from smarter_research.directories.mississauga import DirectoryBusiness
@@ -25,6 +26,8 @@ from smarter_backend.contracts import (
     FindingOut,
     LeadOut,
     NewCompany,
+    OwnershipCorrection,
+    OwnershipOut,
     ProspectOut,
     RunDetail,
     RunSummary,
@@ -36,6 +39,8 @@ Connection = psycopg.Connection[DictRow]
 
 STALE_AFTER_SECONDS = 60
 MAX_ATTEMPTS = 3
+# A check reads a handful of pages, politely. Longer than this means its worker has gone.
+OWNERSHIP_STALE_MINUTES = 15
 
 RUN_COLUMNS = """
     SELECT r.id, c.slug AS company_slug, c.name AS company_name, c.is_sample, r.status, r.error,
@@ -62,6 +67,8 @@ LISTED = """
         JOIN (SELECT directory, max(imported_at) AS at FROM directory_imports GROUP BY directory) i
           ON i.directory = b.directory AND b.last_seen_at = i.at)
 """
+# How ownership names a company. See 005_ownership.sql.
+BUSINESS_KEY = "'directory:' || b.directory || ':' || b.match_key"
 IS_NEW = "(NOT b.is_baseline AND b.first_seen_at > now() - interval '7 days')"
 
 
@@ -128,6 +135,7 @@ def list_leads(conn: Connection, vertical: str) -> list[LeadOut] | None:
         SELECT b.id, b.name, b.naics_description AS description, b.employee_range,
                b.min_employees, b.address, b.phone, b.website, b.location_count,
                {IS_NEW} AS is_new, c.slug AS company_slug, m.classification AS manual,
+               {BUSINESS_KEY} AS subject_key,
                CASE WHEN p.company_id IS NOT NULL THEN 'prospect'
                     ELSE coalesce(d.decision, 'new') END AS status
         FROM verticals v
@@ -146,6 +154,7 @@ def list_leads(conn: Connection, vertical: str) -> list[LeadOut] | None:
         finance_brands(_finance_names(conn), [row["name"] for row in rows]),
         _public_among(conn, [public_key(row["name"]) for row in rows]),
     )
+    ownership = _ownership(conn, [row["subject_key"] for row in rows])
     leads = []
     for row, rule in zip(rows, fits, strict=True):
         manual = row.pop("manual")
@@ -160,6 +169,7 @@ def list_leads(conn: Connection, vertical: str) -> list[LeadOut] | None:
                 hidden_by=fit.hidden_by,
                 is_ideal_size=size is not None
                 and criteria.ideal_min_employees <= size <= criteria.ideal_max_employees,
+                ownership=ownership[row["subject_key"]],
             )
         )
     return sorted(leads, key=lambda lead: not lead.is_ideal_size)
@@ -281,6 +291,17 @@ def pursue_lead(conn: Connection, vertical: str, business_id: UUID) -> ProspectO
                vertical_id = excluded.vertical_id, business_id = excluded.business_id""",
         (company["id"], lead["vertical_id"], business_id),
     )
+    # What was known about a company added by hand stays with it.
+    moved = {
+        "old": f"company:{company['id']}",
+        "new": f"directory:{lead['directory']}:{lead['match_key']}",
+    }
+    for table in ("ownership_checks", "ownership_corrections"):
+        conn.execute(
+            f"""UPDATE {table} SET subject_key = %(new)s WHERE subject_key = %(old)s
+                AND NOT EXISTS (SELECT FROM {table} WHERE subject_key = %(new)s)""",
+            moved,
+        )
     return get_prospect(conn, slug)
 
 
@@ -341,12 +362,15 @@ def save_public_companies(conn: Connection, names: list[str]) -> None:
 
 # Prospects
 
-PROSPECT = """
-    SELECT c.slug, c.name, c.website, c.ticker, c.location, c.industry, c.phone, c.employee_range,
+COMPANY_KEY = f"coalesce({BUSINESS_KEY}, 'company:' || c.id)"
+PROSPECT = f"""
+    SELECT {COMPANY_KEY} AS subject_key, c.slug, c.name, c.website, c.ticker, c.location,
+           c.industry, c.phone, c.employee_range,
            v.slug AS vertical_slug, v.name AS vertical_name, p.stage,
            run.finished_at AS researched_at, t.trigger
     FROM prospects p
     JOIN companies c ON c.id = p.company_id
+    LEFT JOIN businesses b ON b.id = p.business_id
     LEFT JOIN verticals v ON v.id = p.vertical_id
     LEFT JOIN LATERAL (
         SELECT id, finished_at FROM research_runs
@@ -366,12 +390,17 @@ def list_prospects(conn: Connection) -> list[ProspectOut]:
     rows = conn.execute(
         PROSPECT + "ORDER BY (t.trigger->>'happened_on') DESC NULLS LAST, p.created_at DESC"
     )
-    return [ProspectOut.model_validate(row) for row in rows]
+    return _with_ownership(conn, rows.fetchall())
+
+
+def _with_ownership(conn: Connection, rows: list[DictRow]) -> list[ProspectOut]:
+    ownership = _ownership(conn, [row["subject_key"] for row in rows])
+    return [ProspectOut(**row, ownership=ownership[row["subject_key"]]) for row in rows]
 
 
 def get_prospect(conn: Connection, slug: str) -> ProspectOut | None:
-    row = conn.execute(PROSPECT + "WHERE c.slug = %s", (slug,)).fetchone()
-    return ProspectOut.model_validate(row) if row else None
+    rows = conn.execute(PROSPECT + "WHERE c.slug = %s", (slug,)).fetchall()
+    return next(iter(_with_ownership(conn, rows)), None)
 
 
 def add_company(conn: Connection, new: NewCompany) -> ProspectOut | None:
@@ -404,6 +433,233 @@ def set_stage(conn: Connection, slug: str, stage: str) -> ProspectOut | None:
         {"slug": slug, "stage": stage},
     )
     return get_prospect(conn, slug)
+
+
+# Ownership
+
+
+def _ownership(conn: Connection, keys: list[str]) -> dict[str, OwnershipOut]:
+    """What is known about each company. A person's correction wins over the checks."""
+    known: dict[str, dict[str, Any]] = {key: {} for key in keys}
+    checks = conn.execute(
+        """SELECT k.*,
+                  (SELECT coalesce(json_agg(e ORDER BY e.position), '[]')
+                   FROM ownership_evidence e WHERE e.check_id = k.id) AS evidence,
+                  (SELECT coalesce(json_agg(s ORDER BY s.position), '[]')
+                   FROM ownership_check_sources s WHERE s.check_id = k.id) AS sources
+           FROM ownership_checks k WHERE k.is_current AND k.subject_key = ANY(%s)""",
+        (keys,),
+    )
+    for row in checks:
+        known[row["subject_key"]] = {
+            "ownership": row["ownership"],
+            "parent_name": row["parent_name"],
+            "checked_at": row["finished_at"],
+            "checked_ownership": row["ownership"],
+            "checked_parent_name": row["parent_name"],
+            "confidence": row["confidence"],
+            "reason": row["reason"],
+            "evidence": row["evidence"],
+            "sources": row["sources"],
+        }
+    newest = conn.execute(
+        """SELECT DISTINCT ON (subject_key) subject_key, status, error FROM ownership_checks
+           WHERE subject_key = ANY(%s) ORDER BY subject_key, created_at DESC""",
+        (keys,),
+    )
+    for row in newest:
+        known[row["subject_key"]] |= {
+            "is_checking": row["status"] in ("queued", "checking"),
+            "error": row["error"],
+        }
+    corrections = conn.execute(
+        """SELECT DISTINCT ON (subject_key) * FROM ownership_corrections
+           WHERE subject_key = ANY(%s) ORDER BY subject_key, id DESC""",
+        (keys,),
+    )
+    for row in corrections:
+        if row["ownership"]:
+            known[row["subject_key"]] |= {
+                "ownership": row["ownership"],
+                "parent_name": row["parent_name"],
+                "is_manual": True,
+                "note": row["note"],
+                "decided_at": row["created_at"],
+            }
+    return {key: OwnershipOut.model_validate(values) for key, values in known.items()}
+
+
+def lead_key(conn: Connection, vertical: str, business_id: UUID) -> str | None:
+    lead = _lead(conn, vertical, business_id)
+    return f"directory:{lead['directory']}:{lead['match_key']}" if lead else None
+
+
+def company_key(conn: Connection, slug: str) -> str | None:
+    """None for the fictional samples too: they are never looked up."""
+    row = conn.execute(
+        f"""SELECT {COMPANY_KEY} AS key FROM companies c
+            JOIN prospects p ON p.company_id = c.id LEFT JOIN businesses b ON b.id = p.business_id
+            WHERE c.slug = %s AND NOT c.is_sample""",
+        (slug,),
+    ).fetchone()
+    return row["key"] if row else None
+
+
+def correct_ownership(conn: Connection, key: str, change: OwnershipCorrection) -> OwnershipOut:
+    conn.execute(
+        """INSERT INTO ownership_corrections (subject_key, ownership, parent_name, note)
+           VALUES (%s, %s, %s, %s)""",
+        (key, change.ownership, change.parent_name, change.note),
+    )
+    return _ownership(conn, [key])[key]
+
+
+def queue_ownership_checks(conn: Connection, keys: list[str]) -> int:
+    """Queue a check for each company that has none waiting."""
+    queued = conn.execute(
+        """INSERT INTO ownership_checks (subject_key, name, website, location)
+           SELECT DISTINCT ON (key) key, name, website, location FROM (
+               SELECT 'directory:' || directory || ':' || match_key AS key, name, website,
+                      address AS location, last_seen_at, min_employees FROM businesses
+               UNION ALL
+               SELECT 'company:' || id, name, website, location, created_at, NULL FROM companies
+               WHERE NOT is_sample) known
+           WHERE key = ANY(%s)
+           ORDER BY key, last_seen_at DESC, website IS NULL, min_employees DESC NULLS LAST
+           ON CONFLICT (subject_key) WHERE status IN ('queued', 'checking') DO NOTHING""",
+        (keys,),
+    )
+    return queued.rowcount
+
+
+def start_ownership_check(conn: Connection, key: str) -> OwnershipOut:
+    queue_ownership_checks(conn, [key])
+    return _ownership(conn, [key])[key]
+
+
+def queue_unchecked_leads(conn: Connection, vertical: str) -> int | None:
+    """Queue the vertical's potential leads that have no answer yet."""
+    leads = list_leads(conn, vertical)
+    if leads is None:
+        return None
+    ids = [
+        lead.id
+        for lead in leads
+        if (lead.hidden_by is None or lead.status != "new") and lead.ownership.checked_at is None
+    ]
+    rows = conn.execute(
+        f"SELECT {BUSINESS_KEY} AS key FROM businesses b WHERE id = ANY(%s)", (ids,)
+    )
+    return queue_ownership_checks(conn, [row["key"] for row in rows])
+
+
+def claim_ownership_check(conn: Connection) -> tuple[UUID, int, Subject] | None:
+    """Take the oldest waiting check, or one whose worker has stopped responding."""
+    stale = f"started_at < now() - interval '{OWNERSHIP_STALE_MINUTES} minutes'"
+    with conn.transaction():
+        conn.execute(
+            f"""UPDATE ownership_checks SET status = 'failed', finished_at = now(),
+                       error = 'The check stopped unexpectedly several times. Try again.'
+                WHERE status = 'checking' AND attempt >= %s AND {stale}""",
+            (MAX_ATTEMPTS,),
+        )
+        row = conn.execute(
+            f"""UPDATE ownership_checks
+                SET status = 'checking', attempt = attempt + 1, started_at = now()
+                WHERE id = (SELECT id FROM ownership_checks
+                            WHERE status = 'queued' OR (status = 'checking' AND {stale})
+                            ORDER BY created_at, name LIMIT 1 FOR UPDATE SKIP LOCKED)
+                RETURNING *"""
+        ).fetchone()
+    if row is None:
+        return None
+    subject = Subject(
+        slug=str(row["id"]), name=row["name"], website=row["website"], location=row["location"]
+    )
+    return row["id"], row["attempt"], subject
+
+
+def fail_ownership_check(conn: Connection, check_id: UUID, attempt: int, error: str) -> None:
+    """The last answer, if there is one, stays."""
+    conn.execute(
+        """UPDATE ownership_checks SET status = 'failed', finished_at = now(), error = %s
+           WHERE id = %s AND attempt = %s AND status = 'checking'""",
+        (error, check_id, attempt),
+    )
+
+
+def complete_ownership_check(
+    conn: Connection,
+    check_id: UUID,
+    attempt: int,
+    analyzer: str,
+    sources: Sequence[tuple[Collector, SourceFinished]],
+    conclusion: OwnershipConclusion,
+) -> None:
+    """Store the answer with its evidence, and show it.
+
+    An earlier conclusion stays on show when the source that supported it could not be read this
+    time: that is a gap in the check, not news about the company.
+    """
+    found = {item.url: (event.source, item) for _, event in sources for item in event.evidence}
+    unread = [
+        event.source
+        for _, event in sources
+        if event.status not in (SourceStatus.COLLECTED, SourceStatus.EMPTY)
+    ]
+    with conn.transaction():
+        done = conn.execute(
+            """UPDATE ownership_checks SET status = 'completed', finished_at = now(),
+                      analyzer = %(analyzer)s, ownership = %(ownership)s,
+                      parent_name = %(parent_name)s, confidence = %(confidence)s,
+                      reason = %(reason)s
+               WHERE id = %(id)s AND attempt = %(attempt)s AND status = 'checking'
+               RETURNING subject_key""",
+            {
+                **conclusion.model_dump(exclude={"citations"}),
+                "id": check_id,
+                "attempt": attempt,
+                "analyzer": analyzer,
+            },
+        ).fetchone()
+        if done is None:
+            return  # Another worker has taken this check over.
+        for position, (collector, event) in enumerate(sources):
+            conn.execute(
+                "INSERT INTO ownership_check_sources VALUES (%s, %s, %s, %s, %s, %s)",
+                (check_id, event.source, collector.label, position, event.status, event.detail),
+            )
+        for position, citation in enumerate(conclusion.citations):
+            source, item = found[citation.url]
+            conn.execute(
+                """INSERT INTO ownership_evidence
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                (
+                    check_id,
+                    position,
+                    source,
+                    item.url,
+                    item.title,
+                    item.publisher,
+                    item.published_on,
+                    item.retrieved_at,
+                    citation.quote,
+                ),
+            )
+        if conclusion.ownership is Ownership.UNKNOWN:
+            keeps = conn.execute(
+                """SELECT FROM ownership_checks k JOIN ownership_evidence e ON e.check_id = k.id
+                   WHERE k.subject_key = %s AND k.is_current AND k.ownership <> 'unknown'
+                     AND e.source = ANY(%s) LIMIT 1""",
+                (done["subject_key"], unread),
+            ).fetchone()
+            if keeps is not None:
+                return
+        conn.execute(
+            "UPDATE ownership_checks SET is_current = false WHERE subject_key = %s AND is_current",
+            (done["subject_key"],),
+        )
+        conn.execute("UPDATE ownership_checks SET is_current = true WHERE id = %s", (check_id,))
 
 
 # Runs, as read by the API

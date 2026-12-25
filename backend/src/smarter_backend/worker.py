@@ -8,12 +8,13 @@ from contextlib import contextmanager
 from uuid import UUID
 
 import psycopg
+from smarter_ai import ownership
 from smarter_ai.rules import RuleBasedAnalyzer
 from smarter_ai.schema import Analyzer, reject_unsupported
 from smarter_research import engine
 from smarter_research.collectors.base import Collector, SourceUnavailable
 from smarter_research.directories import listed, mississauga
-from smarter_research.schema import SourceStarted, SourceStatus, Subject
+from smarter_research.schema import SourceFinished, SourceStarted, SourceStatus, Subject
 
 from smarter_backend import repository as repo
 from smarter_backend.settings import database_url
@@ -99,6 +100,38 @@ def _research(
     run.complete(reject_unsupported(analyzer.analyze(subject, evidence), evidence))
 
 
+def check_ownership_once(url: str, collectors: Sequence[Collector]) -> bool:
+    """Look up who owns one company. Returns False when nothing is waiting."""
+    with repo.connect(url) as conn:
+        conn.autocommit = True
+        claimed = repo.claim_ownership_check(conn)
+        if claimed is None:
+            return False
+        check_id, attempt, subject = claimed
+        try:
+            events = [e for e in engine.run(subject, collectors) if isinstance(e, SourceFinished)]
+            if not {e.status for e in events} & {SourceStatus.COLLECTED, SourceStatus.EMPTY}:
+                repo.fail_ownership_check(conn, check_id, attempt, NO_SOURCES)
+                return True
+            evidence = [item for event in events for item in event.evidence]
+            repo.complete_ownership_check(
+                conn,
+                check_id,
+                attempt,
+                ownership.ANALYZER,
+                list(zip(collectors, events, strict=True)),
+                ownership.conclude(subject, evidence),
+            )
+        except psycopg.Error:
+            raise  # The check stays claimed and is retried once it goes stale.
+        except Exception:
+            logger.exception("Ownership check %s failed", check_id)
+            repo.fail_ownership_check(
+                conn, check_id, attempt, "The check failed unexpectedly. Try again."
+            )
+    return True
+
+
 def refresh_directories(url: str) -> None:
     """Load the business directory and the list of public companies, weekly."""
     with repo.connect(url) as conn:
@@ -121,6 +154,7 @@ def main() -> None:
     url = database_url()
     logger.info("Worker ready")
     next_directory_check = 0.0
+    ownership_sources = engine.ownership_collectors()
     while True:
         try:
             if time.monotonic() >= next_directory_check:
@@ -131,7 +165,8 @@ def main() -> None:
         except psycopg.Error:
             logger.exception("The directory could not be saved")
         try:
-            worked = work_once(url)
+            # Research someone asked for comes before ownership checks, which queue by the hundred.
+            worked = work_once(url) or check_ownership_once(url, ownership_sources)
         except psycopg.Error:
             logger.exception("Database problem; retrying")
             worked = False

@@ -11,9 +11,15 @@ from smarter_research.collectors.base import (
     SourceUnavailable,
 )
 from smarter_research.collectors.edgar import EdgarCollector
-from smarter_research.collectors.gdelt import GdeltCollector
+from smarter_research.collectors.gdelt import OWNERSHIP_TERMS, GdeltCollector
+from smarter_research.collectors.gleif import GleifCollector
+from smarter_research.collectors.ownership_pages import OwnershipPagesCollector
 from smarter_research.collectors.sample import SampleCollector
-from smarter_research.collectors.search import BraveSearch, SearchCollector
+from smarter_research.collectors.search import (
+    BraveSearch,
+    OwnershipSearchCollector,
+    SearchCollector,
+)
 from smarter_research.collectors.website import WebsiteCollector
 from smarter_research.http import PublicWebFetcher
 from smarter_research.schema import (
@@ -40,6 +46,19 @@ def live_collectors() -> list[Collector]:
 def collectors_for(subject: Subject) -> list[Collector]:
     """Fictional companies must never reach the web: the name could match a real business."""
     return [SampleCollector()] if subject.is_sample else live_collectors()
+
+
+def ownership_collectors() -> list[Collector]:
+    """Sources that may state who owns a company. Add a collector here to connect another.
+
+    Keep the list for a batch: some sources limit how often they may be asked.
+    """
+    return [
+        OwnershipPagesCollector(PublicWebFetcher()),
+        GleifCollector(PublicWebFetcher()),
+        GdeltCollector(PublicWebFetcher(), terms=OWNERSHIP_TERMS),
+        OwnershipSearchCollector(BraveSearch(os.environ.get("BRAVE_SEARCH_API_KEY"))),
+    ]
 
 
 def run(subject: Subject, collectors: Sequence[Collector]) -> Iterator[EngineEvent]:

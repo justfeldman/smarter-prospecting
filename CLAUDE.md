@@ -92,6 +92,8 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-25 | Verticals (territories), leads (directory entries) and prospects (chosen) are separate |
 | 2026-12-25 | Leads come from open business directories; GDELT for news without a key |
 | 2026-12-25 | Leads are classified by rules when read, hidden but never deleted; a person's choice wins |
+| 2026-12-25 | Ownership is a company fact, stored apart from lead classification; it never hides a lead |
+| 2026-12-25 | Independent needs a statement about ownership; finding no parent is Unknown |
 | 2026-12-25 | `reasons_to_call` in the database is the only definition of a reason to call |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
