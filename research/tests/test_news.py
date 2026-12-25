@@ -21,6 +21,7 @@ NAMES = {
     "birch": "Birch Insurance",
     "arm": "Osprey Risk Canada",
     "plain": "Harbour Square",
+    "phrase": "Value Added Systems",
     "generic": "Property Management Services",
 }
 WATCH = Watchlist(Company(key, name, ADDRESS) for key, name in NAMES.items())
@@ -37,6 +38,8 @@ def no_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
     [
         ("Tamarind Ridge Insurance Brokers’ new office", "news.example", {"tamarind"}),
         ("Tamarind Ridge Insurance opens in Toronto", "news.example", {"tamarind"}),
+        ("Tamarind Ridge Insurance Foundation's annual gala", "news.example.ca", set()),
+        ("A Value-Added Systems review in Canada", "news.example.ca", set()),
         ("Tamarind Ridge opens in Toronto", "news.example", set()),
         ("Birch Insurance hires in Ontario", "news.example", {"birch"}),
         ("Birch Insurance hires", "news.example.ca", {"birch"}),

@@ -13,7 +13,8 @@ GENERIC_NAME_WORDS = set(
     "management property properties insurance insurances brokers broker brokerage brokerages "
     "agency agencies services service solutions solution systems technologies technology tech "
     "software digital consulting consultants financial partners canada canadian ontario "
-    "international global enterprises industries manufacturing foods components realty".split()
+    "international global enterprises industries manufacturing foods components realty "
+    "travel value added".split()
 )
 
 

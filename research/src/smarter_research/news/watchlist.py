@@ -23,6 +23,11 @@ NEARBY = frozenset(
 )
 # Enough for a name that says what the company does, such as "Birch Insurance".
 CANADA = NEARBY | {"canada", "canadian", "canadians"}
+# After a shortened name these make it someone else: "Tamarind Ridge Insurance Foundation".
+OTHER_BODIES = frozenset(
+    "foundation association society church school schools college university hospital library "
+    "centre center council club museum park".split()
+)
 WORD = re.compile(r"[A-Za-z0-9]+")
 JOINED = re.compile(r"(?<=\w)['’.](?=\w)|(?<=\w)\.")
 
@@ -38,6 +43,7 @@ class Name(NamedTuple):
     key: str
     # One of these must also be in the text. Empty when the name is telling enough.
     context: frozenset[str]
+    is_shortened: bool = False
 
 
 def _words(text: str) -> list[str]:
@@ -61,6 +67,9 @@ class Watchlist:
             for name in self._by_first.get(word, ()) or self._by_first.get(word[:-1], ()):
                 end = start + len(name.words)
                 if name.key in found or not _same(lower[start:end], name.words):
+                    continue
+                following = "".join(lower[end : end + 1])
+                if name.is_shortened and {following, following.removesuffix("s")} & OTHER_BODIES:
                     continue
                 # A name is written with capitals: "summit insurance rates" is not a company.
                 if not all(w[0].isupper() or w[0].isdigit() for w in original[start:end]):
@@ -103,4 +112,4 @@ def _forms(company: Company) -> Iterable[Name]:
             context = frozenset[str]()
         else:
             context = (CANADA if telling < len(words) else NEARBY) | town
-        yield Name(tuple(words), company.key, context)
+        yield Name(tuple(words), company.key, context, written != " ".join(core))
