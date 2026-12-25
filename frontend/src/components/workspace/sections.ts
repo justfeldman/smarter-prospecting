@@ -7,16 +7,6 @@ export interface PlannedSection {
 }
 
 export const PLANNED_SECTIONS: Record<string, PlannedSection> = {
-  research: {
-    title: "Live Research",
-    milestone: 2,
-    summary: "Run research on this company and watch findings arrive.",
-    contents: [
-      "Progress through each research step",
-      "Findings grouped by topic, each with its source and confidence",
-      "History of earlier runs",
-    ],
-  },
   peers: {
     title: "Peer Analysis",
     milestone: 3,

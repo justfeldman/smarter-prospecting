@@ -8,7 +8,12 @@ engine design, open decisions and milestones.
 
 ## Hard rules
 
-- **Fictional data only.** No real companies, people or banks. Websites use the `.example` domain.
+- **Bundled data is fictional.** No real companies, people or banks in the repository. Sample
+  websites use the `.example` domain. Users may add real companies at runtime; research on them uses
+  public sources only.
+- **Never invent findings.** Every finding cites collected evidence. A source that could not be read
+  is reported as such, never as "nothing found". Missing dates stay missing.
+- Fictional companies must never trigger a web request: the name could match a real business.
 - Do not connect to external business systems or ingest confidential information.
 - Build one milestone at a time. Do not start the next without the user's go-ahead.
 - Keep `frontend/`, `backend/`, `research/`, `ai/` and `database/` separate. The frontend talks
@@ -17,25 +22,44 @@ engine design, open decisions and milestones.
 
 ## Stack
 
-Next.js (App Router), TypeScript, Tailwind CSS in `frontend/`. Planned: Python with FastAPI,
-PostgreSQL, a provider-neutral AI layer. The other folders hold only a README so far.
+- `frontend/`: Next.js (App Router), TypeScript, Tailwind CSS.
+- `backend/` (FastAPI, worker), `research/`, `ai/`: Python packages in one uv workspace.
+- `database/migrations/`: PostgreSQL, plain SQL. Never edit an applied migration; add a new one.
 
-## Commands (run in `frontend/`)
+## Commands
+
+See `README.md` for starting everything. From the repository root:
 
 ```bash
-npm run dev        # http://localhost:3000
+uv run pytest      # backend tests need TEST_DATABASE_URL, an empty scratch database
+uv run mypy
+uv run ruff check . && uv run ruff format --check .
+```
+
+In `frontend/`:
+
+```bash
 npm run check      # lint, types and unit tests
 npm run build
 ```
 
-Run `npm run check` and `npm run build` before committing. Check UI changes at desktop width
-and at 390px.
+Run all of these before committing. Check UI changes at desktop width and at 390px.
+
+## Python conventions
+
+- `research/` collects and never interprets. `ai/` interprets and never fetches.
+- All SQL lives in `backend/src/smarter_backend/repository.py`.
+- Collectors raise `SourceUnavailable`, `NotConfigured` or `NotApplicable`; an empty list means the
+  source was read and had nothing.
+- Fetch user-supplied addresses only through `PublicWebFetcher`.
+- `contracts.py` and `frontend/src/types/research.ts` describe the same API. Change them together.
 
 ## Frontend conventions
 
 - `src/app` holds routes only: load data, compose components.
-- Pages get data through `dataSource` in `src/lib/data`. Never import from `src/lib/data/mock`
-  anywhere else.
+- Pages get data through `dataSource` in `src/lib/data`; browser code calls the backend through
+  `src/lib/research-api.ts`. Never import from `src/lib/data/mock` anywhere else.
+- Company facts can be null. Show that they are not known.
 - `src/types` is the future API contract. Money is whole US dollars. Dates are ISO strings.
 - Calculate ratios in `src/lib/metrics.ts`. Do not store them in data.
 - Components are server components unless they need state or browser APIs.
@@ -61,6 +85,9 @@ and at 390px.
 | 2026-12-25 | Company facts and Prospect pipeline state are separate models |
 | 2026-12-25 | Workspace sections are nested routes under `/prospects/[slug]` |
 | 2026-12-25 | REST plus server-sent events for research progress |
+| 2026-12-25 | PostgreSQL is the job queue; the worker is a separate process |
+| 2026-12-25 | Brave Search behind a provider interface; analysis by fixed rules until an AI provider is chosen |
+| 2026-12-25 | The schema assumes a single team |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
 @frontend/AGENTS.md

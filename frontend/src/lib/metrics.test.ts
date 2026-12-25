@@ -35,6 +35,6 @@ test("returns null where a ratio has no meaning", () => {
 });
 
 test("uses the last period as the latest year", () => {
-  assert.equal(latestFinancials([previous, current]).current.fiscalYear, 2026);
-  assert.throws(() => latestFinancials([]));
+  assert.equal(latestFinancials([previous, current])?.current.fiscalYear, 2026);
+  assert.equal(latestFinancials([]), null);
 });

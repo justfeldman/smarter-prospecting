@@ -1,0 +1,34 @@
+[project]
+name = "smarter-prospecting"
+version = "0.1.0"
+description = "Workspace root for the Python services"
+requires-python = ">=3.12"
+dependencies = ["smarter-backend", "smarter-research", "smarter-ai"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["research", "ai", "backend"]
+
+[tool.uv.sources]
+smarter-backend = { workspace = true }
+smarter-research = { workspace = true }
+smarter-ai = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["research/tests", "ai/tests", "backend/tests"]
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+strict = true
+packages = ["smarter_research", "smarter_ai", "smarter_backend"]

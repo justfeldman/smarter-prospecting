@@ -1,4 +1,4 @@
-# Backend (planned)
+# Backend
 
-FastAPI service: HTTP API, authentication, persistence and starting research runs.
-The only layer that talks to the database. See [the architecture](../docs/ARCHITECTURE.md).
+FastAPI service and research worker. The only layer that talks to the database, all of it in
+`repository.py`. See [the architecture](../docs/ARCHITECTURE.md).

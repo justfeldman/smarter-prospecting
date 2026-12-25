@@ -1,0 +1,89 @@
+{
+  "halvorsen-cold-chain": [
+    {
+      "kind": "company_website",
+      "url": "https://halvorsen-cold-chain.example/",
+      "title": "Halvorsen Cold Chain",
+      "publisher": "Halvorsen Cold Chain",
+      "published_on": null,
+      "retrieved_at": "2026-12-18T09:00:00Z",
+      "excerpt": "Halvorsen Cold Chain provides refrigerated warehousing and regional distribution for food producers and grocers across the upper Midwest."
+    },
+    {
+      "kind": "company_website",
+      "url": "https://halvorsen-cold-chain.example/news/new-coo",
+      "title": "Halvorsen Cold Chain promotes Ingrid Halvorsen to chief operating officer",
+      "publisher": "Halvorsen Cold Chain",
+      "published_on": "2026-11-19",
+      "retrieved_at": "2026-12-18T09:00:00Z",
+      "excerpt": "Halvorsen Cold Chain has promoted Ingrid Halvorsen to chief operating officer, effective immediately."
+    },
+    {
+      "kind": "news",
+      "url": "https://cold-storage-journal.example/halvorsen-appleton",
+      "title": "Halvorsen Cold Chain plans new facility in Appleton",
+      "publisher": "cold-storage-journal.example",
+      "published_on": "2026-12-17",
+      "retrieved_at": "2026-12-18T09:00:00Z",
+      "excerpt": "Halvorsen Cold Chain has filed plans for a 140,000 square foot cold store in Appleton."
+    },
+    {
+      "kind": "news",
+      "url": "https://valley-business-post.example/appleton-cold-store",
+      "title": "Halvorsen Cold Chain plans new Appleton facility",
+      "publisher": "valley-business-post.example",
+      "published_on": "2026-12-18",
+      "retrieved_at": "2026-12-18T09:00:00Z",
+      "excerpt": "A county planning record shows Halvorsen Cold Chain intends to build in Appleton."
+    }
+  ],
+  "tessaline-medical": [
+    {
+      "kind": "company_website",
+      "url": "https://tessaline-medical.example/",
+      "title": "Tessaline Medical Components",
+      "publisher": "Tessaline Medical Components",
+      "published_on": null,
+      "retrieved_at": "2026-12-18T09:00:00Z",
+      "excerpt": "Tessaline Medical Components is a contract manufacturer of machined parts for surgical and diagnostic devices."
+    },
+    {
+      "kind": "news",
+      "url": "https://device-supply-weekly.example/tessaline",
+      "title": "Tessaline Medical Components wins five-year supply agreement",
+      "publisher": "device-supply-weekly.example",
+      "published_on": "2026-12-15",
+      "retrieved_at": "2026-12-18T09:00:00Z",
+      "excerpt": "Tessaline Medical Components will supply machined housings to a diagnostics maker for five years."
+    },
+    {
+      "kind": "web",
+      "url": "https://machinist-jobs.example/tessaline",
+      "title": "Second shift machinists at Tessaline Medical Components",
+      "publisher": "machinist-jobs.example",
+      "published_on": null,
+      "retrieved_at": "2026-12-18T09:00:00Z",
+      "excerpt": "Tessaline Medical Components is expanding its second shift and hiring 22 machinists."
+    }
+  ],
+  "summerfold-dental": [
+    {
+      "kind": "company_website",
+      "url": "https://summerfold-dental.example/news/tennessee",
+      "title": "Summerfold Dental Partners to acquire four practices in eastern Tennessee",
+      "publisher": "Summerfold Dental Partners",
+      "published_on": "2026-12-16",
+      "retrieved_at": "2026-12-18T09:00:00Z",
+      "excerpt": "Summerfold Dental Partners has agreed to acquire four dental practices. Closing is expected in the first quarter."
+    },
+    {
+      "kind": "news",
+      "url": "https://practice-owner-news.example/summerfold",
+      "title": "Summerfold Dental Partners to acquire four eastern Tennessee practices",
+      "publisher": "practice-owner-news.example",
+      "published_on": "2026-12-17",
+      "retrieved_at": "2026-12-18T09:00:00Z",
+      "excerpt": "The purchase would take Summerfold Dental Partners to 41 locations."
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import type { Signal } from "@/types";
 
 /** Fictional events for the fictional companies in prospects.ts. */
-export const signals: Signal[] = [
+export const sampleSignals: Signal[] = [
   {
     id: "sig-01",
     companySlug: "halvorsen-cold-chain",

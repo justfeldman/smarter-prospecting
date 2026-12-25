@@ -6,21 +6,29 @@ import type { Prospect } from "@/types";
 
 export function CompanyCard({ prospect }: { prospect: Prospect }) {
   const { company } = prospect;
-  const { current } = latestFinancials(company.financials);
+  const employees = latestFinancials(company.financials)?.current.employees;
   const facts = [
     ["Headquarters", company.headquarters],
-    ["Founded", String(company.foundedYear)],
+    [
+      "Founded",
+      company.foundedYear === null ? null : String(company.foundedYear),
+    ],
     ["Ownership", company.ownership],
-    ["Employees", formatNumber(current.employees)],
-    ["Locations", formatNumber(company.locations)],
+    ["Employees", employees === undefined ? null : formatNumber(employees)],
+    [
+      "Locations",
+      company.locations === null ? null : formatNumber(company.locations),
+    ],
     ["Primary bank", company.primaryBank],
     ["Website", company.website],
     ["Prospect owner", prospect.owner],
-  ];
+  ].filter(([, value]) => value !== null);
 
   return (
     <Panel title="Company Card">
-      <p className="px-4 pt-4">{company.description}</p>
+      <p className="px-4 pt-4">
+        {company.description ?? "Only basic details are known so far."}
+      </p>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 p-4">
         {facts.map(([label, value]) => (
           <div key={label} className="min-w-0">
@@ -29,20 +37,24 @@ export function CompanyCard({ prospect }: { prospect: Prospect }) {
           </div>
         ))}
       </dl>
-      <div className="border-t border-line px-4 py-3.5">
-        <h3 className="text-xs text-muted">Likely needs</h3>
-        <ul className="mt-1.5 flex flex-wrap gap-1.5">
-          {prospect.likelyNeeds.map((need) => (
-            <li key={need}>
-              <Tag>{need}</Tag>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="border-t border-line px-4 py-3.5">
-        <h3 className="text-xs text-muted">Next step</h3>
-        <p className="mt-0.5 font-medium">{prospect.nextStep}</p>
-      </div>
+      {prospect.likelyNeeds.length > 0 && (
+        <div className="border-t border-line px-4 py-3.5">
+          <h3 className="text-xs text-muted">Likely needs</h3>
+          <ul className="mt-1.5 flex flex-wrap gap-1.5">
+            {prospect.likelyNeeds.map((need) => (
+              <li key={need}>
+                <Tag>{need}</Tag>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {prospect.nextStep && (
+        <div className="border-t border-line px-4 py-3.5">
+          <h3 className="text-xs text-muted">Next step</h3>
+          <p className="mt-0.5 font-medium">{prospect.nextStep}</p>
+        </div>
+      )}
     </Panel>
   );
 }

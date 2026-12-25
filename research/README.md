@@ -1,4 +1,4 @@
-# Research engine (planned)
+# Research engine
 
-Collects public sources and turns them into evidence and findings. Returns results to the
-backend and never writes to the database. See [the architecture](../docs/ARCHITECTURE.md).
+Collects public sources and returns them as raw evidence. Knows nothing about the web app, the
+database or AI. See [the architecture](../docs/ARCHITECTURE.md).

@@ -6,6 +6,7 @@ import { PLANNED_SECTIONS } from "./sections";
 
 const TABS = [
   { segment: null, label: "Overview" },
+  { segment: "research", label: "Live Research" },
   ...Object.entries(PLANNED_SECTIONS).map(([segment, { title }]) => ({
     segment,
     label: title,

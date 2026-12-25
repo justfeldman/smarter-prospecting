@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PipelineByStage } from "@/components/dashboard/pipeline-by-stage";
 import { ProspectTable } from "@/components/prospects/prospect-table";
 import { SignalList } from "@/components/prospects/signal-list";
+import { Notice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatStrip } from "@/components/ui/stat-strip";
@@ -18,6 +19,12 @@ export default async function DashboardPage() {
         title="Dashboard"
         description={`Pipeline and market activity as of ${formatDate(summary.asOf, "long")}`}
       />
+      {summary.incomplete && (
+        <Notice>
+          Companies you added are not shown, because the backend is not
+          responding.
+        </Notice>
+      )}
       <StatStrip
         className="mb-5 grid-cols-2 xl:grid-cols-4"
         stats={[

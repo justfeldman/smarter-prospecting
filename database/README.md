@@ -1,3 +1,4 @@
-# Database (planned)
+# Database
 
-PostgreSQL schema and migrations. See [the architecture](../docs/ARCHITECTURE.md).
+PostgreSQL migrations, applied in file order by `smarter-migrate`. See
+[the architecture](../docs/ARCHITECTURE.md).

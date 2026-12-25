@@ -1,9 +1,11 @@
-import type { DashboardSummary, Prospect, Signal } from "@/types";
+import type { DashboardSummary, Prospect, ProspectList, Signal } from "@/types";
 
-/** Everything the UI can ask for. Implemented by the mock now, by the API later. */
+/** Everything pages can ask for on the server. */
 export interface DataSource {
   getDashboardSummary(): Promise<DashboardSummary>;
-  listProspects(): Promise<Prospect[]>;
+  listProspects(): Promise<ProspectList>;
   getProspect(slug: string): Promise<Prospect | null>;
   listSignals(companySlug: string): Promise<Signal[]>;
+  /** Slugs known at build time. */
+  sampleSlugs(): string[];
 }

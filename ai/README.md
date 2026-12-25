@@ -1,4 +1,4 @@
-# AI layer (planned)
+# AI layer
 
-Provider-neutral interface, prompts and structured output validation. Works only on evidence it
-is given. See [the architecture](../docs/ARCHITECTURE.md).
+Turns collected evidence into structured findings. The only analyzer so far uses fixed rules; an AI
+model would implement the same `Analyzer` interface. See [the architecture](../docs/ARCHITECTURE.md).

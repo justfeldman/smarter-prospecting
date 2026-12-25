@@ -1,6 +1,6 @@
 # Architecture
 
-Status: agreed direction for milestone 1. Items under [Open decisions](#open-decisions) are not settled.
+Status: milestones 1 and 2 are built. Items under [Open decisions](#open-decisions) are not settled.
 
 ## 1. System overview
 
@@ -9,9 +9,9 @@ flowchart LR
   UI["frontend/<br/>Next.js"] -->|"REST + SSE"| API["backend/<br/>FastAPI"]
   API --> DB[("database/<br/>PostgreSQL")]
   API -->|"enqueue run"| ENG["research/<br/>engine + scrapers"]
-  ENG -->|"evidence"| AI["ai/<br/>provider adapters"]
-  AI -->|"structured findings"| ENG
-  ENG -->|"findings, progress"| API
+  API -->|"stored evidence"| AI["ai/<br/>analyzers"]
+  ENG -->|"evidence, progress"| API
+  AI -->|"structured findings"| API
 ```
 
 | Part | Owns | Must not |
@@ -19,11 +19,12 @@ flowchart LR
 | `frontend/` | Presentation, navigation, display formatting | Hold secrets, call AI providers, scrape, or query PostgreSQL |
 | `backend/` | HTTP API, auth, validation, persistence, starting research runs | Contain scraping logic or prompts |
 | `research/` | Collecting public sources, normalising them into evidence, reporting progress | Write to PostgreSQL or know about HTTP routes |
-| `ai/` | Provider interface, prompts, structured output validation | Fetch web pages or write to PostgreSQL |
+| `ai/` | The analyzer interface, analysis, findings schema | Fetch web pages or write to PostgreSQL |
 | `database/` | Schema and migrations | Contain business rules |
 
 Only the backend crosses these boundaries. `research/` and `ai/` are Python packages
-with typed inputs and outputs, so each can be tested without the others.
+with typed inputs and outputs. `research/` depends on nothing else here; `ai/` uses only its
+evidence schema.
 
 ## 2. Folder structure
 
@@ -39,16 +40,17 @@ smarter-prospecting/
 │       │   ├── layout/     App shell and navigation
 │       │   ├── dashboard/  Feature components, one folder per area
 │       │   ├── prospects/
+│       │   ├── research/
 │       │   └── workspace/
 │       ├── lib/
-│       │   ├── data/       Data-source interface, and the mock behind it
+│       │   ├── data/       Data-source interface: samples plus the backend
 │       │   ├── metrics.ts  Ratio calculations (pure, tested)
 │       │   └── format.ts   Money, percent and date display
 │       └── types/          Domain model = the future API contract
-├── backend/                Planned: API
-├── research/               Planned: engine
-├── ai/                     Planned: AI layer
-└── database/               Planned: migrations
+├── backend/                API, worker, and all SQL (`repository.py`)
+├── research/               Engine, collectors and the safe web fetcher
+├── ai/                     Findings schema and the rule-based analyzer
+└── database/migrations/    SQL files, applied in order
 ```
 
 ## 3. Data models
@@ -64,9 +66,9 @@ overwrite pipeline stage, owner or next step.
 | Prospect | Pipeline state | company, stage, fit score, owner, next step | Built |
 | Signal | Dated event worth acting on | company, type, headline, date, provenance | Built |
 | Provenance | Where a fact came from | source, retrieved date, confidence, estimated or reported | Built |
-| ResearchRun | One execution of the engine | company, status, step progress, started, finished, error | Milestone 2 |
-| Finding | One claim from a run | run, category, statement, provenance, evidence | Milestone 2 |
-| Evidence | Captured source material | URL, retrieved date, excerpt, content hash | Milestone 2 |
+| ResearchRun | One execution, and its place in the queue | company, status, status of each source, attempt, error | Built |
+| Finding | One claim from a run | category, statement, publication date, confidence and its reason, evidence | Built |
+| Evidence | Captured source material | URL, title, publisher, publication and retrieval dates, excerpt | Built |
 | PeerSet / PeerMetric | Comparable companies | company, peers, metric, median, percentile | Milestone 3 |
 | Qualification | Explains the fit score | criterion, weight, score, rationale, evidence | Milestone 3 |
 | Contact | Decision maker | company, name, title, role in decision, provenance | Milestone 4 |
@@ -90,29 +92,65 @@ Rules:
 
 - Money is stored in whole US dollars and formatted only for display.
 - Ratios are calculated from `FinancialPeriod`, never stored or written by AI.
+- A missing publication date is stored as missing. It is never estimated.
 - Every researched fact carries provenance. The UI labels estimates as estimates.
 
-## 4. How the research engine will connect
+## 4. How research works
 
-1. The user starts research. The frontend sends `POST /companies/{id}/research-runs`.
-2. The backend stores a queued `ResearchRun` and returns its id straight away.
-3. A worker runs the engine: **plan → collect → extract → verify → summarise**.
-4. Collectors share one interface (`collect(company) -> list[Evidence]`), one per
-   source type. Adding a source means adding a collector.
-5. The AI layer receives evidence and returns findings against a fixed schema. A
-   finding that cites no evidence is rejected.
-6. The backend saves progress and findings, and streams them on
-   `GET /research-runs/{id}/events` using server-sent events.
-7. The Live Research view shows steps and findings as they arrive. Because progress
-   is persisted, a page refresh resumes instead of restarting.
+1. **Research Company** sends `POST /companies/{slug}/research-runs`. The backend stores a queued
+   run and returns it. If a run is already active, that one is returned.
+2. The **worker**, a separate process, claims the run from PostgreSQL (`FOR UPDATE SKIP LOCKED`).
+   It sends a heartbeat; a run whose worker dies is picked up again after a minute, three times at
+   most. A worker that has lost its run can no longer write to it.
+3. **Collect** (`research/`). Each collector returns raw evidence, which is stored at once.
+   A failing source never stops the others.
+4. **Analyze** (`ai/`). An analyzer receives only the stored evidence and returns findings. Any
+   finding citing a URL that was not collected is dropped, whichever analyzer produced it.
+5. The page follows `GET /research-runs/{id}/events` (server-sent events). Each event is the whole
+   run read from the database, so a refresh or reconnect simply continues.
 
-**The frontend swap.** Pages import `dataSource` from `src/lib/data`. Today that is
-`mockDataSource`. An `apiDataSource` with the same `DataSource` interface will call the
-backend, and the change is one line in `src/lib/data/index.ts`. Adding caching with
-`use cache` or Suspense for live data happens at that point.
+| Source | Credentials | Provides |
+|---|---|---|
+| Company website | None | Home, about and news pages, plus up to six linked articles |
+| News and web search | `BRAVE_SEARCH_API_KEY` | News, acquisitions, expansion, financing, appointments |
+| SEC EDGAR | None (contact address requested) | Form 8-K reports from the past two years |
+| Sample sources | None | Bundled fictional evidence, for the fictional companies only |
 
-Collectors must respect robots.txt and each site's terms, rate-limit per host, and
-treat page content as untrusted data, never as instructions to the AI layer.
+### Nothing found is not the same as could not look
+
+| Source status | Meaning |
+|---|---|
+| `collected`, `empty` | The source was read. `empty` means it had nothing |
+| `unavailable`, `not_configured` | The source was not read, so nothing is known |
+| `skipped` | Does not apply, such as SEC filings for an unlisted company |
+
+A run fails if no source could be read. If only some could, the page says the results are
+incomplete and names what is missing.
+
+### Matching the right company
+
+Search results must contain the company's full name. SEC filers are matched by ticker or exact name
+only. A company sharing its name with another can still attract the wrong news, so check the cited
+sources. Fictional companies never reach the web.
+
+### Confidence
+
+High: an official filing, an announcement on the company's own site, or two separate publishers.
+Medium: one publisher, or the company's description of itself. Low: the source states no date.
+
+### Safety
+
+Website addresses come from users, so `research/src/smarter_research/http.py` refuses private
+addresses and unusual ports, on every redirect too, and connects to the address it checked. It
+respects robots.txt, spaces out requests and caps response size. When outbound traffic goes through
+a proxy, name resolution is the proxy's, so the proxy must enforce its own rules.
+
+### Extending
+
+- **A source:** implement `Collector` and add it to `live_collectors()`.
+- **A search provider:** implement `SearchProvider`.
+- **An AI model:** implement `Analyzer`. Treat evidence text as untrusted data, never as
+  instructions.
 
 ## 5. Decisions made
 
@@ -123,26 +161,29 @@ treat page content as untrusted data, never as instructions to the AI layer.
 | Backend framework | FastAPI | Typed models give an OpenAPI schema for generating frontend types |
 | Workspace sections | Nested routes | Deep links, independent loading, good on a phone |
 | Charts | Small in-house components | Current charts are simple bars; revisit at Peer Analysis |
+| Job queue | PostgreSQL | No second service to run |
+| Search provider | Brave Search, behind an interface | Covers web and news with page dates |
+| Analysis | Fixed rules that quote sources | Works without an AI provider and cannot invent text |
 | Theme | Light only | One polished theme first; colours are tokens, so dark can follow |
 
 ## 6. Open decisions
 
 | Decision | Recommendation | Needed by |
 |---|---|---|
-| Company data sources | Start with public filings, company sites and news; price a licensed provider for private-company financials | Milestone 2 |
-| Job queue | PostgreSQL-backed queue, to avoid running Redis at first | Milestone 2 |
-| AI provider | Choose one behind the `ai/` interface, and compare on a fixed evaluation set | Milestone 2 |
+| Search plan | Confirm the chosen Brave plan permits storing results | Before regular use |
+| Private-company financials | Price a licensed provider | Milestone 3 |
+| AI provider | Choose one behind `Analyzer`, and compare it with the rules on a fixed set | When AI summaries are wanted |
 | Fit score | Weighted rules your team can inspect, with AI explaining but not setting the score | Milestone 3 |
-| Users and tenancy | Decide single team or multi-organisation before the first migration | Before the database |
-| Authentication | Managed provider with SSO | Before any real data |
+| Users and tenancy | The schema assumes one team. Separate organisations would need a column on `companies` | Before real users |
+| Authentication | Managed provider with SSO | Before the backend is reachable from other machines |
 | Contact data | Agree permitted sources, retention and opt-out handling with compliance | Milestone 4 |
 | Sending email | Draft and copy only at first; sending needs compliance review | Milestone 4 |
 | Hosting | Choose once data residency requirements are known | Before first deployment |
 
 ## 7. Milestones
 
-1. **Foundation (current):** app shell, design system, Dashboard, Prospects, Company Card, Company Metrics.
-2. **Live Research:** Research page and workspace section with a simulated run, then the backend and engine.
+1. **Foundation (done):** app shell, design system, Dashboard, Prospects, Company Card, Company Metrics.
+2. **Live Research (done):** research engine, job queue, database, API and the Live Research section.
 3. **Peer Analysis and Qualification.**
 4. **Key Contacts and Outreach Email.**
-5. **Real services:** database, authentication, live collectors and AI.
+5. **Production:** authentication, AI analysis, hosting, and pipeline state in the database.

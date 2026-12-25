@@ -27,10 +27,10 @@ export function calculateMetrics(
   };
 }
 
-/** The most recent fiscal year with its ratios. Expects oldest first. */
+/** The most recent fiscal year with its ratios, or null. Expects oldest first. */
 export function latestFinancials(financials: FinancialPeriod[]) {
   const current = financials.at(-1);
-  if (!current) throw new Error("A company needs at least one fiscal year");
+  if (!current) return null;
   const previous = financials.at(-2);
   return { current, previous, metrics: calculateMetrics(current, previous) };
 }

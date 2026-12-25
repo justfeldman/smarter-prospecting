@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatMoney, formatPercent } from "@/lib/format";
+import { describe } from "@/lib/describe";
 import { latestFinancials } from "@/lib/metrics";
 import type { Prospect } from "@/types";
 import { FitScore } from "./fit-score";
@@ -53,25 +54,27 @@ export function ProspectTable({
         <tbody className="divide-y divide-line">
           {prospects.map((prospect) => {
             const { company } = prospect;
-            const { current, metrics } = latestFinancials(company.financials);
+            const latest = latestFinancials(company.financials);
             return (
               <tr key={company.slug} className="relative hover:bg-page">
                 <td className={cell}>
                   <CompanyLink prospect={prospect} />
-                  <div className="text-xs text-muted">
-                    {company.industry}, {company.headquarters}
-                  </div>
+                  <div className="text-xs text-muted">{describe(company)}</div>
                 </td>
                 {detailed && (
                   <>
                     <td className={`${cell} text-right tabular-nums`}>
-                      {formatMoney(current.revenue)}
-                      {company.financialsProvenance.estimated && (
+                      {latest
+                        ? formatMoney(latest.current.revenue)
+                        : "Not known"}
+                      {company.financialsProvenance?.estimated && (
                         <div className="text-xs text-muted">Estimated</div>
                       )}
                     </td>
                     <td className={`${cell} text-right tabular-nums`}>
-                      {formatPercent(metrics.revenueGrowth, { signed: true })}
+                      {formatPercent(latest?.metrics.revenueGrowth ?? null, {
+                        signed: true,
+                      })}
                     </td>
                   </>
                 )}
@@ -85,10 +88,12 @@ export function ProspectTable({
                   <td
                     className={`${cell} hidden whitespace-nowrap lg:table-cell`}
                   >
-                    {prospect.owner}
+                    {prospect.owner ?? "Unassigned"}
                   </td>
                 )}
-                <td className={`${cell} text-muted`}>{prospect.nextStep}</td>
+                <td className={`${cell} text-muted`}>
+                  {prospect.nextStep ?? "None set"}
+                </td>
               </tr>
             );
           })}
@@ -98,7 +103,7 @@ export function ProspectTable({
       <ul className="divide-y divide-line md:hidden">
         {prospects.map((prospect) => {
           const { company } = prospect;
-          const { current } = latestFinancials(company.financials);
+          const latest = latestFinancials(company.financials);
           return (
             <li key={company.slug} className="relative px-4 py-3.5">
               <div className="flex items-start justify-between gap-3">
@@ -106,18 +111,20 @@ export function ProspectTable({
                 <StageTag stage={prospect.stage} />
               </div>
               <div className="mt-0.5 text-xs text-muted">
-                {company.industry}, {company.headquarters}
+                {describe(company)}
               </div>
               <div className="mt-2 flex items-center justify-between gap-3">
                 <FitScore score={prospect.fitScore} />
-                {detailed && (
+                {detailed && latest && (
                   <span className="text-xs text-muted">
-                    {formatMoney(current.revenue)} revenue
-                    {company.financialsProvenance.estimated && " (est.)"}
+                    {formatMoney(latest.current.revenue)} revenue
+                    {company.financialsProvenance?.estimated && " (est.)"}
                   </span>
                 )}
               </div>
-              <p className="mt-2 text-muted">{prospect.nextStep}</p>
+              <p className="mt-2 text-muted">
+                {prospect.nextStep ?? "None set"}
+              </p>
             </li>
           );
         })}

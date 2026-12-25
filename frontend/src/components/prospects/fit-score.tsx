@@ -1,6 +1,8 @@
 import { fitLabel } from "@/lib/fit";
 
-export function FitScore({ score }: { score: number }) {
+export function FitScore({ score }: { score: number | null }) {
+  if (score === null) return <span className="text-muted">Not scored</span>;
+
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap">
       <span className="font-semibold tabular-nums">{score}</span>

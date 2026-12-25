@@ -24,21 +24,26 @@ export interface FinancialPeriod {
   employees: number;
 }
 
-/** Researched facts about a business. Replaced when research is re-run. */
+/**
+ * Researched facts about a business. Replaced when research is re-run.
+ * Null means not known, and the UI says so.
+ */
 export interface Company {
   slug: string;
   name: string;
-  industry: string;
-  description: string;
-  headquarters: string;
-  foundedYear: number;
-  ownership: string;
-  website: string;
-  primaryBank: string;
-  locations: number;
-  /** Oldest first. At least one period. */
+  /** True for the bundled fictional companies. */
+  isSample: boolean;
+  website: string | null;
+  industry: string | null;
+  description: string | null;
+  headquarters: string | null;
+  foundedYear: number | null;
+  ownership: string | null;
+  primaryBank: string | null;
+  locations: number | null;
+  /** Oldest first. Empty when no financials are known. */
   financials: FinancialPeriod[];
-  financialsProvenance: Provenance;
+  financialsProvenance: Provenance | null;
 }
 
 export const PROSPECT_STAGES = [
@@ -54,10 +59,10 @@ export type ProspectStage = (typeof PROSPECT_STAGES)[number];
 export interface Prospect {
   company: Company;
   stage: ProspectStage;
-  /** 0 to 100. */
-  fitScore: number;
-  owner: string;
-  nextStep: string;
+  /** 0 to 100. Null until the company is scored. */
+  fitScore: number | null;
+  owner: string | null;
+  nextStep: string | null;
   likelyNeeds: string[];
 }
 
@@ -75,7 +80,14 @@ export interface Signal {
   provenance: Provenance;
 }
 
+export interface ProspectList {
+  prospects: Prospect[];
+  /** True when companies added by users could not be loaded. */
+  incomplete: boolean;
+}
+
 export interface DashboardSummary {
+  incomplete: boolean;
   /** The date all relative figures are measured from. */
   asOf: string;
   prospectCount: number;

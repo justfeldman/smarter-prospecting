@@ -10,14 +10,17 @@ const ALL = "all";
 const NO_FILTERS = { query: "", stage: ALL, industry: ALL };
 
 const revenue = (p: Prospect) =>
-  latestFinancials(p.company.financials).current.revenue;
+  latestFinancials(p.company.financials)?.current.revenue ??
+  Number.MIN_SAFE_INTEGER;
 const growth = (p: Prospect) =>
-  latestFinancials(p.company.financials).metrics.revenueGrowth ?? -Infinity;
+  latestFinancials(p.company.financials)?.metrics.revenueGrowth ??
+  Number.MIN_SAFE_INTEGER;
 
 const SORTS = {
   fit: {
     label: "Fit score",
-    compare: (a: Prospect, b: Prospect) => b.fitScore - a.fitScore,
+    compare: (a: Prospect, b: Prospect) =>
+      (b.fitScore ?? -1) - (a.fitScore ?? -1),
   },
   revenue: {
     label: "Revenue",
@@ -53,7 +56,7 @@ export function ProspectExplorer({ prospects }: { prospects: Prospect[] }) {
   const [sort, setSort] = useState<SortKey>("fit");
 
   const industries = [
-    ...new Set(prospects.map((p) => p.company.industry)),
+    ...new Set(prospects.flatMap((p) => p.company.industry ?? [])),
   ].sort();
   const query = filters.query.trim().toLowerCase();
   const visible = prospects
@@ -62,7 +65,7 @@ export function ProspectExplorer({ prospects }: { prospects: Prospect[] }) {
         (filters.stage === ALL || stage === filters.stage) &&
         (filters.industry === ALL || company.industry === filters.industry) &&
         [company.name, company.headquarters, company.industry, owner].some(
-          (text) => text.toLowerCase().includes(query),
+          (text) => text?.toLowerCase().includes(query),
         ),
     )
     .sort(SORTS[sort].compare);

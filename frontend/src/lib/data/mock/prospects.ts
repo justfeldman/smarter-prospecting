@@ -29,11 +29,12 @@ function periods(rows: PeriodInMillions[]): FinancialPeriod[] {
   );
 }
 
-export const prospects: Prospect[] = [
+export const sampleProspects: Prospect[] = [
   {
     company: {
       slug: "halvorsen-cold-chain",
       name: "Halvorsen Cold Chain",
+      isSample: true,
       industry: "Logistics",
       description:
         "Refrigerated warehousing and regional distribution for food producers and grocers.",
@@ -70,6 +71,7 @@ export const prospects: Prospect[] = [
     company: {
       slug: "tessaline-medical",
       name: "Tessaline Medical Components",
+      isSample: true,
       industry: "Healthcare manufacturing",
       description:
         "Contract manufacturer of machined parts for surgical and diagnostic devices.",
@@ -102,6 +104,7 @@ export const prospects: Prospect[] = [
     company: {
       slug: "brackwater-packaging",
       name: "Brackwater Packaging",
+      isSample: true,
       industry: "Manufacturing",
       description:
         "Corrugated and moulded-fibre packaging for consumer goods and industrial customers.",
@@ -134,6 +137,7 @@ export const prospects: Prospect[] = [
     company: {
       slug: "ironvale-fabrication",
       name: "Ironvale Fabrication",
+      isSample: true,
       industry: "Manufacturing",
       description:
         "Structural steel fabrication for bridges, transit and public infrastructure.",
@@ -166,6 +170,7 @@ export const prospects: Prospect[] = [
     company: {
       slug: "meridell-foods",
       name: "Meridell Foods",
+      isSample: true,
       industry: "Food and beverage",
       description:
         "Dried fruit, nut and snack processing for private-label retailers.",
@@ -198,6 +203,7 @@ export const prospects: Prospect[] = [
     company: {
       slug: "cobaltine-software",
       name: "Cobaltine Software",
+      isSample: true,
       industry: "Technology",
       description: "Scheduling and compliance software for outpatient clinics.",
       headquarters: "Raleigh, NC",
@@ -229,6 +235,7 @@ export const prospects: Prospect[] = [
     company: {
       slug: "summerfold-dental",
       name: "Summerfold Dental Partners",
+      isSample: true,
       industry: "Healthcare services",
       description:
         "Management group supporting general and paediatric dental practices.",
@@ -261,6 +268,7 @@ export const prospects: Prospect[] = [
     company: {
       slug: "quarrystone-aggregates",
       name: "Quarrystone Aggregates",
+      isSample: true,
       industry: "Construction materials",
       description:
         "Sand, gravel and ready-mix concrete across the Mountain West.",
@@ -293,6 +301,7 @@ export const prospects: Prospect[] = [
     company: {
       slug: "larkmoor-hospitality",
       name: "Larkmoor Hospitality",
+      isSample: true,
       industry: "Hospitality",
       description:
         "Owner and operator of limited-service hotels in coastal markets.",
@@ -325,6 +334,7 @@ export const prospects: Prospect[] = [
     company: {
       slug: "fennimore-environmental",
       name: "Fennimore Environmental",
+      isSample: true,
       industry: "Environmental services",
       description: "Industrial cleaning, waste handling and site remediation.",
       headquarters: "Baton Rouge, LA",

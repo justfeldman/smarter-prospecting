@@ -40,6 +40,14 @@ export function formatNumber(value: number) {
   return wholeNumber.format(value);
 }
 
+/** Date and time in the reader's own time zone. For use in the browser only. */
+export function formatDateTime(iso: string) {
+  return new Date(iso).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
 export function formatDate(iso: string, style: "short" | "long" = "short") {
   return (style === "short" ? shortDate : longDate).format(new Date(iso));
 }

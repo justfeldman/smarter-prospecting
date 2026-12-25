@@ -1,13 +1,51 @@
 # Smarter Prospecting
 
-Business development intelligence for commercial bankers. Currently a frontend running on
-fictional sample data.
+Business development intelligence for commercial bankers. It ships with ten fictional companies,
+and can research real ones from public sources.
+
+## Run it
+
+You need Node.js 22, [uv](https://docs.astral.sh/uv/) and Docker (or your own PostgreSQL 16).
+
+Once:
 
 ```bash
-cd frontend
-npm install
-npm run dev
+cp .env.example .env
+docker compose up -d db
+uv sync
+uv run --env-file .env smarter-migrate
+cd frontend && npm install
 ```
 
-Then open http://localhost:3000. See [the architecture](docs/ARCHITECTURE.md) for the design
-and milestones, and [CLAUDE.md](CLAUDE.md) for conventions.
+Then, each in its own terminal:
+
+```bash
+uv run --env-file .env smarter-api
+```
+
+```bash
+uv run --env-file .env smarter-worker
+```
+
+```bash
+cd frontend && npm run dev
+```
+
+Open http://localhost:3000. Open a prospect and choose **Research Company**, or add a public company
+on the Research page.
+
+There is no sign-in yet, so the API only listens on your own machine. Do not expose it.
+
+## Sources
+
+The company website and SEC filings work without keys. For news and web search, set
+`BRAVE_SEARCH_API_KEY` in `.env`. Set `RESEARCH_USER_AGENT` to include a contact address, which
+SEC EDGAR asks for. Restart the API and worker after changing `.env`.
+
+To try the engine alone:
+
+```bash
+uv run python -m smarter_research "Company name" --website company.com --ticker ABC
+```
+
+See [the architecture](docs/ARCHITECTURE.md) and [CLAUDE.md](CLAUDE.md) for conventions.

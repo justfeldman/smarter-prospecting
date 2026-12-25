@@ -1,0 +1,149 @@
+"""HTTP API. There is no sign-in yet, so it only listens on this machine."""
+
+import asyncio
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
+from typing import Annotated
+from uuid import UUID
+
+import uvicorn
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import StreamingResponse
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
+from smarter_research.engine import live_collectors
+from starlette.concurrency import run_in_threadpool
+
+from smarter_backend import repository as repo
+from smarter_backend.contracts import (
+    CompanyOut,
+    NewCompany,
+    ProviderOut,
+    RunDetail,
+    RunSummary,
+)
+from smarter_backend.settings import database_url
+
+EVENT_INTERVAL_SECONDS = 0.5
+KEEP_ALIVE_EVERY = 30  # Intervals without a change.
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    with ConnectionPool(
+        database_url(),
+        kwargs={"row_factory": dict_row},
+        min_size=1,
+        max_size=10,
+        check=ConnectionPool.check_connection,
+    ) as pool:
+        app.state.pool = pool
+        yield
+
+
+app = FastAPI(title="Smarter Prospecting API", lifespan=lifespan)
+
+
+def connection(request: Request) -> Iterator[repo.Connection]:
+    with request.app.state.pool.connection() as conn:
+        yield conn
+
+
+Db = Annotated[repo.Connection, Depends(connection)]
+
+
+@app.get("/providers")
+def providers() -> list[ProviderOut]:
+    return [
+        ProviderOut(name=c.name, label=c.label, configured=c.is_configured())
+        for c in live_collectors()
+    ]
+
+
+@app.get("/companies")
+def companies(db: Db) -> list[CompanyOut]:
+    """Companies added by users. Sample companies are not listed."""
+    return repo.list_added_companies(db)
+
+
+@app.post("/companies", status_code=201)
+def add_company(new: NewCompany, db: Db) -> CompanyOut:
+    company = repo.add_company(db, new)
+    if company is None:
+        raise HTTPException(409, "A company with this name already exists")
+    return company
+
+
+@app.get("/companies/{slug}")
+def company(slug: str, db: Db) -> CompanyOut:
+    found = repo.get_company(db, slug)
+    if found is None:
+        raise HTTPException(404, "Company not found")
+    return found
+
+
+@app.get("/companies/{slug}/research-runs")
+def company_runs(slug: str, db: Db) -> list[RunSummary]:
+    return repo.list_runs(db, slug)
+
+
+@app.post("/companies/{slug}/research-runs", status_code=202)
+def start_research(slug: str, db: Db) -> RunDetail:
+    """Queue research. If a run is already active, that run is returned."""
+    run_id = repo.enqueue_run(db, slug)
+    run = repo.get_run(db, run_id) if run_id else None
+    if run is None:
+        raise HTTPException(404, "Company not found")
+    return run
+
+
+@app.get("/research-runs")
+def runs(db: Db) -> list[RunSummary]:
+    return repo.list_runs(db)
+
+
+@app.get("/research-runs/{run_id}")
+def run(run_id: UUID, db: Db) -> RunDetail:
+    found = repo.get_run(db, run_id)
+    if found is None:
+        raise HTTPException(404, "Research run not found")
+    return found
+
+
+@app.get("/research-runs/{run_id}/events")
+async def run_events(run_id: UUID, request: Request) -> Response:
+    """Server-sent events. Each one is the whole run, so a client can reconnect at any time."""
+
+    def load() -> RunDetail | None:
+        with request.app.state.pool.connection() as conn:
+            return repo.get_run(conn, run_id)
+
+    if await run_in_threadpool(load) is None:
+        raise HTTPException(404, "Research run not found")
+
+    async def stream() -> AsyncIterator[str]:
+        previous, unchanged = "", 0
+        while not await request.is_disconnected():
+            current = await run_in_threadpool(load)
+            if current is None:
+                return
+            payload = current.model_dump_json(by_alias=True)
+            if payload != previous:
+                yield f"data: {payload}\n\n"
+                previous, unchanged = payload, 0
+            elif (unchanged := unchanged + 1) % KEEP_ALIVE_EVERY == 0:
+                yield ": keep-alive\n\n"
+            if current.status in ("completed", "failed"):
+                return
+            await asyncio.sleep(EVENT_INTERVAL_SECONDS)
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        # no-transform stops proxies compressing, and so buffering, the stream.
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
+
+
+def main() -> None:
+    uvicorn.run(app, host="127.0.0.1", port=8000)

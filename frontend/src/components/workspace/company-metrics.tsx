@@ -17,7 +17,17 @@ const yearLabel = (period: FinancialPeriod) => `FY${period.fiscalYear % 100}`;
 
 export function CompanyMetrics({ company }: { company: Company }) {
   const { financials, financialsProvenance: provenance } = company;
-  const { current, previous, metrics } = latestFinancials(financials);
+  const latest = latestFinancials(financials);
+  if (!latest || !provenance) {
+    return (
+      <Panel title="Company Metrics">
+        <p className="px-4 py-6 text-muted">
+          No financial figures are known for this company.
+        </p>
+      </Panel>
+    );
+  }
+  const { current, previous, metrics } = latest;
   const years = financials.map((period, i) => ({
     period,
     metrics: calculateMetrics(period, financials[i - 1]),
