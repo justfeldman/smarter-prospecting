@@ -11,7 +11,8 @@ import psycopg
 from smarter_ai.rules import RuleBasedAnalyzer
 from smarter_ai.schema import Analyzer, reject_unsupported
 from smarter_research import engine
-from smarter_research.collectors.base import Collector
+from smarter_research.collectors.base import Collector, SourceUnavailable
+from smarter_research.directories import mississauga
 from smarter_research.schema import SourceStarted, SourceStatus, Subject
 
 from smarter_backend import repository as repo
@@ -21,6 +22,8 @@ logger = logging.getLogger(__name__)
 
 POLL_SECONDS = 1.0
 HEARTBEAT_SECONDS = 15
+DIRECTORY_MAX_AGE_DAYS = 7
+DIRECTORY_CHECK_SECONDS = 3600
 NO_SOURCES = "No source could be read, so nothing is known yet. See each source for the reason."
 
 CollectorFactory = Callable[[Subject], Sequence[Collector]]
@@ -96,13 +99,33 @@ def _research(
     run.complete(reject_unsupported(analyzer.analyze(subject, evidence), evidence))
 
 
+def refresh_directory(url: str) -> None:
+    """Load the business directory when it has not been read for a week."""
+    with repo.connect(url) as conn:
+        conn.autocommit = True
+        if repo.directory_is_due(conn, mississauga.NAME, DIRECTORY_MAX_AGE_DAYS):
+            logger.info("Loading the business directory")
+            found = mississauga.fetch()
+            repo.save_directory(conn, mississauga.NAME, found)
+            logger.info("Loaded %s businesses", len(found))
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     # httpx logs full request URLs, which include the search terms.
     logging.getLogger("httpx").setLevel(logging.WARNING)
     url = database_url()
     logger.info("Worker ready")
+    next_directory_check = 0.0
     while True:
+        try:
+            if time.monotonic() >= next_directory_check:
+                next_directory_check = time.monotonic() + DIRECTORY_CHECK_SECONDS
+                refresh_directory(url)
+        except SourceUnavailable as error:
+            logger.warning("%s. Trying again in an hour", error)
+        except psycopg.Error:
+            logger.exception("The directory could not be saved")
         try:
             worked = work_once(url)
         except psycopg.Error:

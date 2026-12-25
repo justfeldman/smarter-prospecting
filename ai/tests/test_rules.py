@@ -37,6 +37,10 @@ def evidence(
         ("Acme wins state highway contract", Category.CONTRACT),
         ("Acme reports third-quarter results", Category.RESULTS),
         ("Acme announces layoffs", Category.RISK),
+        ("Zenith buys majority stake in Acme", Category.OWNERSHIP),
+        ("Acme combines operations with Bolt", Category.OWNERSHIP),
+        ("Acme acquired by Zenith", Category.OWNERSHIP),
+        ("Fund acquires 1,200 shares of Acme", None),
         ("Five ways to choose a widget", None),
     ],
 )
@@ -97,3 +101,22 @@ def test_findings_citing_unknown_sources_are_rejected() -> None:
     (finding,) = RuleBasedAnalyzer().analyze(SUBJECT, [source])
     invented = finding.model_copy(update={"evidence_urls": ["https://made-up.example"]})
     assert reject_unsupported([finding, invented], [source]) == [finding]
+
+
+def test_a_common_name_needs_something_to_confirm_it() -> None:
+    subject = Subject(slug="apex", name="Apex Insurance", location="Mississauga, L5B 1N1")
+    title = "Apex Insurance acquires Bolt"
+    (unsure,) = RuleBasedAnalyzer().analyze(subject, [evidence(title)])
+    assert unsure.confidence is Confidence.LOW
+    assert "another company" in unsure.confidence_reason
+    (confirmed,) = RuleBasedAnalyzer().analyze(
+        subject, [evidence(title, excerpt="The Mississauga brokerage has grown.")]
+    )
+    assert confirmed.confidence is Confidence.MEDIUM
+
+
+def test_a_republished_article_is_not_corroboration() -> None:
+    title = "Acme Bolt Widgets acquires Zenith"
+    subject = Subject(slug="acme", name="Acme Bolt Widgets")
+    (finding,) = RuleBasedAnalyzer().analyze(subject, [evidence(title, 1), evidence(title, 2)])
+    assert finding.confidence is Confidence.MEDIUM

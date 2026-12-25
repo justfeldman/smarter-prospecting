@@ -5,7 +5,8 @@ export const STAGE_LABELS: Record<ProspectStage, string> = {
   researching: "Researching",
   qualified: "Qualified",
   outreach: "Outreach",
-  engaged: "Engaged",
+  conversation: "Conversation",
+  opportunity: "Opportunity",
 };
 
 export const SIGNAL_LABELS: Record<SignalType, string> = {

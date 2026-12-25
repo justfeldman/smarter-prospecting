@@ -16,11 +16,15 @@ from starlette.concurrency import run_in_threadpool
 
 from smarter_backend import repository as repo
 from smarter_backend.contracts import (
-    CompanyOut,
+    LeadDecision,
+    LeadOut,
     NewCompany,
+    ProspectOut,
     ProviderOut,
     RunDetail,
     RunSummary,
+    StageChange,
+    VerticalOut,
 )
 from smarter_backend.settings import database_url
 
@@ -60,26 +64,61 @@ def providers() -> list[ProviderOut]:
     ]
 
 
-@app.get("/companies")
-def companies(db: Db) -> list[CompanyOut]:
-    """Companies added by users. Sample companies are not listed."""
-    return repo.list_added_companies(db)
+@app.get("/verticals")
+def verticals(db: Db) -> list[VerticalOut]:
+    return repo.list_verticals(db)
+
+
+@app.get("/verticals/{vertical}/leads")
+def leads(vertical: str, db: Db) -> list[LeadOut]:
+    found = repo.list_leads(db, vertical)
+    if found is None:
+        raise HTTPException(404, "Vertical not found")
+    return found
+
+
+@app.post("/verticals/{vertical}/leads/{lead_id}/pursue", status_code=201)
+def pursue_lead(vertical: str, lead_id: UUID, db: Db) -> ProspectOut:
+    prospect = repo.pursue_lead(db, vertical, lead_id)
+    if prospect is None:
+        raise HTTPException(404, "Lead not found")
+    return prospect
+
+
+@app.put("/verticals/{vertical}/leads/{lead_id}/decision", status_code=204)
+def decide_lead(vertical: str, lead_id: UUID, change: LeadDecision, db: Db) -> None:
+    if not repo.decide_lead(db, vertical, lead_id, change.decision):
+        raise HTTPException(404, "Lead not found")
+
+
+@app.get("/prospects")
+def prospects(db: Db) -> list[ProspectOut]:
+    """Companies being pursued. The fictional samples are not included."""
+    return repo.list_prospects(db)
+
+
+@app.get("/prospects/{slug}")
+def prospect(slug: str, db: Db) -> ProspectOut:
+    found = repo.get_prospect(db, slug)
+    if found is None:
+        raise HTTPException(404, "Prospect not found")
+    return found
+
+
+@app.put("/prospects/{slug}/stage")
+def set_stage(slug: str, change: StageChange, db: Db) -> ProspectOut:
+    found = repo.set_stage(db, slug, change.stage)
+    if found is None:
+        raise HTTPException(404, "Prospect not found")
+    return found
 
 
 @app.post("/companies", status_code=201)
-def add_company(new: NewCompany, db: Db) -> CompanyOut:
+def add_company(new: NewCompany, db: Db) -> ProspectOut:
     company = repo.add_company(db, new)
     if company is None:
         raise HTTPException(409, "A company with this name already exists")
     return company
-
-
-@app.get("/companies/{slug}")
-def company(slug: str, db: Db) -> CompanyOut:
-    found = repo.get_company(db, slug)
-    if found is None:
-        raise HTTPException(404, "Company not found")
-    return found
 
 
 @app.get("/companies/{slug}/research-runs")

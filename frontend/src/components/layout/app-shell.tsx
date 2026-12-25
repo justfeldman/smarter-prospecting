@@ -35,7 +35,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <MainNav layout="sidebar" />
         <p className="mt-auto border-t border-nav-active px-5 py-4 text-xs text-nav-text">
-          Includes sample data. The ten sample companies, their people and banks
+          Leads come from public sources. The ten companies marked as samples
           are fictional.
         </p>
       </aside>
@@ -43,7 +43,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="bg-nav pt-[env(safe-area-inset-top)] lg:hidden">
         <div className="flex h-13 items-center justify-between px-4">
           <Brand />
-          <span className="text-xs text-nav-text">Includes sample data</span>
         </div>
       </header>
 

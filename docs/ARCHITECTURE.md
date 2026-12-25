@@ -1,6 +1,6 @@
 # Architecture
 
-Status: milestones 1 and 2 are built. Items under [Open decisions](#open-decisions) are not settled.
+Status: milestones 1 to 3 are built, except that news search has not been proven on live articles. Items under [Open decisions](#open-decisions) are not settled.
 
 ## 1. System overview
 
@@ -38,7 +38,8 @@ smarter-prospecting/
 │       ├── components/
 │       │   ├── ui/         Design system: no knowledge of prospects
 │       │   ├── layout/     App shell and navigation
-│       │   ├── dashboard/  Feature components, one folder per area
+│       │   ├── verticals/  Feature components, one folder per area
+│       │   ├── leads/
 │       │   ├── prospects/
 │       │   ├── research/
 │       │   └── workspace/
@@ -48,12 +49,16 @@ smarter-prospecting/
 │       │   └── format.ts   Money, percent and date display
 │       └── types/          Domain model = the future API contract
 ├── backend/                API, worker, and all SQL (`repository.py`)
-├── research/               Engine, collectors and the safe web fetcher
+├── research/               Engine, collectors, business directories, safe web fetcher
 ├── ai/                     Findings schema and the rule-based analyzer
 └── database/migrations/    SQL files, applied in order
 ```
 
 ## 3. Data models
+
+Three things stay separate: a **Vertical** is an assigned territory, a **Lead** is a business found
+in a public directory that matches it, and a **Prospect** is a company someone chose to pursue.
+Adding a vertical is one row in `verticals` with its industry (NAICS) codes; no company data changes.
 
 The central split: a **Company** is a set of researched facts, a **Prospect** is our
 relationship with it. Re-running research can replace company facts and can never
@@ -61,21 +66,27 @@ overwrite pipeline stage, owner or next step.
 
 | Model | Purpose | Key fields | Status |
 |---|---|---|---|
+| Vertical | Assigned territory | name, territory, goal, NAICS codes | Built |
+| Business | Directory entry; a lead where its code matches a vertical | name, size, address, first and last seen | Built |
+| LeadDecision | Why a lead is not being pursued | being worked already, not a fit | Built |
 | Company | Researched profile | name, industry, headquarters, ownership, website, primary bank | Built |
 | FinancialPeriod | One fiscal year | revenue, EBITDA, debt, cash, interest expense, employees | Built |
-| Prospect | Pipeline state | company, stage, fit score, owner, next step | Built |
+| Prospect | Pipeline state | company, vertical, stage and every stage reached. Fit score, owner and next step for samples only | Built |
 | Signal | Dated event worth acting on | company, type, headline, date, provenance | Built |
 | Provenance | Where a fact came from | source, retrieved date, confidence, estimated or reported | Built |
 | ResearchRun | One execution, and its place in the queue | company, status, status of each source, attempt, error | Built |
 | Finding | One claim from a run | category, statement, publication date, confidence and its reason, evidence | Built |
 | Evidence | Captured source material | URL, title, publisher, publication and retrieval dates, excerpt | Built |
-| PeerSet / PeerMetric | Comparable companies | company, peers, metric, median, percentile | Milestone 3 |
-| Qualification | Explains the fit score | criterion, weight, score, rationale, evidence | Milestone 3 |
-| Contact | Decision maker | company, name, title, role in decision, provenance | Milestone 4 |
-| OutreachDraft | Email version | prospect, contact, subject, body, findings cited, status | Milestone 4 |
+| PeerSet / PeerMetric | Comparable companies | company, peers, metric, median, percentile | Milestone 4 |
+| Qualification | Explains the fit score | criterion, weight, score, rationale, evidence | Milestone 4 |
+| Contact | Decision maker | company, name, title, role in decision, provenance | Milestone 5 |
+| OutreachDraft | Email version | prospect, contact, subject, body, findings cited, status | Milestone 5 |
 
 ```mermaid
 erDiagram
+  VERTICAL }o--o{ BUSINESS : "matches by code"
+  VERTICAL ||--o{ PROSPECT : "worked in"
+  BUSINESS ||--o| PROSPECT : "pursued as"
   COMPANY ||--o| PROSPECT : "tracked as"
   COMPANY ||--o{ FINANCIAL_PERIOD : reports
   COMPANY ||--o{ SIGNAL : has
@@ -112,9 +123,25 @@ Rules:
 | Source | Credentials | Provides |
 |---|---|---|
 | Company website | None | Home, about and news pages, plus up to six linked articles |
+| GDELT news | None | News from the last three months, with the text of each article where allowed |
 | News and web search | `BRAVE_SEARCH_API_KEY` | News, acquisitions, expansion, financing, appointments |
 | SEC EDGAR | None (contact address requested) | Form 8-K reports from the past two years |
 | Sample sources | None | Bundled fictional evidence, for the fictional companies only |
+
+### Finding leads
+
+The worker loads the City of Mississauga Business Directory when it starts and weekly after that.
+Several listings of one business become one lead. "New this week" means first listed after the first
+load. The directory is opt-in, covers Mississauga only, and comes out yearly, so its address in
+`directories/mississauga.py` needs updating with each edition. Its e-mail addresses are not
+collected. Its terms allow any lawful use and must be linked wherever the data is shown.
+
+### Reasons to call
+
+The view `reasons_to_call` is the only definition: a development in a category that can lead to a
+banking need, reported in the past 180 days, with at least medium confidence, and not only a filing
+title. Everything else is still shown, but not as a reason to call. The "possible relevance" text
+comes from `smarter_ai/relevance.py`, is an inference, and is always labelled as one.
 
 ### Nothing found is not the same as could not look
 
@@ -131,12 +158,15 @@ incomplete and names what is missing.
 
 Search results must contain the company's full name. SEC filers are matched by ticker or exact name
 only. A company sharing its name with another can still attract the wrong news, so check the cited
-sources. Fictional companies never reach the web.
+sources. When a name has fewer than two distinctive words and the source does not mention the
+company's city, confidence is low. Fictional companies never reach the web.
 
 ### Confidence
 
 High: an official filing, an announcement on the company's own site, or two separate publishers.
-Medium: one publisher, or the company's description of itself. Low: the source states no date.
+Medium: one publisher, or the company's description of itself. Low: the source states no date, or
+may be about another company. GDELT gives the date it first saw an article, which is shown as that
+and never as the publication date.
 
 ### Safety
 
@@ -162,7 +192,8 @@ a proxy, name resolution is the proxy's, so the proxy must enforce its own rules
 | Workspace sections | Nested routes | Deep links, independent loading, good on a phone |
 | Charts | Small in-house components | Current charts are simple bars; revisit at Peer Analysis |
 | Job queue | PostgreSQL | No second service to run |
-| Search provider | Brave Search, behind an interface | Covers web and news with page dates |
+| Lead source | City of Mississauga open data | Free, licensed for this, has industry codes and size |
+| Search provider | GDELT without a key; Brave Search optional | Free to start. Brave covers more |
 | Analysis | Fixed rules that quote sources | Works without an AI provider and cannot invent text |
 | Theme | Light only | One polished theme first; colours are tokens, so dark can follow |
 
@@ -171,19 +202,21 @@ a proxy, name resolution is the proxy's, so the proxy must enforce its own rules
 | Decision | Recommendation | Needed by |
 |---|---|---|
 | Search plan | Confirm the chosen Brave plan permits storing results | Before regular use |
-| Private-company financials | Price a licensed provider | Milestone 3 |
+| Private-company financials | Price a licensed provider | Milestone 4 |
 | AI provider | Choose one behind `Analyzer`, and compare it with the rules on a fixed set | When AI summaries are wanted |
-| Fit score | Weighted rules your team can inspect, with AI explaining but not setting the score | Milestone 3 |
+| Fit score | Weighted rules your team can inspect, with AI explaining but not setting the score | Milestone 4 |
+| Greater Toronto leads | Look for similar open directories, city by city | When Mississauga is covered |
 | Users and tenancy | The schema assumes one team. Separate organisations would need a column on `companies` | Before real users |
 | Authentication | Managed provider with SSO | Before the backend is reachable from other machines |
-| Contact data | Agree permitted sources, retention and opt-out handling with compliance | Milestone 4 |
-| Sending email | Draft and copy only at first; sending needs compliance review | Milestone 4 |
+| Contact data | Agree permitted sources, retention and opt-out handling with compliance | Milestone 5 |
+| Sending email | Draft and copy only at first; sending needs compliance review | Milestone 5 |
 | Hosting | Choose once data residency requirements are known | Before first deployment |
 
 ## 7. Milestones
 
 1. **Foundation (done):** app shell, design system, Dashboard, Prospects, Company Card, Company Metrics.
 2. **Live Research (done):** research engine, job queue, database, API and the Live Research section.
-3. **Peer Analysis and Qualification.**
-4. **Key Contacts and Outreach Email.**
-5. **Production:** authentication, AI analysis, hosting, and pipeline state in the database.
+3. **Verticals, Lead Finder and news (built):** outstanding: confirm news search on live articles.
+4. **Peer Analysis and Qualification.**
+5. **Key Contacts and Outreach Email.**
+6. **Production:** authentication, AI analysis and hosting.

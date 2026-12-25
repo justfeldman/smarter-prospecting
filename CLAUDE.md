@@ -59,6 +59,7 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 - `src/app` holds routes only: load data, compose components.
 - Pages get data through `dataSource` in `src/lib/data`; browser code calls the backend through
   `src/lib/research-api.ts`. Never import from `src/lib/data/mock` anywhere else.
+- Label inferences as ours. Never mix them with what a source reported.
 - Company facts can be null. Show that they are not known.
 - `src/types` is the future API contract. Money is whole US dollars. Dates are ISO strings.
 - Calculate ratios in `src/lib/metrics.ts`. Do not store them in data.
@@ -88,6 +89,9 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-25 | PostgreSQL is the job queue; the worker is a separate process |
 | 2026-12-25 | Brave Search behind a provider interface; analysis by fixed rules until an AI provider is chosen |
 | 2026-12-25 | The schema assumes a single team |
+| 2026-12-25 | Verticals (territories), leads (directory entries) and prospects (chosen) are separate |
+| 2026-12-25 | Leads come from open business directories; GDELT for news without a key |
+| 2026-12-25 | `reasons_to_call` in the database is the only definition of a reason to call |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
 @frontend/AGENTS.md

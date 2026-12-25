@@ -5,9 +5,11 @@ import httpx
 import pytest
 from smarter_research.collectors.base import NotApplicable, NotConfigured, SourceUnavailable
 from smarter_research.collectors.edgar import EdgarCollector
+from smarter_research.collectors.gdelt import GdeltCollector
 from smarter_research.collectors.sample import SampleCollector
 from smarter_research.collectors.search import BraveSearch, SearchCollector
 from smarter_research.collectors.website import WebsiteCollector
+from smarter_research.directories import mississauga
 from smarter_research.engine import collectors_for, run
 from smarter_research.http import BlockedUrl, PublicWebFetcher
 from smarter_research.names import mentions
@@ -173,6 +175,9 @@ def test_search_reports_missing_and_rejected_keys() -> None:
         brave(lambda _: pytest.fail("must not connect"), key=None).collect(SUBJECT)
     with pytest.raises(SourceUnavailable, match="rejected the API key"):
         brave(lambda _: httpx.Response(401)).collect(SUBJECT)
+    invalid = {"error": {"code": "SUBSCRIPTION_TOKEN_INVALID"}}
+    with pytest.raises(SourceUnavailable, match="rejected the API key"):
+        brave(lambda _: httpx.Response(422, json=invalid)).collect(SUBJECT)
 
 
 def test_name_matching() -> None:
@@ -218,3 +223,80 @@ def test_one_failing_source_does_not_stop_the_others() -> None:
         SourceStatus.EMPTY,
     ]
     assert "secret" not in finished[0].detail
+
+
+def gdelt(articles: object, pages: dict[str, str]) -> GdeltCollector:
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert '"Acme Widgets"' in request.url.params["query"]
+        if isinstance(articles, str):
+            return httpx.Response(200, text=articles)
+        return httpx.Response(200, json=articles)
+
+    client = httpx.Client(transport=httpx.MockTransport(answer))
+    return GdeltCollector(fetcher(site(pages)), client)
+
+
+def article(path: str, title: str) -> dict[str, str]:
+    url = f"https://news.example{path}"
+    return {"url": url, "title": title, "seendate": "20260506T101500Z", "domain": "news.example"}
+
+
+def test_gdelt_reads_the_article_and_never_guesses_its_date() -> None:
+    found = gdelt(
+        {
+            "articles": [
+                article("/2026/plant", "Factory news"),
+                article("/gone", "Acme Widgets wins contract"),
+                article("/gone2", "Something else"),
+            ]
+        },
+        PAGES,
+    ).collect(SUBJECT)
+    dated, headline_only = found
+    assert dated.published_on == date(2026, 5, 4)
+    assert "opened a new facility" in dated.excerpt
+    assert (headline_only.published_on, headline_only.seen_on) == (None, date(2026, 5, 6))
+
+
+def test_gdelt_problems_are_not_reported_as_nothing_found() -> None:
+    assert gdelt({}, {}).collect(SUBJECT) == []
+    with pytest.raises(NotApplicable):
+        gdelt("The specified phrase is too short.", {}).collect(SUBJECT)
+    with pytest.raises(SourceUnavailable):
+        gdelt("Please limit requests", {}).collect(SUBJECT)
+
+
+def test_directory_pages_are_read_and_locations_merged() -> None:
+    def row(name: str, size: str, web: str | None = None) -> dict[str, object]:
+        attributes = {
+            "BusinessName": name,
+            "EmplRange": size,
+            "NAICSCode": 524210,
+            "WebAddress": web,
+            "StreetAddress": "1 MAIN ST",
+        }
+        return {"attributes": attributes}
+
+    pages = [
+        {"features": [row("Acme Ltd.", "5 to 9", "acme.example")], "exceededTransferLimit": True},
+        {"features": [row("ACME", "1000 plus"), row("Bolt", "N/A")]},
+    ]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=pages[int(request.url.params["resultOffset"])])
+
+    acme, bolt = mississauga.fetch(httpx.Client(transport=httpx.MockTransport(answer)))
+    assert (acme.location_count, acme.min_employees, acme.website) == (2, 1000, "acme.example")
+    assert (bolt.employee_range, bolt.min_employees) == (None, None)
+    assert bolt.address == "1 Main St, Mississauga"
+    failed = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, json={})))
+    with pytest.raises(SourceUnavailable):
+        mississauga.fetch(failed)
+
+
+def test_gdelt_waits_and_retries_when_limited() -> None:
+    answers = iter([httpx.Response(429), httpx.Response(200, json={})])
+    client = httpx.Client(transport=httpx.MockTransport(lambda _: next(answers)))
+    waits: list[float] = []
+    assert GdeltCollector(fetcher(site({})), client, waits.append).collect(SUBJECT) == []
+    assert len(waits) == 1

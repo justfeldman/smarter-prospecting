@@ -5,11 +5,14 @@ from typing import Literal
 from uuid import UUID
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 from pydantic.alias_generators import to_camel
+from smarter_ai.relevance import POSSIBLE_RELEVANCE
 from smarter_ai.schema import Category, Confidence
 from smarter_research.schema import EvidenceKind, SourceStatus
 
+Stage = Literal["identified", "researching", "qualified", "outreach", "conversation", "opportunity"]
+LeadStatus = Literal["new", "prospect", "being_worked", "not_a_fit"]
 RunStatus = Literal["queued", "collecting", "analyzing", "completed", "failed"]
 
 
@@ -22,7 +25,10 @@ class NewCompany(ApiModel):
     website: str | None = Field(default=None, max_length=200)
     ticker: str | None = Field(default=None, pattern=r"^[A-Za-z][A-Za-z0-9.\-]{0,9}$")
 
-    @field_validator("name", "website", "ticker", mode="before")
+    location: str | None = Field(default=None, max_length=120)
+    vertical: str | None = None
+
+    @field_validator("name", "website", "ticker", "location", "vertical", mode="before")
     @classmethod
     def strip(cls, value: object) -> object:
         return (value.strip() or None) if isinstance(value, str) else value
@@ -42,12 +48,68 @@ class NewCompany(ApiModel):
         return url
 
 
-class CompanyOut(ApiModel):
+class Trigger(ApiModel):
+    """A recent reported development that may be a reason to call."""
+
+    statement: str
+    category: Category
+    happened_on: date
+
+
+class ProspectOut(ApiModel):
     slug: str
     name: str
     website: str | None
     ticker: str | None
-    is_sample: bool
+    location: str | None
+    industry: str | None
+    phone: str | None
+    employee_range: str | None
+    vertical_slug: str | None
+    vertical_name: str | None
+    stage: Stage
+    researched_at: datetime | None
+    trigger: Trigger | None
+
+
+class StageChange(ApiModel):
+    stage: Stage
+
+
+class VerticalOut(ApiModel):
+    slug: str
+    name: str
+    territory: str
+    goal: str
+    lead_count: int
+    new_this_week: int
+    being_worked_count: int
+    prospect_count: int
+    researched_count: int
+    acquisition_count: int
+    ownership_count: int
+    conversation_count: int
+    opportunity_count: int
+    directory_updated_at: datetime | None
+
+
+class LeadOut(ApiModel):
+    id: UUID
+    name: str
+    description: str
+    employee_range: str | None
+    min_employees: int | None
+    address: str
+    phone: str | None
+    website: str | None
+    location_count: int
+    is_new: bool
+    status: LeadStatus
+    company_slug: str | None
+
+
+class LeadDecision(ApiModel):
+    decision: Literal["being_worked", "not_a_fit"] | None
 
 
 class RunSummary(ApiModel):
@@ -76,6 +138,7 @@ class EvidenceOut(ApiModel):
     title: str
     publisher: str
     published_on: date | None
+    seen_on: date | None
     retrieved_at: datetime
 
 
@@ -87,6 +150,12 @@ class FindingOut(ApiModel):
     confidence: Confidence
     confidence_reason: str
     evidence: list[EvidenceOut]
+    is_reason_to_call: bool
+
+    @computed_field
+    def possible_relevance(self) -> str | None:
+        """An inference about the category, not a reported fact."""
+        return POSSIBLE_RELEVANCE.get(self.category)
 
 
 class RunDetail(RunSummary):

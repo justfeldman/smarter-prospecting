@@ -8,12 +8,13 @@ import { formatDateTime } from "@/lib/format";
 import { findingCountLabel, isActive } from "@/lib/research";
 import { errorMessage, researchApi } from "@/lib/research-api";
 import type { ResearchProvider, ResearchRunSummary } from "@/types/research";
+import type { Vertical } from "@/types/verticals";
 import { AddCompanyForm } from "./add-company-form";
 import { RunStatusTag } from "./run-status-tag";
 
 const REFRESH_MS = 2000;
 
-export function ResearchActivity() {
+export function ResearchActivity({ verticals }: { verticals: Vertical[] }) {
   const [runs, setRuns] = useState<ResearchRunSummary[] | null>(null);
   const [providers, setProviders] = useState<ResearchProvider[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +89,7 @@ export function ResearchActivity() {
         </Panel>
         <div className="grid gap-5">
           <Panel title="Add a public company">
-            <AddCompanyForm />
+            <AddCompanyForm verticals={verticals} />
           </Panel>
           {providers.length > 0 && (
             <Panel title="Sources">

@@ -1,0 +1,67 @@
+/** Mirrors backend/src/smarter_backend/contracts.py. */
+
+import type { ProspectStage } from "@/types";
+import type { FindingCategory } from "./research";
+
+/** An assigned territory. Companies are found within it; it does not own them. */
+export interface Vertical {
+  slug: string;
+  name: string;
+  territory: string;
+  goal: string;
+  leadCount: number;
+  newThisWeek: number;
+  beingWorkedCount: number;
+  prospectCount: number;
+  researchedCount: number;
+  acquisitionCount: number;
+  ownershipCount: number;
+  /** Prospects that ever reached the stage, even if they have moved since. */
+  conversationCount: number;
+  opportunityCount: number;
+  directoryUpdatedAt: string | null;
+}
+
+export type LeadDecision = "being_worked" | "not_a_fit";
+export type LeadStatus = "new" | "prospect" | LeadDecision;
+
+/** A business found in a public directory. Not a prospect until someone pursues it. */
+export interface Lead {
+  id: string;
+  name: string;
+  description: string;
+  /** For the largest listed location. Null when not stated. */
+  employeeRange: string | null;
+  minEmployees: number | null;
+  address: string;
+  phone: string | null;
+  website: string | null;
+  locationCount: number;
+  isNew: boolean;
+  status: LeadStatus;
+  companySlug: string | null;
+}
+
+/** A recent reported development that may be a reason to call. */
+export interface Trigger {
+  statement: string;
+  category: FindingCategory;
+  happenedOn: string;
+}
+
+/** A company being pursued. */
+export interface PursuedCompany {
+  slug: string;
+  name: string;
+  website: string | null;
+  ticker: string | null;
+  location: string | null;
+  industry: string | null;
+  phone: string | null;
+  employeeRange: string | null;
+  verticalSlug: string | null;
+  verticalName: string | null;
+  stage: ProspectStage;
+  researchedAt: string | null;
+  trigger: Trigger | null;
+}

@@ -2,14 +2,6 @@
 
 import type { Confidence } from "@/types";
 
-export interface ApiCompany {
-  slug: string;
-  name: string;
-  website: string | null;
-  ticker: string | null;
-  isSample: boolean;
-}
-
 export type RunStatus =
   "queued" | "collecting" | "analyzing" | "completed" | "failed";
 
@@ -49,11 +41,14 @@ export interface Evidence {
   publisher: string;
   /** Null when the source does not state a date. */
   publishedOn: string | null;
+  /** When a news index first saw it. Never a publication date. */
+  seenOn: string | null;
   retrievedAt: string;
 }
 
 export const FINDING_CATEGORIES = [
   "acquisition",
+  "ownership",
   "expansion",
   "financing",
   "contract",
@@ -71,6 +66,9 @@ export interface Finding {
   publishedOn: string | null;
   confidence: Confidence;
   confidenceReason: string;
+  /** Our inference about the category, never a reported fact. */
+  possibleRelevance: string | null;
+  isReasonToCall: boolean;
   evidence: Evidence[];
 }
 

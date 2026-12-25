@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { NAV_ITEMS } from "./navigation";
 
 const LAYOUTS = {
@@ -19,17 +20,30 @@ const LAYOUTS = {
   },
 } as const;
 
-export function MainNav({ layout }: { layout: keyof typeof LAYOUTS }) {
-  const pathname = usePathname();
+type Layout = keyof typeof LAYOUTS;
+
+/** The links show at once; the current one is marked when the address is known. */
+export function MainNav({ layout }: { layout: Layout }) {
+  return (
+    <Suspense fallback={<NavLinks layout={layout} pathname="" />}>
+      <CurrentNav layout={layout} />
+    </Suspense>
+  );
+}
+
+function CurrentNav({ layout }: { layout: Layout }) {
+  return <NavLinks layout={layout} pathname={usePathname()} />;
+}
+
+function NavLinks({ layout, pathname }: { layout: Layout; pathname: string }) {
   const styles = LAYOUTS[layout];
 
   return (
     <nav aria-label="Main">
       <ul className={styles.list}>
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        {NAV_ITEMS.map(({ href, label, shortLabel, icon: Icon, section }) => {
           const active =
-            pathname === href ||
-            (href !== "/" && pathname.startsWith(`${href}/`));
+            pathname === href || pathname.startsWith(`${section ?? href}/`);
           return (
             <li key={href}>
               <Link
@@ -38,7 +52,7 @@ export function MainNav({ layout }: { layout: keyof typeof LAYOUTS }) {
                 className={`${styles.link} ${active ? styles.active : styles.idle}`}
               >
                 <Icon aria-hidden className="size-[18px] shrink-0" />
-                {label}
+                {layout === "tabs" ? shortLabel : label}
               </Link>
             </li>
           );

@@ -13,12 +13,20 @@ PATTERNS: list[tuple[Category, re.Pattern[str]]] = [
     for category, pattern in [
         (
             Category.RISK,
-            r"\b(layoffs?|lay(s|ing)? off|bankruptcy|chapter 11|lawsuit|sued|recalls?|"
-            r"data breach|plant closures?|to close)\b",
+            r"\b(layoffs?|lay(s|ing)? off|bankruptcy|insolvency|receivership|restructuring|"
+            r"chapter 11|lawsuit|sued|recalls?|data breach|closures?|"
+            r"to close .{0,30}(plant|factory|store|office|facility|branch))\b",
+        ),
+        (
+            Category.OWNERSHIP,
+            r"\b((majority|minority|controlling|equity) (stake|interest|investment)|"
+            r"private equity|new owners?|change of ownership|succession|management buyout|"
+            r"(is|was|been|to be) acquired by|acquired by|sold to|joins forces|"
+            r"combines? operations)\b",
         ),
         (
             Category.ACQUISITION,
-            r"\b(acquires?|acquired|acquiring|acquisitions?|merges?|mergers?|takeover|"
+            r"\b(acquires?|acquired|acquiring|acquisitions?|merges?|mergers?|takeover|buys|"
             r"divests?|divestitures?|buyout)\b",
         ),
         (
@@ -33,8 +41,9 @@ PATTERNS: list[tuple[Category, re.Pattern[str]]] = [
         ),
         (
             Category.EXPANSION,
-            r"\b(expands?|expanding|expansion|new (\w+ ){0,2}(facility|plant|warehouse|office|"
-            r"headquarters|factory|location|store|hub)|breaks? ground|opens? (a |its )?new)\b",
+            r"\b(expands?|expanding|expansion|to invest|"
+            r"new (\w+ ){0,2}(facility|plant|warehouse|office|headquarters|factory|location|store|"
+            r"hub)|breaks? ground|opens? (a |its )?new)\b",
         ),
         (
             Category.CONTRACT,
@@ -64,11 +73,28 @@ FILING_ITEMS = {
     "8-K:5.02": Category.LEADERSHIP,
 }
 
+# Share-price commentary and trades by funds. These use the same words as real deals.
+NOISE = re.compile(
+    r"\b(shares (of|in|sold|bought|acquired)|\d[\d,]* shares|stock (position|price)|price target|"
+    r"holdings in|dividend|analysts?|zacks|buy or sell|market (size|report|forecast))\b",
+    re.I,
+)
+
+# Words that many companies share, and so do not tell one from another.
+GENERIC_NAME_WORDS = set(
+    "management property properties insurance insurances brokers broker brokerage brokerages "
+    "agency agencies services service solutions solution systems technologies technology tech "
+    "software digital consulting consultants financial partners canada canadian ontario "
+    "international global enterprises industries manufacturing foods components realty".split()
+)
+
 SAME_STORY_OVERLAP = 0.6
 SAME_STORY_DAYS = 14
 
 
 def classify(text: str) -> Category | None:
+    if NOISE.search(text):
+        return None
     return next((category for category, pattern in PATTERNS if pattern.search(text)), None)
 
 
@@ -94,6 +120,7 @@ class RuleBasedAnalyzer:
                 category, sentence = quoted
                 findings.append(_finding(category, sentence, [item]))
         findings += [_finding(category, items[0].title, items) for category, items in stories]
+        findings = [_check_identity(f, subject, evidence) for f in findings]
         if profile := _profile(evidence):
             findings.append(profile)
         return findings
@@ -147,14 +174,35 @@ def _finding(category: Category, statement: str, items: list[Evidence]) -> Findi
     )
 
 
+def _check_identity(finding: Finding, subject: Subject, evidence: list[Evidence]) -> Finding:
+    """Lower the confidence when the source may be about another company of a similar name."""
+    distinctive = set(core_name(subject.name).split()) - GENERIC_NAME_WORDS
+    cited = [item for item in evidence if item.url in finding.evidence_urls]
+    if len(distinctive) >= 2 or any(
+        item.kind in (EvidenceKind.COMPANY_WEBSITE, EvidenceKind.FILING) for item in cited
+    ):
+        return finding
+    text = " ".join(f"{item.title} {item.excerpt}" for item in cited).lower()
+    places = [p.strip().lower() for p in (subject.location or "").split(",")]
+    if any(len(place) > 3 and place.isalpha() and place in text for place in places):
+        return finding
+    return finding.model_copy(
+        update={
+            "confidence": Confidence.LOW,
+            "confidence_reason": "May be about another company with a similar name",
+        }
+    )
+
+
 def _confidence(items: list[Evidence]) -> tuple[Confidence, str]:
-    dated = any(i.published_on for i in items)
+    dated = any(i.published_on or i.seen_on for i in items)
     publishers = {i.publisher for i in items}
     if not dated:
         return Confidence.LOW, "The source does not state a date"
     if any(i.kind is EvidenceKind.COMPANY_WEBSITE for i in items):
         return Confidence.HIGH, "Announced by the company"
-    if len(publishers) > 1:
+    # The same headline on several sites is one article, republished.
+    if len(publishers) > 1 and len({i.title.lower() for i in items}) > 1:
         return Confidence.HIGH, f"Reported by {len(publishers)} separate publishers"
     return Confidence.MEDIUM, "Reported by one publisher"
 

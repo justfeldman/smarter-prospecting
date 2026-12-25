@@ -11,6 +11,7 @@ from smarter_research.schema import Evidence, Subject
 class Category(StrEnum):
     PROFILE = "profile"
     ACQUISITION = "acquisition"
+    OWNERSHIP = "ownership"
     EXPANSION = "expansion"
     LEADERSHIP = "leadership"
     FINANCING = "financing"

@@ -1,78 +1,55 @@
-import Link from "next/link";
-import { PipelineByStage } from "@/components/dashboard/pipeline-by-stage";
-import { ProspectTable } from "@/components/prospects/prospect-table";
-import { SignalList } from "@/components/prospects/signal-list";
-import { Notice } from "@/components/ui/notice";
+import type { Metadata } from "next";
+import { PursuedList } from "@/components/prospects/pursued-list";
+import { BackendNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
-import { StatStrip } from "@/components/ui/stat-strip";
+import { VerticalCard } from "@/components/verticals/vertical-card";
+import { VerticalResults } from "@/components/verticals/vertical-results";
 import { dataSource } from "@/lib/data";
-import { HIGH_FIT_SCORE } from "@/lib/fit";
-import { formatDate } from "@/lib/format";
 
-export default async function DashboardPage() {
-  const summary = await dataSource.getDashboardSummary();
+export const metadata: Metadata = { title: "My Verticals" };
+
+export default async function VerticalsPage() {
+  const [verticals, companies] = await Promise.all([
+    dataSource.listVerticals(),
+    dataSource.listPursued(),
+  ]);
 
   return (
     <>
       <PageHeader
-        title="Dashboard"
-        description={`Pipeline and market activity as of ${formatDate(summary.asOf, "long")}`}
+        title="My Verticals"
+        description={
+          verticals
+            ? `${verticals.length} assigned`
+            : "Your assigned territories"
+        }
       />
-      {summary.incomplete && (
-        <Notice>
-          Companies you added are not shown, because the backend is not
-          responding.
-        </Notice>
-      )}
-      <StatStrip
-        className="mb-5 grid-cols-2 xl:grid-cols-4"
-        stats={[
-          {
-            label: "Prospects",
-            value: String(summary.prospectCount),
-            detail: "In the pipeline",
-          },
-          {
-            label: "High fit",
-            value: String(summary.highFitCount),
-            detail: `Scoring ${HIGH_FIT_SCORE} or above`,
-          },
-          {
-            label: "Qualified or later",
-            value: String(summary.qualifiedOrLaterCount),
-            detail: `Of ${summary.prospectCount} prospects`,
-          },
-          {
-            label: "New signals",
-            value: String(summary.signalsLast7Days),
-            detail: "In the last 7 days",
-          },
-        ]}
-      />
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <Panel
-          title="Best prospects to work next"
-          aside={
-            <Link
-              href="/prospects"
-              className="font-medium text-accent-strong underline-offset-4 hover:underline"
+      {verticals && companies ? (
+        <div className="grid gap-5">
+          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {verticals.map((vertical) => (
+              <VerticalCard key={vertical.slug} vertical={vertical} />
+            ))}
+          </div>
+          <div className="grid items-start gap-5 xl:grid-cols-2">
+            <Panel title="Reasons to call now">
+              <PursuedList
+                companies={companies.filter((c) => c.trigger).slice(0, 6)}
+                empty="None yet. Research your prospects to look for recent developments."
+              />
+            </Panel>
+            <Panel
+              title="Results by vertical"
+              aside="Which vertical leads to conversations"
             >
-              All prospects
-            </Link>
-          }
-        >
-          <ProspectTable prospects={summary.priorityProspects} />
-        </Panel>
-        <div className="grid gap-5 md:grid-cols-2 md:items-start xl:grid-cols-1">
-          <Panel title="Pipeline by stage" aside="Number of prospects">
-            <PipelineByStage counts={summary.stageCounts} />
-          </Panel>
-          <Panel title="Latest signals">
-            <SignalList signals={summary.recentSignals} showCompany />
-          </Panel>
+              <VerticalResults verticals={verticals} />
+            </Panel>
+          </div>
         </div>
-      </div>
+      ) : (
+        <BackendNotice />
+      )}
     </>
   );
 }

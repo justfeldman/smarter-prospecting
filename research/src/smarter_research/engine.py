@@ -11,6 +11,7 @@ from smarter_research.collectors.base import (
     SourceUnavailable,
 )
 from smarter_research.collectors.edgar import EdgarCollector
+from smarter_research.collectors.gdelt import GdeltCollector
 from smarter_research.collectors.sample import SampleCollector
 from smarter_research.collectors.search import BraveSearch, SearchCollector
 from smarter_research.collectors.website import WebsiteCollector
@@ -30,6 +31,7 @@ def live_collectors() -> list[Collector]:
     fetcher = PublicWebFetcher()
     return [
         WebsiteCollector(fetcher),
+        GdeltCollector(fetcher),
         SearchCollector(BraveSearch(os.environ.get("BRAVE_SEARCH_API_KEY"))),
         EdgarCollector(fetcher),
     ]

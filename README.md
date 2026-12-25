@@ -31,14 +31,16 @@ uv run --env-file .env smarter-worker
 cd frontend && npm run dev
 ```
 
-Open http://localhost:3000. Open a prospect and choose **Research Company**, or add a public company
-on the Research page.
+Open http://localhost:3000. The worker loads the City of Mississauga Business Directory on its first
+start; then use **Lead Finder** to choose businesses in each vertical, and **Research Company** on
+the ones you pursue. Marking a lead "Being worked" keeps it out of your way.
 
 There is no sign-in yet, so the API only listens on your own machine. Do not expose it.
 
 ## Sources
 
-The company website and SEC filings work without keys. For news and web search, set
+The business directory, company websites, GDELT news and SEC filings work without keys. For wider
+news and web search, set
 `BRAVE_SEARCH_API_KEY` in `.env`. Set `RESEARCH_USER_AGENT` to include a contact address, which
 SEC EDGAR asks for. Restart the API and worker after changing `.env`.
 

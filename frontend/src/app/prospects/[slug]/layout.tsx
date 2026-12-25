@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FitScore } from "@/components/prospects/fit-score";
+import { StageSelect } from "@/components/prospects/stage-select";
 import { StageTag } from "@/components/prospects/stage-tag";
 import { ResearchCompanyButton } from "@/components/research/research-company-button";
 import { WorkspaceTabs } from "@/components/workspace/workspace-tabs";
@@ -9,7 +10,9 @@ import { dataSource } from "@/lib/data";
 import { describe } from "@/lib/describe";
 
 export function generateStaticParams() {
-  return dataSource.sampleSlugs().map((slug) => ({ slug }));
+  return dataSource
+    .listSamples()
+    .map(({ company }) => ({ slug: company.slug }));
 }
 
 /** Titles come from the slug, so they never wait for the backend. */
@@ -37,24 +40,32 @@ export default async function WorkspaceLayout({
         href="/prospects"
         className="inline-flex min-h-8 items-center text-muted underline-offset-4 hover:text-ink hover:underline"
       >
-        All prospects
+        My Prospects
       </Link>
       <header className="mb-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
             {company.name}
           </h1>
-          <p className="mt-0.5 text-muted">{describe(company)}</p>
+          <p className="mt-0.5 text-muted">
+            {company.isSample && "Sample company · "}
+            {prospect.vertical && `${prospect.vertical.name} · `}
+            {describe(company)}
+          </p>
         </div>
         <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
           <dl className="flex gap-8">
             <div>
               <dt className="mb-1 text-xs text-muted">Stage</dt>
               <dd>
-                <StageTag stage={prospect.stage} />
+                {company.isSample ? (
+                  <StageTag stage={prospect.stage} />
+                ) : (
+                  <StageSelect slug={slug} stage={prospect.stage} />
+                )}
               </dd>
             </div>
-            <div>
+            <div className={company.isSample ? "" : "hidden"}>
               <dt className="mb-1 text-xs text-muted">Fit score</dt>
               <dd>
                 <FitScore score={prospect.fitScore} />

@@ -13,6 +13,8 @@ class Subject(BaseModel):
     name: str
     website: str | None = None
     ticker: str | None = None
+    # City or address, used to tell apart companies with similar names.
+    location: str | None = None
     # Fictional companies only ever read bundled sample sources.
     is_sample: bool = False
 
@@ -33,6 +35,8 @@ class Evidence(BaseModel):
     publisher: str
     # None when the source does not state a date. Never guessed.
     published_on: date | None = None
+    # When a news index first saw it. Shown as such, never as a publication date.
+    seen_on: date | None = None
     retrieved_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     excerpt: str
     # Codes supplied by the source itself, such as SEC 8-K item numbers.

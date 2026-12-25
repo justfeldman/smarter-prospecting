@@ -1,5 +1,14 @@
 import type { ReactNode } from "react";
 
+export function BackendNotice() {
+  return (
+    <Notice>
+      This page cannot be loaded, because the backend is not responding. Check
+      that it is running.
+    </Notice>
+  );
+}
+
 export function Notice({ children }: { children: ReactNode }) {
   return (
     <p

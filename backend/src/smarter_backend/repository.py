@@ -9,16 +9,19 @@ import psycopg
 from psycopg.rows import DictRow, dict_row
 from smarter_ai.schema import Finding
 from smarter_research.collectors.base import Collector
+from smarter_research.directories.mississauga import DirectoryBusiness
 from smarter_research.schema import Evidence, SourceFinished, SourceStatus, Subject
 
 from smarter_backend.contracts import (
-    CompanyOut,
     EvidenceOut,
     FindingOut,
+    LeadOut,
     NewCompany,
+    ProspectOut,
     RunDetail,
     RunSummary,
     SourceOut,
+    VerticalOut,
 )
 
 Connection = psycopg.Connection[DictRow]
@@ -42,28 +45,262 @@ def connect(url: str) -> Connection:
     return psycopg.connect(url, row_factory=dict_row)
 
 
-# Companies
+# Verticals and leads
+
+# The entries present in the most recent import of each directory.
+LISTED = """
+    listed AS (
+        SELECT b.* FROM businesses b
+        JOIN (SELECT directory, max(imported_at) AS at FROM directory_imports GROUP BY directory) i
+          ON i.directory = b.directory AND b.last_seen_at = i.at)
+"""
+IS_NEW = "(NOT b.is_baseline AND b.first_seen_at > now() - interval '7 days')"
 
 
-def list_added_companies(conn: Connection) -> list[CompanyOut]:
-    rows = conn.execute("SELECT * FROM companies WHERE NOT is_sample ORDER BY created_at DESC")
-    return [CompanyOut.model_validate(row) for row in rows]
+def list_verticals(conn: Connection) -> list[VerticalOut]:
+    rows = conn.execute(
+        f"""
+        WITH {LISTED},
+        latest_runs AS (
+            SELECT DISTINCT ON (company_id) id, company_id FROM research_runs
+            WHERE status = 'completed' ORDER BY company_id, created_at DESC),
+        news AS (
+            SELECT l.company_id, r.category FROM latest_runs l
+            JOIN reasons_to_call r ON r.run_id = l.id),
+        pursued AS (
+            SELECT p.vertical_id, count(*) AS prospects,
+                   count(r.id) AS researched,
+                   sum((SELECT count(*) FROM news n
+                        WHERE n.company_id = p.company_id AND category = 'acquisition')) AS deals,
+                   sum((SELECT count(*) FROM news n
+                        WHERE n.company_id = p.company_id AND category = 'ownership')) AS owners,
+                   count(*) FILTER (WHERE EXISTS (
+                        SELECT FROM prospect_stage_events e WHERE e.company_id = p.company_id
+                        AND e.stage IN ('conversation', 'opportunity'))) AS conversations,
+                   count(*) FILTER (WHERE EXISTS (
+                        SELECT FROM prospect_stage_events e WHERE e.company_id = p.company_id
+                        AND e.stage = 'opportunity')) AS opportunities
+            FROM prospects p LEFT JOIN latest_runs r ON r.company_id = p.company_id
+            GROUP BY p.vertical_id)
+        SELECT v.slug, v.name, v.territory, v.goal,
+               (SELECT count(*) FROM listed b
+                WHERE b.naics_code = ANY(v.naics_codes)) AS lead_count,
+               (SELECT count(*) FROM listed b
+                WHERE b.naics_code = ANY(v.naics_codes) AND {IS_NEW}) AS new_this_week,
+               (SELECT count(*) FROM lead_decisions d
+                WHERE d.vertical_id = v.id AND d.decision = 'being_worked') AS being_worked_count,
+               coalesce(p.prospects, 0) AS prospect_count,
+               coalesce(p.researched, 0) AS researched_count,
+               coalesce(p.deals, 0) AS acquisition_count,
+               coalesce(p.owners, 0) AS ownership_count,
+               coalesce(p.conversations, 0) AS conversation_count,
+               coalesce(p.opportunities, 0) AS opportunity_count,
+               (SELECT max(imported_at) FROM directory_imports) AS directory_updated_at
+        FROM verticals v LEFT JOIN pursued p ON p.vertical_id = v.id ORDER BY v.position
+        """
+    )
+    return [VerticalOut.model_validate(row) for row in rows]
 
 
-def get_company(conn: Connection, slug: str) -> CompanyOut | None:
-    row = conn.execute("SELECT * FROM companies WHERE slug = %s", (slug,)).fetchone()
-    return CompanyOut.model_validate(row) if row else None
+def list_leads(conn: Connection, vertical: str) -> list[LeadOut] | None:
+    if not conn.execute("SELECT FROM verticals WHERE slug = %s", (vertical,)).rowcount:
+        return None
+    rows = conn.execute(
+        f"""
+        WITH {LISTED}
+        SELECT b.id, b.name, b.naics_description AS description, b.employee_range,
+               b.min_employees, b.address, b.phone, b.website, b.location_count,
+               {IS_NEW} AS is_new, c.slug AS company_slug,
+               CASE WHEN p.company_id IS NOT NULL THEN 'prospect'
+                    ELSE coalesce(d.decision, 'new') END AS status
+        FROM verticals v
+        JOIN listed b ON b.naics_code = ANY(v.naics_codes)
+        LEFT JOIN lead_decisions d ON d.vertical_id = v.id AND d.business_id = b.id
+        LEFT JOIN prospects p ON p.business_id = b.id
+        LEFT JOIN companies c ON c.id = p.company_id
+        WHERE v.slug = %s ORDER BY b.min_employees DESC NULLS LAST, b.name
+        """,
+        (vertical,),
+    )
+    return [LeadOut.model_validate(row) for row in rows]
 
 
-def add_company(conn: Connection, new: NewCompany) -> CompanyOut | None:
-    """Return None when a company with this name already exists."""
-    slug = re.sub(r"[^a-z0-9]+", "-", new.name.lower()).strip("-")
-    row = conn.execute(
-        """INSERT INTO companies (slug, name, website, ticker) VALUES (%s, %s, %s, upper(%s))
-           ON CONFLICT (slug) DO NOTHING RETURNING *""",
-        (slug, new.name, new.website, new.ticker),
+def _lead(conn: Connection, vertical: str, business_id: UUID) -> DictRow | None:
+    return conn.execute(
+        """SELECT b.*, v.id AS vertical_id FROM businesses b
+           JOIN verticals v ON b.naics_code = ANY(v.naics_codes)
+           WHERE v.slug = %s AND b.id = %s""",
+        (vertical, business_id),
     ).fetchone()
-    return CompanyOut.model_validate(row) if row else None
+
+
+def decide_lead(conn: Connection, vertical: str, business_id: UUID, decision: str | None) -> bool:
+    """Record why a lead is not being pursued, or clear it with None."""
+    lead = _lead(conn, vertical, business_id)
+    if lead is None:
+        return False
+    conn.execute(
+        "DELETE FROM lead_decisions WHERE vertical_id = %s AND business_id = %s",
+        (lead["vertical_id"], business_id),
+    )
+    if decision:
+        conn.execute(
+            "INSERT INTO lead_decisions VALUES (%s, %s, %s)",
+            (lead["vertical_id"], business_id, decision),
+        )
+    return True
+
+
+def pursue_lead(conn: Connection, vertical: str, business_id: UUID) -> ProspectOut | None:
+    """Turn a lead into a prospect. Pursuing it twice returns the same prospect."""
+    lead = _lead(conn, vertical, business_id)
+    if lead is None:
+        return None
+    existing = conn.execute(
+        """SELECT c.slug FROM prospects p JOIN companies c ON c.id = p.company_id
+           WHERE p.business_id = %s""",
+        (business_id,),
+    ).fetchone()
+    if existing:
+        return get_prospect(conn, existing["slug"])
+    decide_lead(conn, vertical, business_id, None)
+
+    slug = base = _slug(lead["name"])
+    number = 2
+    while (
+        taken := conn.execute(
+            """SELECT c.id, c.is_sample, p.business_id FROM companies c
+               LEFT JOIN prospects p ON p.company_id = c.id WHERE c.slug = %s""",
+            (slug,),
+        ).fetchone()
+    ) and (taken["is_sample"] or taken["business_id"]):
+        slug, number = f"{base}-{number}", number + 1
+    # A company added by hand under the same name is completed from the directory.
+    company = conn.execute(
+        """INSERT INTO companies (slug, name, website, location, industry, phone, employee_range)
+           VALUES (%(slug)s, %(name)s, %(website)s, %(address)s, %(naics_description)s, %(phone)s,
+                   %(employee_range)s)
+           ON CONFLICT (slug) DO UPDATE SET
+               website = coalesce(companies.website, excluded.website),
+               location = coalesce(companies.location, excluded.location),
+               industry = excluded.industry, phone = excluded.phone,
+               employee_range = excluded.employee_range
+           RETURNING id""",
+        {**lead, "slug": slug},
+    ).fetchall()[0]
+    conn.execute(
+        """INSERT INTO prospects (company_id, vertical_id, business_id) VALUES (%s, %s, %s)
+           ON CONFLICT (company_id) DO UPDATE SET
+               vertical_id = excluded.vertical_id, business_id = excluded.business_id""",
+        (company["id"], lead["vertical_id"], business_id),
+    )
+    return get_prospect(conn, slug)
+
+
+# Directory imports
+
+
+def directory_is_due(conn: Connection, directory: str, max_age_days: int) -> bool:
+    row = conn.execute(
+        """SELECT FROM directory_imports WHERE directory = %s
+           AND imported_at > now() - make_interval(days => %s)""",
+        (directory, max_age_days),
+    ).fetchone()
+    return row is None
+
+
+def save_directory(conn: Connection, directory: str, found: list[DirectoryBusiness]) -> None:
+    with conn.transaction():
+        first = not conn.execute(
+            "SELECT FROM directory_imports WHERE directory = %s LIMIT 1", (directory,)
+        ).rowcount
+        with conn.cursor() as cursor:
+            cursor.executemany(
+                """INSERT INTO businesses (directory, match_key, naics_code, name,
+                       naics_description, employee_range, min_employees, address, phone, website,
+                       location_count, is_baseline, first_seen_at, last_seen_at)
+                   VALUES (%(directory)s, %(match_key)s, %(naics_code)s, %(name)s,
+                       %(naics_description)s, %(employee_range)s, %(min_employees)s, %(address)s,
+                       %(phone)s, %(website)s, %(location_count)s, %(first)s, now(), now())
+                   ON CONFLICT (directory, match_key, naics_code) DO UPDATE SET
+                       name = excluded.name, naics_description = excluded.naics_description,
+                       employee_range = excluded.employee_range,
+                       min_employees = excluded.min_employees, address = excluded.address,
+                       phone = excluded.phone, website = excluded.website,
+                       location_count = excluded.location_count, last_seen_at = now()""",
+                [{**b.model_dump(), "directory": directory, "first": first} for b in found],
+            )
+        conn.execute(
+            "INSERT INTO directory_imports (directory, business_count) VALUES (%s, %s)",
+            (directory, len(found)),
+        )
+
+
+# Prospects
+
+PROSPECT = """
+    SELECT c.slug, c.name, c.website, c.ticker, c.location, c.industry, c.phone, c.employee_range,
+           v.slug AS vertical_slug, v.name AS vertical_name, p.stage,
+           run.finished_at AS researched_at, t.trigger
+    FROM prospects p
+    JOIN companies c ON c.id = p.company_id
+    LEFT JOIN verticals v ON v.id = p.vertical_id
+    LEFT JOIN LATERAL (
+        SELECT id, finished_at FROM research_runs
+        WHERE company_id = c.id AND status = 'completed'
+        ORDER BY created_at DESC LIMIT 1) run ON true
+    LEFT JOIN LATERAL (
+        SELECT to_jsonb(r) AS trigger FROM reasons_to_call r
+        WHERE r.run_id = run.id ORDER BY r.happened_on DESC LIMIT 1) t ON true
+"""
+
+
+def _slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "company"
+
+
+def list_prospects(conn: Connection) -> list[ProspectOut]:
+    rows = conn.execute(
+        PROSPECT + "ORDER BY (t.trigger->>'happened_on') DESC NULLS LAST, p.created_at DESC"
+    )
+    return [ProspectOut.model_validate(row) for row in rows]
+
+
+def get_prospect(conn: Connection, slug: str) -> ProspectOut | None:
+    row = conn.execute(PROSPECT + "WHERE c.slug = %s", (slug,)).fetchone()
+    return ProspectOut.model_validate(row) if row else None
+
+
+def add_company(conn: Connection, new: NewCompany) -> ProspectOut | None:
+    """Return None when a company with this name already exists."""
+    slug = _slug(new.name)
+    row = conn.execute(
+        """INSERT INTO companies (slug, name, website, ticker, location)
+           VALUES (%s, %s, %s, upper(%s), %s)
+           ON CONFLICT (slug) DO NOTHING RETURNING id""",
+        (slug, new.name, new.website, new.ticker, new.location),
+    ).fetchone()
+    if row is None:
+        return None
+    conn.execute(
+        """INSERT INTO prospects (company_id, vertical_id)
+           VALUES (%s, (SELECT id FROM verticals WHERE slug = %s))""",
+        (row["id"], new.vertical),
+    )
+    return get_prospect(conn, slug)
+
+
+def set_stage(conn: Connection, slug: str, stage: str) -> ProspectOut | None:
+    conn.execute(
+        """WITH moved AS (
+               UPDATE prospects SET stage = %(stage)s
+               WHERE company_id = (SELECT id FROM companies WHERE slug = %(slug)s)
+               RETURNING company_id)
+           INSERT INTO prospect_stage_events (company_id, stage)
+           SELECT company_id, %(stage)s FROM moved ON CONFLICT DO NOTHING""",
+        {"slug": slug, "stage": stage},
+    )
+    return get_prospect(conn, slug)
 
 
 # Runs, as read by the API
@@ -102,7 +339,10 @@ def get_run(conn: Connection, run_id: UUID) -> RunDetail | None:
         "SELECT count(*) AS n FROM evidence WHERE run_id = %s", (run_id,)
     ).fetchall()[0]["n"]
     findings = conn.execute(
-        "SELECT * FROM findings WHERE run_id = %s ORDER BY published_on DESC NULLS LAST, statement",
+        """SELECT f.*, EXISTS (
+               SELECT FROM reasons_to_call r WHERE r.finding_id = f.id) AS is_reason_to_call
+           FROM findings f WHERE f.run_id = %s
+           ORDER BY f.published_on DESC NULLS LAST, f.statement""",
         (run_id,),
     ).fetchall()
     cited: dict[UUID, list[EvidenceOut]] = {}
@@ -152,7 +392,7 @@ def claim_run(conn: Connection) -> tuple[UUID, int, Subject] | None:
         conn.execute("DELETE FROM evidence WHERE run_id = %s", (run["id"],))
         conn.execute("DELETE FROM research_run_sources WHERE run_id = %s", (run["id"],))
         company = conn.execute(
-            "SELECT slug, name, website, ticker, is_sample FROM companies WHERE id = %s",
+            "SELECT slug, name, website, ticker, location, is_sample FROM companies WHERE id = %s",
             (run["company_id"],),
         ).fetchone()
     return run["id"], run["attempt"], Subject.model_validate(company)
@@ -202,9 +442,11 @@ class ClaimedRun:
                 # The first source to capture a URL keeps it.
                 self._conn.execute(
                     """INSERT INTO evidence (run_id, source, kind, url, title, publisher,
-                                             published_on, retrieved_at, excerpt, source_codes)
+                                             published_on, seen_on, retrieved_at, excerpt,
+                                             source_codes)
                        VALUES (%(run_id)s, %(source)s, %(kind)s, %(url)s, %(title)s, %(publisher)s,
-                               %(published_on)s, %(retrieved_at)s, %(excerpt)s, %(source_codes)s)
+                               %(published_on)s, %(seen_on)s, %(retrieved_at)s, %(excerpt)s,
+                               %(source_codes)s)
                        ON CONFLICT (run_id, url) DO NOTHING""",
                     {**item.model_dump(), "run_id": self.run_id, "source": event.source},
                 )

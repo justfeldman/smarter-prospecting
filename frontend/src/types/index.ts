@@ -40,6 +40,9 @@ export interface Company {
   foundedYear: number | null;
   ownership: string | null;
   primaryBank: string | null;
+  phone: string | null;
+  /** As stated by a business directory, such as "20 to 49". */
+  employeeRange: string | null;
   locations: number | null;
   /** Oldest first. Empty when no financials are known. */
   financials: FinancialPeriod[];
@@ -51,7 +54,8 @@ export const PROSPECT_STAGES = [
   "researching",
   "qualified",
   "outreach",
-  "engaged",
+  "conversation",
+  "opportunity",
 ] as const;
 export type ProspectStage = (typeof PROSPECT_STAGES)[number];
 
@@ -59,6 +63,8 @@ export type ProspectStage = (typeof PROSPECT_STAGES)[number];
 export interface Prospect {
   company: Company;
   stage: ProspectStage;
+  /** Null for sample companies and those added without one. */
+  vertical: { slug: string; name: string } | null;
   /** 0 to 100. Null until the company is scored. */
   fitScore: number | null;
   owner: string | null;
@@ -78,23 +84,4 @@ export interface Signal {
   headline: string;
   occurredOn: string;
   provenance: Provenance;
-}
-
-export interface ProspectList {
-  prospects: Prospect[];
-  /** True when companies added by users could not be loaded. */
-  incomplete: boolean;
-}
-
-export interface DashboardSummary {
-  incomplete: boolean;
-  /** The date all relative figures are measured from. */
-  asOf: string;
-  prospectCount: number;
-  highFitCount: number;
-  qualifiedOrLaterCount: number;
-  signalsLast7Days: number;
-  stageCounts: Record<ProspectStage, number>;
-  priorityProspects: Prospect[];
-  recentSignals: Signal[];
 }

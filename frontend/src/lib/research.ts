@@ -24,6 +24,7 @@ export const SOURCE_STATUS_LABELS: Record<SourceStatus, string> = {
 
 export const CATEGORY_LABELS: Record<FindingCategory, string> = {
   acquisition: "Acquisitions and disposals",
+  ownership: "Ownership changes",
   expansion: "Expansion",
   financing: "Financing",
   contract: "Contracts and partnerships",

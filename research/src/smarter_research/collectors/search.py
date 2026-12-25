@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from smarter_research.collectors.base import NotConfigured, SourceUnavailable
 from smarter_research.collectors.website import parse_date
-from smarter_research.names import mentions
+from smarter_research.names import mentions, search_name
 from smarter_research.schema import Evidence, EvidenceKind, Subject
 
 
@@ -65,7 +65,8 @@ class BraveSearch:
             if response.status_code != 429 or attempt == 2:
                 break
             time.sleep(1.5)  # Entry plans allow one request a second.
-        if response.status_code in (401, 403):
+        # An invalid key is answered with 422 and this code.
+        if response.status_code in (401, 403) or "SUBSCRIPTION_TOKEN_INVALID" in response.text:
             raise SourceUnavailable(f"{self.label} rejected the API key")
         if not response.is_success:
             raise SourceUnavailable(f"{self.label} answered with HTTP {response.status_code}")
@@ -113,7 +114,7 @@ class SearchCollector:
     def collect(self, subject: Subject) -> list[Evidence]:
         if not self.is_configured():
             raise NotConfigured(f"{self._provider.label} has no API key")
-        name = f'"{subject.name}"'
+        name = f'"{search_name(subject.name)}"'
         searches = [
             (EvidenceKind.NEWS, self._provider.news, name),
             (EvidenceKind.NEWS, self._provider.news, f"{name} acquisition OR merger"),

@@ -1,11 +1,14 @@
-import type { DashboardSummary, Prospect, ProspectList, Signal } from "@/types";
+import type { Prospect, Signal } from "@/types";
+import type { Lead, PursuedCompany, Vertical } from "@/types/verticals";
 
-/** Everything pages can ask for on the server. */
+/** Everything pages can ask for on the server. Lists are null when the backend is unreachable. */
 export interface DataSource {
-  getDashboardSummary(): Promise<DashboardSummary>;
-  listProspects(): Promise<ProspectList>;
+  listVerticals(): Promise<Vertical[] | null>;
+  listLeads(vertical: string): Promise<Lead[] | null>;
+  /** Real companies being pursued, those with a reason to call first. */
+  listPursued(): Promise<PursuedCompany[] | null>;
+  /** The bundled fictional companies. */
+  listSamples(): Prospect[];
   getProspect(slug: string): Promise<Prospect | null>;
   listSignals(companySlug: string): Promise<Signal[]>;
-  /** Slugs known at build time. */
-  sampleSlugs(): string[];
 }

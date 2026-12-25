@@ -1,9 +1,10 @@
 import type {
-  ApiCompany,
   ResearchProvider,
   ResearchRun,
   ResearchRunSummary,
 } from "@/types/research";
+import type { ProspectStage } from "@/types";
+import type { LeadDecision, PursuedCompany } from "@/types/verticals";
 import { isActive } from "./research";
 
 /** Browser calls to the backend, through the /api rewrite in next.config.ts. */
@@ -18,6 +19,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   } catch {
     throw new Error(UNAVAILABLE);
   }
+  if (response.status === 204) return undefined as T;
   if (response.ok) return response.json() as Promise<T>;
   if (response.status >= 500) throw new Error(UNAVAILABLE);
 
@@ -31,11 +33,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   );
 }
 
-const post = (path: string, body?: unknown) =>
+const send = (method: "POST" | "PUT", path: string, body?: unknown) =>
   [
     path,
     {
-      method: "POST",
+      method,
       headers: { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     },
@@ -47,9 +49,28 @@ export const researchApi = {
   listCompanyRuns: (slug: string) =>
     request<ResearchRunSummary[]>(`/companies/${slug}/research-runs`),
   start: (slug: string) =>
-    request<ResearchRun>(...post(`/companies/${slug}/research-runs`)),
-  addCompany: (company: { name: string; website: string; ticker: string }) =>
-    request<ApiCompany>(...post("/companies", company)),
+    request<ResearchRun>(...send("POST", `/companies/${slug}/research-runs`)),
+  addCompany: (company: {
+    name: string;
+    website: string;
+    ticker: string;
+    location: string;
+    vertical: string;
+  }) => request<PursuedCompany>(...send("POST", "/companies", company)),
+  pursueLead: (vertical: string, id: string) =>
+    request<PursuedCompany>(
+      ...send("POST", `/verticals/${vertical}/leads/${id}/pursue`),
+    ),
+  decideLead: (vertical: string, id: string, decision: LeadDecision | null) =>
+    request<void>(
+      ...send("PUT", `/verticals/${vertical}/leads/${id}/decision`, {
+        decision,
+      }),
+    ),
+  setStage: (slug: string, stage: ProspectStage) =>
+    request<PursuedCompany>(
+      ...send("PUT", `/prospects/${slug}/stage`, { stage }),
+    ),
 
   /** Follow a run until it finishes. Returns a function that stops following. */
   follow(

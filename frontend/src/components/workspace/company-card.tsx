@@ -8,13 +8,17 @@ export function CompanyCard({ prospect }: { prospect: Prospect }) {
   const { company } = prospect;
   const employees = latestFinancials(company.financials)?.current.employees;
   const facts = [
-    ["Headquarters", company.headquarters],
+    [company.isSample ? "Headquarters" : "Address", company.headquarters],
     [
       "Founded",
       company.foundedYear === null ? null : String(company.foundedYear),
     ],
     ["Ownership", company.ownership],
-    ["Employees", employees === undefined ? null : formatNumber(employees)],
+    [
+      "Employees",
+      employees === undefined ? company.employeeRange : formatNumber(employees),
+    ],
+    ["Phone", company.phone],
     [
       "Locations",
       company.locations === null ? null : formatNumber(company.locations),

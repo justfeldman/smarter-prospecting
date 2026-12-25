@@ -3,6 +3,8 @@
 import json
 import os
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import psycopg
 import pytest
@@ -13,7 +15,9 @@ from smarter_backend.api import app
 from smarter_backend.migrate import migrate
 from smarter_backend.worker import work_once
 from smarter_research.collectors.base import SourceUnavailable
-from smarter_research.schema import Evidence, Subject
+from smarter_research.directories.mississauga import DirectoryBusiness
+from smarter_research.names import core_name
+from smarter_research.schema import Evidence, EvidenceKind, Subject
 
 URL = os.environ.get("TEST_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL is not set")
@@ -25,7 +29,7 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.delenv("BRAVE_SEARCH_API_KEY", raising=False)
     migrate(URL)
     with psycopg.connect(URL) as conn:
-        conn.execute("TRUNCATE research_runs CASCADE")
+        conn.execute("TRUNCATE research_runs, businesses, directory_imports, prospects CASCADE")
         conn.execute("DELETE FROM companies WHERE NOT is_sample")
     with TestClient(app) as client:
         yield client
@@ -118,7 +122,7 @@ def test_add_a_company(api: TestClient) -> None:
     assert added.status_code == 201
     assert added.json()["slug"] == "acme-widgets"
     assert added.json()["website"] == "https://acme.example"
-    assert [c["slug"] for c in api.get("/companies").json()] == ["acme-widgets"]
+    assert [c["slug"] for c in api.get("/prospects").json()] == ["acme-widgets"]
     assert api.post("/companies", json={"name": "ACME widgets"}).status_code == 409
     for bad in ({"name": ""}, {"name": "Ok Co", "website": "javascript:alert(1)"}):
         assert api.post("/companies", json=bad).status_code == 422
@@ -136,4 +140,116 @@ def test_events_end_with_the_finished_run(api: TestClient) -> None:
 
 def test_search_is_reported_as_not_configured(api: TestClient) -> None:
     configured = {p["name"]: p["configured"] for p in api.get("/providers").json()}
-    assert configured == {"company_website": True, "web_search": False, "sec_edgar": True}
+    assert configured == {
+        "company_website": True,
+        "gdelt_news": True,
+        "web_search": False,
+        "sec_edgar": True,
+    }
+
+
+def listing(name: str, code: int = 524210, size: int | None = 5) -> DirectoryBusiness:
+    return DirectoryBusiness(
+        match_key=core_name(name),
+        naics_code=code,
+        name=name,
+        naics_description="Insurance agencies",
+        employee_range=None if size is None else f"{size} to 99",
+        min_employees=size,
+        address="1 Main St, Mississauga",
+        phone=None,
+        website="acme.example",
+    )
+
+
+def load(*found: DirectoryBusiness) -> None:
+    with repo.connect(URL) as conn:
+        repo.save_directory(conn, "Test directory", list(found))
+
+
+def leads(api: TestClient) -> dict[str, dict[str, Any]]:
+    found = api.get("/verticals/insurance-brokerages/leads").json()
+    return {lead["name"]: lead for lead in found}
+
+
+def vertical(api: TestClient) -> dict[str, Any]:
+    return next(v for v in api.get("/verticals").json() if v["slug"] == "insurance-brokerages")
+
+
+def test_leads_follow_the_vertical_and_the_latest_directory(api: TestClient) -> None:
+    load(listing("Acme Brokers"), listing("Gone Brokers", size=20), listing("A Cafe", code=722511))
+    assert list(leads(api)) == ["Gone Brokers", "Acme Brokers"]  # Largest first.
+    assert vertical(api)["newThisWeek"] == 0  # The first load is not news.
+    load(listing("Acme Brokers"), listing("Fresh Brokers"))
+    assert {name: lead["isNew"] for name, lead in leads(api).items()} == {
+        "Acme Brokers": False,
+        "Fresh Brokers": True,
+    }
+    assert (vertical(api)["leadCount"], vertical(api)["newThisWeek"]) == (2, 1)
+    assert api.get("/verticals/nope/leads").status_code == 404
+
+
+def test_pursuing_a_lead_creates_one_prospect(api: TestClient) -> None:
+    load(listing("Acme Brokers"))
+    path = f"/verticals/insurance-brokerages/leads/{leads(api)['Acme Brokers']['id']}"
+    assert api.put(f"{path}/decision", json={"decision": "being_worked"}).status_code == 204
+    assert leads(api)["Acme Brokers"]["status"] == "being_worked"
+    first, second = api.post(f"{path}/pursue").json(), api.post(f"{path}/pursue").json()
+    assert first["slug"] == second["slug"] == "acme-brokers"
+    assert first["verticalSlug"] == "insurance-brokerages"
+    assert leads(api)["Acme Brokers"]["status"] == "prospect"
+    assert vertical(api)["prospectCount"] == 1
+    # The territory is separate: this lead is not in another vertical.
+    elsewhere = path.replace("insurance-brokerages", "property-management")
+    assert api.post(f"{elsewhere}/pursue").status_code == 404
+
+
+def test_a_lead_never_takes_over_a_sample_company(api: TestClient) -> None:
+    load(listing("Meridell Foods"))
+    lead = leads(api)["Meridell Foods"]["id"]
+    pursued = api.post(f"/verticals/insurance-brokerages/leads/{lead}/pursue").json()
+    assert pursued["slug"] == "meridell-foods-2"
+
+
+def test_results_survive_later_stage_changes(api: TestClient) -> None:
+    api.post("/companies", json={"name": "Acme", "vertical": "insurance-brokerages"})
+    for stage in ("conversation", "opportunity", "outreach"):
+        assert api.put("/prospects/acme/stage", json={"stage": stage}).json()["stage"] == stage
+    counts = vertical(api)
+    assert (counts["conversationCount"], counts["opportunityCount"]) == (1, 1)
+    assert api.put("/prospects/acme/stage", json={"stage": "won"}).status_code == 422
+    assert api.put("/prospects/nope/stage", json={"stage": "outreach"}).status_code == 404
+
+
+def test_only_recent_reliable_news_is_a_reason_to_call(api: TestClient) -> None:
+    class News:
+        name = "news"
+        label = "News"
+
+        def __init__(self, days_ago: int) -> None:
+            self.published = datetime.now(UTC).date() - timedelta(days=days_ago)
+
+        def is_configured(self) -> bool:
+            return True
+
+        def collect(self, subject: Subject) -> list[Evidence]:
+            return [
+                Evidence(
+                    kind=EvidenceKind.NEWS,
+                    url="https://news.example/1",
+                    title="Acme Bolt Widgets acquires Zenith",
+                    publisher="news.example",
+                    published_on=self.published,
+                    excerpt="Acme Bolt Widgets has acquired Zenith.",
+                )
+            ]
+
+    api.post("/companies", json={"name": "Acme Bolt Widgets", "vertical": "insurance-brokerages"})
+    for days_ago, expected in ((400, None), (10, "Acme Bolt Widgets acquires Zenith")):
+        run = api.post("/companies/acme-bolt-widgets/research-runs").json()["id"]
+        work_once(URL, collectors_for=lambda _, days=days_ago: [News(days)])
+        trigger = api.get("/prospects/acme-bolt-widgets").json()["trigger"]
+        assert (trigger and trigger["statement"]) == expected
+        finding = api.get(f"/research-runs/{run}").json()["findings"][0]
+        assert "Acquisition financing" in finding["possibleRelevance"]
+    assert vertical(api)["acquisitionCount"] == 1

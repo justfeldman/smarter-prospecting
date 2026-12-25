@@ -9,7 +9,7 @@ export interface PlannedSection {
 export const PLANNED_SECTIONS: Record<string, PlannedSection> = {
   peers: {
     title: "Peer Analysis",
-    milestone: 3,
+    milestone: 4,
     summary: "See how this company compares with similar businesses.",
     contents: [
       "Growth, margin and leverage against the peer median",
@@ -19,7 +19,7 @@ export const PLANNED_SECTIONS: Record<string, PlannedSection> = {
   },
   qualification: {
     title: "Prospect Qualification",
-    milestone: 3,
+    milestone: 4,
     summary: "Explain the fit score and record the decision to pursue.",
     contents: [
       "Weighted criteria behind the fit score",
@@ -29,7 +29,7 @@ export const PLANNED_SECTIONS: Record<string, PlannedSection> = {
   },
   contacts: {
     title: "Key Contacts",
-    milestone: 4,
+    milestone: 5,
     summary: "Identify who makes or influences the banking decision.",
     contents: [
       "Decision makers with title and role in the decision",
@@ -39,7 +39,7 @@ export const PLANNED_SECTIONS: Record<string, PlannedSection> = {
   },
   outreach: {
     title: "Outreach Email",
-    milestone: 4,
+    milestone: 5,
     summary: "Draft an email grounded in the research on this company.",
     contents: [
       "Editable draft addressed to a chosen contact",
