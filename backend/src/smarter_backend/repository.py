@@ -7,6 +7,14 @@ from uuid import UUID
 
 import psycopg
 from psycopg.rows import DictRow, dict_row
+from smarter_ai.lead_fit import (
+    Classification,
+    Criteria,
+    classify,
+    finance_brands,
+    overruled,
+    public_key,
+)
 from smarter_ai.schema import Finding
 from smarter_research.collectors.base import Collector
 from smarter_research.directories.mississauga import DirectoryBusiness
@@ -82,7 +90,8 @@ def list_verticals(conn: Connection) -> list[VerticalOut]:
                         AND e.stage = 'opportunity')) AS opportunities
             FROM prospects p LEFT JOIN latest_runs r ON r.company_id = p.company_id
             GROUP BY p.vertical_id)
-        SELECT v.slug, v.name, v.territory, v.goal,
+        SELECT v.slug, v.name, v.territory, v.goal, v.ideal_prospect,
+               v.ideal_min_employees, v.ideal_max_employees,
                (SELECT count(*) FROM listed b
                 WHERE b.naics_code = ANY(v.naics_codes)) AS lead_count,
                (SELECT count(*) FROM listed b
@@ -99,30 +108,108 @@ def list_verticals(conn: Connection) -> list[VerticalOut]:
         FROM verticals v LEFT JOIN pursued p ON p.vertical_id = v.id ORDER BY v.position
         """
     )
-    return [VerticalOut.model_validate(row) for row in rows]
+    verticals = []
+    for row in rows.fetchall():
+        leads = list_leads(conn, row["slug"]) or []
+        potential = sum(lead.hidden_by is None or lead.status != "new" for lead in leads)
+        verticals.append(VerticalOut.model_validate({**row, "potential_count": potential}))
+    return verticals
 
 
 def list_leads(conn: Connection, vertical: str) -> list[LeadOut] | None:
-    if not conn.execute("SELECT FROM verticals WHERE slug = %s", (vertical,)).rowcount:
+    """Every business in the vertical, classified, with those of the ideal size first."""
+    definition = conn.execute("SELECT * FROM verticals WHERE slug = %s", (vertical,)).fetchone()
+    if definition is None:
         return None
+    criteria = Criteria.model_validate(definition)
     rows = conn.execute(
         f"""
         WITH {LISTED}
         SELECT b.id, b.name, b.naics_description AS description, b.employee_range,
                b.min_employees, b.address, b.phone, b.website, b.location_count,
-               {IS_NEW} AS is_new, c.slug AS company_slug,
+               {IS_NEW} AS is_new, c.slug AS company_slug, m.classification AS manual,
                CASE WHEN p.company_id IS NOT NULL THEN 'prospect'
                     ELSE coalesce(d.decision, 'new') END AS status
         FROM verticals v
         JOIN listed b ON b.naics_code = ANY(v.naics_codes)
         LEFT JOIN lead_decisions d ON d.vertical_id = v.id AND d.business_id = b.id
+        LEFT JOIN lead_classifications m ON m.vertical_id = v.id AND m.business_id = b.id
         LEFT JOIN prospects p ON p.business_id = b.id
         LEFT JOIN companies c ON c.id = p.company_id
         WHERE v.slug = %s ORDER BY b.min_employees DESC NULLS LAST, b.name
         """,
         (vertical,),
+    ).fetchall()
+    fits = classify(
+        [(row["name"], row["min_employees"]) for row in rows],
+        criteria,
+        finance_brands(_finance_names(conn), [row["name"] for row in rows]),
+        _public_among(conn, [public_key(row["name"]) for row in rows]),
     )
-    return [LeadOut.model_validate(row) for row in rows]
+    leads = []
+    for row, rule in zip(rows, fits, strict=True):
+        manual = row.pop("manual")
+        fit = overruled(Classification(manual)) if manual else rule
+        size = row["min_employees"]
+        leads.append(
+            LeadOut(
+                **row,
+                classification=fit.classification,
+                classification_reason=fit.reason,
+                is_manual=manual is not None,
+                hidden_by=fit.hidden_by,
+                is_ideal_size=size is not None
+                and criteria.ideal_min_employees <= size <= criteria.ideal_max_employees,
+            )
+        )
+    return sorted(leads, key=lambda lead: not lead.is_ideal_size)
+
+
+def _finance_names(conn: Connection) -> list[str]:
+    """Businesses the directory itself lists as deposit takers or insurers."""
+    rows = conn.execute(
+        """SELECT DISTINCT name FROM businesses
+           WHERE naics_code BETWEEN 522110 AND 522190 OR naics_code BETWEEN 524110 AND 524139"""
+    )
+    return [row["name"] for row in rows]
+
+
+def _public_among(conn: Connection, keys: list[str]) -> set[str]:
+    rows = conn.execute("SELECT name_key FROM public_companies WHERE name_key = ANY(%s)", (keys,))
+    return {row["name_key"] for row in rows}
+
+
+def set_ideal_size(conn: Connection, vertical: str, smallest: int, largest: int) -> bool:
+    updated = conn.execute(
+        """UPDATE verticals SET ideal_min_employees = %s, ideal_max_employees = %s
+           WHERE slug = %s""",
+        (smallest, largest, vertical),
+    )
+    return updated.rowcount > 0
+
+
+def classify_lead(
+    conn: Connection, vertical: str, business_id: UUID, classification: str | None
+) -> LeadOut | None:
+    """Overrule the rules for one lead, or return it to them with None."""
+    lead = _lead(conn, vertical, business_id)
+    if lead is None:
+        return None
+    if classification is None:
+        conn.execute(
+            "DELETE FROM lead_classifications WHERE vertical_id = %s AND business_id = %s",
+            (lead["vertical_id"], business_id),
+        )
+    else:
+        conn.execute(
+            """INSERT INTO lead_classifications VALUES (%s, %s, %s)
+               ON CONFLICT (vertical_id, business_id)
+               DO UPDATE SET classification = excluded.classification""",
+            (lead["vertical_id"], business_id, classification),
+        )
+    return next(
+        (found for found in list_leads(conn, vertical) or [] if found.id == business_id), None
+    )
 
 
 def _lead(conn: Connection, vertical: str, business_id: UUID) -> DictRow | None:
@@ -234,6 +321,22 @@ def save_directory(conn: Connection, directory: str, found: list[DirectoryBusine
             "INSERT INTO directory_imports (directory, business_count) VALUES (%s, %s)",
             (directory, len(found)),
         )
+
+
+def public_companies_due(conn: Connection, max_age_days: int) -> bool:
+    row = conn.execute(
+        """SELECT FROM public_companies
+           WHERE loaded_at > now() - make_interval(days => %s) LIMIT 1""",
+        (max_age_days,),
+    ).fetchone()
+    return row is None
+
+
+def save_public_companies(conn: Connection, names: list[str]) -> None:
+    keys = sorted({key for name in names if (key := public_key(name))})
+    with conn.transaction():
+        conn.execute("DELETE FROM public_companies")
+        conn.execute("INSERT INTO public_companies (name_key) SELECT unnest(%s::text[])", (keys,))
 
 
 # Prospects

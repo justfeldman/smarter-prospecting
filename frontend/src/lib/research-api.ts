@@ -4,7 +4,12 @@ import type {
   ResearchRunSummary,
 } from "@/types/research";
 import type { ProspectStage } from "@/types";
-import type { LeadDecision, PursuedCompany } from "@/types/verticals";
+import type {
+  Classification,
+  Lead,
+  LeadDecision,
+  PursuedCompany,
+} from "@/types/verticals";
 import { isActive } from "./research";
 
 /** Browser calls to the backend, through the /api rewrite in next.config.ts. */
@@ -65,6 +70,23 @@ export const researchApi = {
     request<void>(
       ...send("PUT", `/verticals/${vertical}/leads/${id}/decision`, {
         decision,
+      }),
+    ),
+  classifyLead: (
+    vertical: string,
+    id: string,
+    classification: Classification | null,
+  ) =>
+    request<Lead>(
+      ...send("PUT", `/verticals/${vertical}/leads/${id}/classification`, {
+        classification,
+      }),
+    ),
+  setIdealSize: (vertical: string, smallest: number, largest: number) =>
+    request<void>(
+      ...send("PUT", `/verticals/${vertical}/ideal-size`, {
+        idealMinEmployees: smallest,
+        idealMaxEmployees: largest,
       }),
     ),
   setStage: (slug: string, stage: ProspectStage) =>

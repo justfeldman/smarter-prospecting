@@ -6,6 +6,7 @@ import { BackendNotice } from "@/components/ui/notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { StatStrip } from "@/components/ui/stat-strip";
+import { IdealSizeForm } from "@/components/verticals/ideal-size-form";
 import { dataSource } from "@/lib/data";
 import { formatNumber } from "@/lib/format";
 import type { Vertical } from "@/types/verticals";
@@ -14,7 +15,11 @@ export const metadata: Metadata = { title: "Vertical dashboard" };
 
 function stats(vertical: Vertical) {
   const rows: [label: string, value: number, detail: string][] = [
-    ["Companies identified", vertical.leadCount, "In the public directory"],
+    [
+      "Potential prospects",
+      vertical.potentialCount,
+      `Of ${formatNumber(vertical.leadCount)} companies identified`,
+    ],
     ["New this week", vertical.newThisWeek, "Added to the directory"],
     ["Acquisition news", vertical.acquisitionCount, "Among your prospects"],
     [
@@ -77,6 +82,9 @@ export default async function VerticalPage({
         className="mb-5 grid-cols-2 lg:grid-cols-4"
         stats={stats(vertical)}
       />
+      <Panel title="Ideal prospect" className="mb-5">
+        <IdealSizeForm vertical={vertical} />
+      </Panel>
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <Panel title="Reason to call now">
           <PursuedList

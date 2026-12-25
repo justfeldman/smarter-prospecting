@@ -66,9 +66,10 @@ overwrite pipeline stage, owner or next step.
 
 | Model | Purpose | Key fields | Status |
 |---|---|---|---|
-| Vertical | Assigned territory | name, territory, goal, NAICS codes | Built |
+| Vertical | Assigned territory | name, territory, goal, NAICS codes, ideal prospect (size range and name terms) | Built |
 | Business | Directory entry; a lead where its code matches a vertical | name, size, address, first and last seen | Built |
 | LeadDecision | Why a lead is not being pursued | being worked already, not a fit | Built |
+| LeadClassification | A person overruling the rules | target, large, non-target, needs review | Built |
 | Company | Researched profile | name, industry, headquarters, ownership, website, primary bank | Built |
 | FinancialPeriod | One fiscal year | revenue, EBITDA, debt, cash, interest expense, employees | Built |
 | Prospect | Pipeline state | company, vertical, stage and every stage reached. Fit score, owner and next step for samples only | Built |
@@ -135,6 +136,23 @@ Several listings of one business become one lead. "New this week" means first li
 load. The directory is opt-in, covers Mississauga only, and comes out yearly, so its address in
 `directories/mississauga.py` needs updating with each edition. Its e-mail addresses are not
 collected. Its terms allow any lawful use and must be linked wherever the data is shown.
+
+### Is it a realistic prospect?
+
+`smarter_ai/lead_fit.py` classifies every lead when it is read, from the vertical's own definition
+of an ideal prospect. Nothing is deleted, each result states its reason, and a person's
+classification always wins.
+
+| Classification | Assigned when |
+|---|---|
+| Non-target | The name has one of the vertical's non-target terms, shares a name with bank or insurer listings in the directory, or repeats a larger listing |
+| Large / institutional | Same name as a US-listed company, an institution term, or above the ideal size |
+| Needs review | Size not stated, possible Canadian arm of a larger company, or the name does not fit the vertical |
+| Target | None of the above. This means not ruled out, not confirmed as independent |
+
+No list of well-known names is kept, because real companies do not belong in the repository. Large
+private or foreign groups with a small local office are therefore missed until someone reclassifies
+them. A single shared word with a listed company only leads to review.
 
 ### Reasons to call
 

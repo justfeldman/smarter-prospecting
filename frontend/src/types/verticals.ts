@@ -9,7 +9,12 @@ export interface Vertical {
   name: string;
   territory: string;
   goal: string;
+  idealProspect: string;
+  idealMinEmployees: number;
+  idealMaxEmployees: number;
   leadCount: number;
+  /** Leads left after the default filters. */
+  potentialCount: number;
   newThisWeek: number;
   beingWorkedCount: number;
   prospectCount: number;
@@ -24,6 +29,22 @@ export interface Vertical {
 
 export type LeadDecision = "being_worked" | "not_a_fit";
 export type LeadStatus = "new" | "prospect" | LeadDecision;
+
+export const CLASSIFICATIONS = [
+  "target",
+  "needs_review",
+  "large",
+  "non_target",
+] as const;
+export type Classification = (typeof CLASSIFICATIONS)[number];
+
+export const LEAD_FILTERS = [
+  "chains",
+  "non_targets",
+  "institutions",
+  "duplicates",
+] as const;
+export type LeadFilter = (typeof LEAD_FILTERS)[number];
 
 /** A business found in a public directory. Not a prospect until someone pursues it. */
 export interface Lead {
@@ -40,6 +61,13 @@ export interface Lead {
   isNew: boolean;
   status: LeadStatus;
   companySlug: string | null;
+  classification: Classification;
+  classificationReason: string;
+  /** True when a person set the classification. */
+  isManual: boolean;
+  /** The filter that hides this lead, if any. Hidden leads are never deleted. */
+  hiddenBy: LeadFilter | null;
+  isIdealSize: boolean;
 }
 
 /** A recent reported development that may be a reason to call. */

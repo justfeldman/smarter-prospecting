@@ -1,12 +1,13 @@
 """The HTTP contract. frontend/src/types/research.ts mirrors these models."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Literal, Self
 from uuid import UUID
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
+from smarter_ai.lead_fit import Classification, HiddenBy
 from smarter_ai.relevance import POSSIBLE_RELEVANCE
 from smarter_ai.schema import Category, Confidence
 from smarter_research.schema import EvidenceKind, SourceStatus
@@ -81,7 +82,12 @@ class VerticalOut(ApiModel):
     name: str
     territory: str
     goal: str
+    ideal_prospect: str
+    ideal_min_employees: int
+    ideal_max_employees: int
     lead_count: int
+    # Leads left after the default filters.
+    potential_count: int
     new_this_week: int
     being_worked_count: int
     prospect_count: int
@@ -106,6 +112,29 @@ class LeadOut(ApiModel):
     is_new: bool
     status: LeadStatus
     company_slug: str | None
+    classification: Classification
+    classification_reason: str
+    # True when a person set the classification.
+    is_manual: bool
+    hidden_by: HiddenBy | None
+    is_ideal_size: bool
+
+
+class LeadClassification(ApiModel):
+    """None returns the lead to the rules."""
+
+    classification: Classification | None
+
+
+class IdealSize(ApiModel):
+    ideal_min_employees: int = Field(ge=0, le=100_000)
+    ideal_max_employees: int = Field(ge=0, le=100_000)
+
+    @model_validator(mode="after")
+    def _in_order(self) -> Self:
+        if self.ideal_min_employees > self.ideal_max_employees:
+            raise ValueError("The smallest size must not be above the largest")
+        return self
 
 
 class LeadDecision(ApiModel):

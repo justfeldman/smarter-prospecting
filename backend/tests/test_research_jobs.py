@@ -29,7 +29,10 @@ def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.delenv("BRAVE_SEARCH_API_KEY", raising=False)
     migrate(URL)
     with psycopg.connect(URL) as conn:
-        conn.execute("TRUNCATE research_runs, businesses, directory_imports, prospects CASCADE")
+        conn.execute(
+            "TRUNCATE research_runs, businesses, directory_imports, prospects, "
+            "public_companies CASCADE"
+        )
         conn.execute("DELETE FROM companies WHERE NOT is_sample")
     with TestClient(app) as client:
         yield client
@@ -253,3 +256,46 @@ def test_only_recent_reliable_news_is_a_reason_to_call(api: TestClient) -> None:
         finding = api.get(f"/research-runs/{run}").json()["findings"][0]
         assert "Acquisition financing" in finding["possibleRelevance"]
     assert vertical(api)["acquisitionCount"] == 1
+
+
+def test_unlikely_prospects_are_hidden_but_kept(api: TestClient) -> None:
+    load(
+        listing("Acme Brokers", size=20),
+        listing("Giant Brokers", size=500),
+        listing("Halden Brokers Canada", size=20),
+        listing("Tiny Brokers", size=1),
+    )
+    with repo.connect(URL) as conn:
+        repo.save_public_companies(conn, ["Halden Brokers Inc.", "HALDEN BROKERS INC"])
+    found = leads(api)
+    # The ideal size comes first, then the rest by size. Nothing is dropped.
+    assert list(found) == ["Acme Brokers", "Halden Brokers Canada", "Giant Brokers", "Tiny Brokers"]
+    assert {n: lead["hiddenBy"] for n, lead in found.items()} == {
+        "Acme Brokers": None,
+        "Halden Brokers Canada": "chains",
+        "Giant Brokers": "institutions",
+        "Tiny Brokers": None,
+    }
+    assert (vertical(api)["leadCount"], vertical(api)["potentialCount"]) == (4, 2)
+
+    path = f"/verticals/insurance-brokerages/leads/{found['Giant Brokers']['id']}"
+    changed = api.put(f"{path}/classification", json={"classification": "target"}).json()
+    assert (changed["hiddenBy"], changed["isManual"]) == (None, True)
+    assert vertical(api)["potentialCount"] == 3
+    restored = api.put(f"{path}/classification", json={"classification": None}).json()
+    assert (restored["hiddenBy"], restored["isManual"]) == ("institutions", False)
+    api.post(f"{path}/pursue")  # A pursued lead always counts.
+    assert vertical(api)["potentialCount"] == 3
+
+
+def test_the_ideal_size_can_be_changed(api: TestClient) -> None:
+    load(listing("Giant Brokers", size=500))
+    path = "/verticals/insurance-brokerages/ideal-size"
+    before = vertical(api)
+    try:
+        size = {"idealMinEmployees": 10, "idealMaxEmployees": 900}
+        assert api.put(path, json=size).status_code == 204
+        assert leads(api)["Giant Brokers"]["hiddenBy"] is None
+        assert api.put(path, json={**size, "idealMinEmployees": 901}).status_code == 422
+    finally:
+        api.put(path, json={k: before[k] for k in ("idealMinEmployees", "idealMaxEmployees")})

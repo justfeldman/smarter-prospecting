@@ -38,7 +38,7 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
                 className="inline-flex min-h-10 items-center gap-2 rounded-md border border-line bg-surface px-3 font-medium hover:bg-page aria-[current]:border-accent aria-[current]:bg-accent-soft aria-[current]:text-accent-strong"
               >
                 {v.name}
-                <span className="text-xs tabular-nums">{v.leadCount}</span>
+                <span className="text-xs tabular-nums">{v.potentialCount}</span>
               </Link>
             ))}
           </nav>

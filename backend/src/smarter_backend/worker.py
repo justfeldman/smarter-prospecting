@@ -12,7 +12,7 @@ from smarter_ai.rules import RuleBasedAnalyzer
 from smarter_ai.schema import Analyzer, reject_unsupported
 from smarter_research import engine
 from smarter_research.collectors.base import Collector, SourceUnavailable
-from smarter_research.directories import mississauga
+from smarter_research.directories import listed, mississauga
 from smarter_research.schema import SourceStarted, SourceStatus, Subject
 
 from smarter_backend import repository as repo
@@ -99,8 +99,8 @@ def _research(
     run.complete(reject_unsupported(analyzer.analyze(subject, evidence), evidence))
 
 
-def refresh_directory(url: str) -> None:
-    """Load the business directory when it has not been read for a week."""
+def refresh_directories(url: str) -> None:
+    """Load the business directory and the list of public companies, weekly."""
     with repo.connect(url) as conn:
         conn.autocommit = True
         if repo.directory_is_due(conn, mississauga.NAME, DIRECTORY_MAX_AGE_DAYS):
@@ -108,6 +108,10 @@ def refresh_directory(url: str) -> None:
             found = mississauga.fetch()
             repo.save_directory(conn, mississauga.NAME, found)
             logger.info("Loaded %s businesses", len(found))
+        if repo.public_companies_due(conn, DIRECTORY_MAX_AGE_DAYS):
+            names = listed.fetch_names()
+            repo.save_public_companies(conn, names)
+            logger.info("Loaded %s stock market companies", len(names))
 
 
 def main() -> None:
@@ -121,7 +125,7 @@ def main() -> None:
         try:
             if time.monotonic() >= next_directory_check:
                 next_directory_check = time.monotonic() + DIRECTORY_CHECK_SECONDS
-                refresh_directory(url)
+                refresh_directories(url)
         except SourceUnavailable as error:
             logger.warning("%s. Trying again in an hour", error)
         except psycopg.Error:

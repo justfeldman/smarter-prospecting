@@ -16,6 +16,8 @@ from starlette.concurrency import run_in_threadpool
 
 from smarter_backend import repository as repo
 from smarter_backend.contracts import (
+    IdealSize,
+    LeadClassification,
     LeadDecision,
     LeadOut,
     NewCompany,
@@ -89,6 +91,20 @@ def pursue_lead(vertical: str, lead_id: UUID, db: Db) -> ProspectOut:
 def decide_lead(vertical: str, lead_id: UUID, change: LeadDecision, db: Db) -> None:
     if not repo.decide_lead(db, vertical, lead_id, change.decision):
         raise HTTPException(404, "Lead not found")
+
+
+@app.put("/verticals/{vertical}/leads/{lead_id}/classification")
+def classify_lead(vertical: str, lead_id: UUID, change: LeadClassification, db: Db) -> LeadOut:
+    lead = repo.classify_lead(db, vertical, lead_id, change.classification)
+    if lead is None:
+        raise HTTPException(404, "Lead not found")
+    return lead
+
+
+@app.put("/verticals/{vertical}/ideal-size", status_code=204)
+def set_ideal_size(vertical: str, size: IdealSize, db: Db) -> None:
+    if not repo.set_ideal_size(db, vertical, size.ideal_min_employees, size.ideal_max_employees):
+        raise HTTPException(404, "Vertical not found")
 
 
 @app.get("/prospects")

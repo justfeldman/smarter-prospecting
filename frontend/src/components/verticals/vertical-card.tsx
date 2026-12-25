@@ -3,7 +3,7 @@ import { formatNumber } from "@/lib/format";
 import type { Vertical } from "@/types/verticals";
 
 const FIGURES = [
-  ["Leads", "leadCount"],
+  ["Potential", "potentialCount"],
   ["Prospects", "prospectCount"],
   ["Conversations", "conversationCount"],
 ] as const;

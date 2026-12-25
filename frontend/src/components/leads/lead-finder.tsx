@@ -6,9 +6,18 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { control, Field } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
+import { StatStrip } from "@/components/ui/stat-strip";
 import { Tag } from "@/components/ui/tag";
 import { errorMessage, researchApi } from "@/lib/research-api";
-import type { Lead, LeadDecision, LeadStatus } from "@/types/verticals";
+import {
+  CLASSIFICATIONS,
+  LEAD_FILTERS,
+  type Classification,
+  type Lead,
+  type LeadDecision,
+  type LeadFilter,
+  type LeadStatus,
+} from "@/types/verticals";
 
 const PAGE = 25;
 const SIZES = [0, 5, 10, 20, 50, 100];
@@ -18,6 +27,25 @@ const STATUS_LABELS: Record<LeadStatus, string> = {
   being_worked: "Already being worked",
   not_a_fit: "Not a fit",
 };
+const CLASSIFICATION_LABELS: Record<Classification, string> = {
+  target: "Target prospect",
+  needs_review: "Needs review",
+  large: "Large / institutional",
+  non_target: "Non-target entity",
+};
+const FILTER_LABELS: Record<LeadFilter, string> = {
+  chains: "Stock market companies",
+  non_targets: "Carriers, banks and other non-targets",
+  institutions: "Large institutions",
+  duplicates: "Duplicate listings",
+};
+const ALL_ON: Record<LeadFilter, boolean> = {
+  chains: true,
+  non_targets: true,
+  institutions: true,
+  duplicates: true,
+};
+const AUTOMATIC = "automatic";
 const secondary =
   "inline-flex h-10 items-center rounded-md px-3 font-medium text-accent-strong underline-offset-4 hover:underline disabled:text-muted";
 
@@ -65,11 +93,23 @@ function LeadRow({
       return { ...lead, status: decision ?? "new" };
     });
 
+  const reclassify = (choice: string) =>
+    run(() =>
+      researchApi.classifyLead(
+        vertical,
+        lead.id,
+        choice === AUTOMATIC ? null : (choice as Classification),
+      ),
+    );
+
   return (
     <li className="px-4 py-3 md:flex md:items-center md:justify-between md:gap-6">
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-2">
           <span className="min-w-0 break-words font-semibold">{lead.name}</span>
+          {lead.isIdealSize && lead.classification === "target" && (
+            <Tag tone="accent">Ideal size</Tag>
+          )}
           {lead.isNew && <Tag tone="accent">New this week</Tag>}
           {lead.status !== "new" && (
             <Tag tone={lead.status === "being_worked" ? "notice" : "neutral"}>
@@ -103,6 +143,25 @@ function LeadRow({
             <span>{lead.website ?? "No website listed"}</span>
           )}
         </p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+          <select
+            aria-label={`Classification of ${lead.name}`}
+            className="h-10 rounded-md border border-line bg-surface px-2 text-base text-ink sm:h-8 sm:text-xs"
+            value={lead.classification}
+            disabled={saving}
+            onChange={(e) => reclassify(e.target.value)}
+          >
+            {CLASSIFICATIONS.map((option) => (
+              <option key={option} value={option}>
+                {CLASSIFICATION_LABELS[option]}
+              </option>
+            ))}
+            {lead.isManual && (
+              <option value={AUTOMATIC}>Use automatic classification</option>
+            )}
+          </select>
+          <span>{lead.classificationReason}</span>
+        </div>
       </div>
       <div className="mt-2 flex shrink-0 flex-wrap items-center gap-1 md:mt-0">
         {lead.status === "new" && (
@@ -160,6 +219,7 @@ export function LeadFinder({
   leads: Lead[];
 }) {
   const [changed, setChanged] = useState<Record<string, Lead>>({});
+  const [filters, setFilters] = useState(ALL_ON);
   const [query, setQuery] = useState("");
   const [minSize, setMinSize] = useState(0);
   const [status, setStatus] = useState<LeadStatus>("new");
@@ -167,8 +227,12 @@ export function LeadFinder({
   const [error, setError] = useState<string | null>(null);
 
   const leads = loaded.map((lead) => changed[lead.id] ?? lead);
+  // Only leads nobody has acted on are hidden.
+  const hides = (lead: Lead, on: Record<LeadFilter, boolean>) =>
+    lead.status === "new" && lead.hiddenBy !== null && on[lead.hiddenBy];
+  const potential = leads.filter((lead) => !hides(lead, filters));
   const words = query.trim().toLowerCase();
-  const matching = leads.filter(
+  const matching = potential.filter(
     (lead) =>
       lead.status === status &&
       (minSize === 0 || (lead.minEmployees ?? 0) >= minSize) &&
@@ -177,6 +241,43 @@ export function LeadFinder({
 
   return (
     <>
+      <StatStrip
+        className="mb-3 grid-cols-3"
+        stats={[
+          { label: "Discovered", value: String(leads.length) },
+          { label: "Hidden", value: String(leads.length - potential.length) },
+          { label: "Potential", value: String(potential.length) },
+        ]}
+      />
+      <fieldset className="mb-4 rounded-lg border border-line bg-surface px-4 pb-2 pt-1">
+        <legend className="px-1 text-xs text-muted">Hide</legend>
+        <div className="grid gap-x-6 sm:grid-cols-2">
+          {LEAD_FILTERS.map((filter) => (
+            <label
+              key={filter}
+              className="flex min-h-10 cursor-pointer items-center gap-2.5"
+            >
+              <input
+                type="checkbox"
+                className="size-4 accent-accent"
+                checked={filters[filter]}
+                onChange={(e) => {
+                  setFilters({ ...filters, [filter]: e.target.checked });
+                  setShown(PAGE);
+                }}
+              />
+              {FILTER_LABELS[filter]}
+              <span className="ml-auto text-xs text-muted tabular-nums">
+                {
+                  leads.filter(
+                    (l) => l.status === "new" && l.hiddenBy === filter,
+                  ).length
+                }
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]">
         <div className="col-span-2 lg:col-span-1">
           <Field label="Search">
@@ -220,7 +321,7 @@ export function LeadFinder({
             {(Object.keys(STATUS_LABELS) as LeadStatus[]).map((option) => (
               <option key={option} value={option}>
                 {STATUS_LABELS[option]} (
-                {leads.filter((l) => l.status === option).length})
+                {potential.filter((l) => l.status === option).length})
               </option>
             ))}
           </select>
@@ -229,7 +330,7 @@ export function LeadFinder({
       {error && <Notice>{error}</Notice>}
       <p role="status" className="mb-2 text-xs text-muted">
         {matching.length} {matching.length === 1 ? "business" : "businesses"},
-        largest first
+        ideal size first, then largest
       </p>
       <div className="rounded-lg border border-line bg-surface">
         {matching.length > 0 ? (
