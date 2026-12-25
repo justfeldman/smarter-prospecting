@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+/* Design tokens. Components use these names, never raw colours. */
+@theme {
+  --color-page: #f3f6f5;
+  --color-surface: #ffffff;
+  --color-subtle: #eaf0ee;
+  --color-line: #dbe4e1;
+  --color-ink: #13221f;
+  --color-muted: #566764;
+  --color-accent: #00806b;
+  --color-accent-strong: #00614f;
+  --color-accent-soft: #d9eee9;
+  --color-nav: #0e2925;
+  --color-nav-active: #1d423c;
+  --color-nav-text: #b4cbc5;
+  --color-positive: #1c7a3e;
+  --color-negative: #b3342b;
+  --color-notice: #7a4d00;
+  --color-notice-soft: #fdf0d3;
+
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-sm text-ink antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+}
