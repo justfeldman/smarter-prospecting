@@ -19,7 +19,8 @@ import httpx
 from smarter_research.collectors.base import SourceUnavailable
 
 DEFAULT_USER_AGENT = "SmarterProspectingResearch/0.1"
-MAX_BYTES = 2_000_000
+# Some company sites send over 2 MB of HTML a page.
+MAX_BYTES = 6_000_000
 MAX_REDIRECTS = 5
 
 Resolver = Callable[[str], list[str]]

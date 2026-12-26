@@ -117,7 +117,7 @@ def test_connects_to_the_checked_address() -> None:
 
 def test_oversized_pages_are_refused() -> None:
     with pytest.raises(SourceUnavailable, match="too large"):
-        fetcher(site({"/": "x" * 2_100_000})).get("https://acme.example/")
+        fetcher(site({"/": "x" * 6_100_000})).get("https://acme.example/")
 
 
 def edgar(request: httpx.Request) -> httpx.Response:
