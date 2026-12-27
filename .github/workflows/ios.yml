@@ -5,20 +5,28 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
+  core:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path ios/CallQueueCore
+  app:
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ["iPhone 16", "iPhone SE (3rd generation)"]
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
-      - name: Core tests
-        run: swift test --package-path CallQueueCore
       - name: App build and practice loop
         run: |
           xcodebuild -version
-          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,v in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in v if d['name'].startswith('iPhone')][-1])")
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for r,v in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in v if d['name'] == '${{ matrix.device }}'][-1])")
           set -o pipefail
           xcodebuild test -project NextCall.xcodeproj -scheme NextCall -destination "id=$id" \
             -resultBundlePath "$RUNNER_TEMP/result.xcresult" CODE_SIGNING_ALLOWED=NO | tee "$RUNNER_TEMP/build.log" | grep -E "error:|warning:.*NextCall/|Test Case|TEST|BUILD"
@@ -28,7 +36,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots
+          name: ${{ matrix.device }}
           path: |
             ${{ runner.temp }}/shots
             ${{ runner.temp }}/build.log

@@ -134,6 +134,8 @@ final class Caller {
     }
 
     private func returned() {
+        // The app is active for a moment between the call prompt and the call itself.
+        guard UIApplication.shared.applicationState == .active else { return }
         switch session.phase {
         case .calling:
             guard !phone.isOnCall else { return }

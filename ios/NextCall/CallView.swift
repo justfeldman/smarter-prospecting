@@ -73,7 +73,7 @@ private struct ActiveCallView: View {
         switch caller.session.phase {
         case .ready:
             Button { caller.perform(.call) } label: { BigLabel("Call", "phone.fill") }
-                .buttonStyle(.borderedProminent).tint(.green)
+                .buttonStyle(.borderedProminent).tint(.green).accessibilityIdentifier("place-call")
             HStack {
                 small("Back", "chevron.left", .previous)
                 small("Skip", "forward.fill", .skip)

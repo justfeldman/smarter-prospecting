@@ -13,7 +13,7 @@ final class LoopTests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Dana Whitlock"].waitForExistence(timeout: 5))
         capture(app, "1-ready")
-        app.buttons["Call"].firstMatch.tap()
+        app.buttons["place-call"].tap()
         XCTAssertTrue(app.buttons["Not interested"].waitForExistence(timeout: 5))
         capture(app, "2-report")
 
