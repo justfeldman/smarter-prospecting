@@ -55,4 +55,8 @@ To try the engine alone:
 uv run python -m smarter_research "Company name" --website company.com --ticker ABC
 ```
 
+## NextCall, the iPhone calling app
+
+See [ios/README.md](ios/README.md).
+
 See [the architecture](docs/ARCHITECTURE.md) and [CLAUDE.md](CLAUDE.md) for conventions.

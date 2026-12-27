@@ -1,0 +1,7 @@
+.build/
+xcuserdata/
+DerivedData/
+# This repository is public: prospect lists must never be committed.
+*.xlsx
+*.xls
+*.csv

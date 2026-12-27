@@ -24,6 +24,7 @@ engine design, open decisions and milestones.
 
 - `frontend/`: Next.js (App Router), TypeScript, Tailwind CSS.
 - `backend/` (FastAPI, worker), `research/`, `ai/`: Python packages in one uv workspace.
+- `ios/`: NextCall, a standalone iPhone calling app (SwiftUI) over the `CallQueueCore` Swift package.
 - `database/migrations/`: PostgreSQL, plain SQL. Never edit an applied migration; add a new one.
 
 ## Commands
@@ -42,6 +43,9 @@ In `frontend/`:
 npm run check      # lint, types and unit tests
 npm run build
 ```
+
+For `ios/`, run `swift test --package-path ios/CallQueueCore`. The app itself needs Xcode; the iOS
+workflow builds it and runs the practice loop on every push.
 
 Run all of these before committing. Check UI changes at desktop width and at 390px.
 
@@ -78,6 +82,13 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 - Controls that do nothing are not allowed. Unbuilt sections use `PlannedModule`.
 - Label estimated figures as estimated and show their source.
 
+## iPhone conventions
+
+- Rules live in `CallQueueCore`; `ios/NextCall` only speaks, listens, dials and draws.
+- Never dial without a clear "call". Practice companies are never dialled.
+- Prospect lists are never committed. `ios/.gitignore` blocks spreadsheets.
+- Speech is recognised on the iPhone only.
+
 ## Decision log
 
 | Date | Decision |
@@ -96,6 +107,7 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-25 | Ownership is a company fact, stored apart from lead classification; it never hides a lead |
 | 2026-12-25 | Independent needs a statement about ownership; finding no parent is Unknown |
 | 2026-12-25 | `reasons_to_call` in the database is the only definition of a reason to call |
+| 2026-12-27 | NextCall is standalone and stores everything on the iPhone; sentences are read by fixed rules |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
 @frontend/AGENTS.md

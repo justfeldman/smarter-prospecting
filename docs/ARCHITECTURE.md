@@ -21,6 +21,7 @@ flowchart LR
 | `research/` | Collecting public sources, normalising them into evidence, reporting progress | Write to PostgreSQL or know about HTTP routes |
 | `ai/` | The analyzer interface, analysis, findings schema | Fetch web pages or write to PostgreSQL |
 | `database/` | Schema and migrations | Contain business rules |
+| `ios/` | NextCall, a standalone calling app. Its list and history stay on the iPhone | Depend on the backend, or send a prospect anywhere |
 
 Only the backend crosses these boundaries. `research/` and `ai/` are Python packages
 with typed inputs and outputs. `research/` depends on nothing else here; `ai/` uses only its
@@ -51,7 +52,11 @@ smarter-prospecting/
 ├── backend/                API, worker, and all SQL (`repository.py`)
 ├── research/               Engine, collectors, business directories, safe web fetcher
 ├── ai/                     Findings schema and the rule-based analyzer
-└── database/migrations/    SQL files, applied in order
+├── database/migrations/    SQL files, applied in order
+└── ios/
+    ├── CallQueueCore/      Import, voice phrases, calling loop. Tested, no iPhone needed
+    ├── NextCall/           Screens, speech, dialling, contacts, Siri
+    └── NextCallUITests/    Runs the loop with practice companies
 ```
 
 ## 3. Data models
