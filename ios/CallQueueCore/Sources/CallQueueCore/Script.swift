@@ -12,10 +12,7 @@ public struct Script: Sendable {
 
     public func announcement(_ prospect: Prospect, in queue: CallQueue) -> String {
         var parts = ["Next prospect: " + sentence(who(prospect))]
-        // Street addresses are tedious to hear, so only a plain place name is read.
-        if let place = prospect.location, !place.contains(where: \.isNumber) {
-            parts.append("In \(place).")
-        }
+        if let place = prospect.location.flatMap(city) { parts.append("In \(place).") }
         parts.append("Number ending in \(prospect.phone.e164.suffix(4).map(String.init).joined(separator: " ")).")
         if let last = queue.history(for: prospect.id).first { parts.append(recall(last)) }
         return parts.joined(separator: " ") + " Ready to call?"
@@ -85,6 +82,16 @@ public struct Script: Sendable {
         guard let contact = prospect.contact else { return "\(prospect.company). No contact name" }
         guard let title = prospect.title else { return "\(contact) at \(prospect.company)" }
         return "\(contact), \(title) at \(prospect.company)"
+    }
+
+    /// Only the city: street addresses are tedious to hear.
+    private func city(_ location: String) -> String? {
+        let parts = location.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        let province = parts.firstIndex {
+            $0.range(of: #"^(Ontario|[A-Z]{2})\b"#, options: .regularExpression) != nil
+        }
+        let place = province.flatMap { $0 > 0 ? parts[$0 - 1] : nil } ?? location
+        return place.contains(where: \.isNumber) ? nil : place
     }
 
     private func recall(_ record: CallRecord) -> String {

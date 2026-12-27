@@ -12,7 +12,7 @@ public enum PracticeList {
         PhoneNumber("905-555-01\(String(format: "%02d", index + 10))").map {
             Prospect(
                 company: row.0, contact: row.1, title: row.2, phone: $0, businessType: row.3,
-                location: "Mississauga, ON", notes: "Practice company. Nothing is dialled.",
+                location: "Sampleton, ON", notes: "Practice company. Nothing is dialled.",
                 isPractice: true)
         }
     }

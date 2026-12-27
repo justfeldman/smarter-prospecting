@@ -111,7 +111,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = com.smarterprospecting.nextcall;
+				PRODUCT_BUNDLE_IDENTIFIER = app.nextcall.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Debug;
@@ -127,7 +127,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = com.smarterprospecting.nextcall;
+				PRODUCT_BUNDLE_IDENTIFIER = app.nextcall.ios;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Release;
@@ -135,7 +135,7 @@
 		0000000000000000000A0019 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				PRODUCT_BUNDLE_IDENTIFIER = com.smarterprospecting.nextcall.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = app.nextcall.ios.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_TARGET_NAME = NextCall;
 			};
@@ -144,7 +144,7 @@
 		0000000000000000000A0018 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				PRODUCT_BUNDLE_IDENTIFIER = com.smarterprospecting.nextcall.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = app.nextcall.ios.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_TARGET_NAME = NextCall;
 			};

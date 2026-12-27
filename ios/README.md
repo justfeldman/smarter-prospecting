@@ -3,6 +3,9 @@
 A voice-operated calling queue for iPhone. It announces the next prospect, waits for "Call", asks
 how it went, saves your answer and announces the next one. The list and history stay on the iPhone.
 
+It is a separate product from Smarter Prospecting: it shares no code or data with it, and works with
+any list you import.
+
 ## Install it
 
 You need a Mac with Xcode 16 or later, and an iPhone on iOS 17 or later.

@@ -53,7 +53,7 @@ public enum ListImporter {
             case .title: ["title", "contact title", "job title", "position", "role"]
             case .email: ["email", "e mail", "email address", "contact email"]
             case .type: ["type", "type of business", "industry", "business type", "vertical"]
-            case .location: ["location", "address", "mississauga location", "city"]
+            case .location: ["location", "address", "city"]
             case .notes: ["notes", "note", "additional notes", "comments"]
             }
         }

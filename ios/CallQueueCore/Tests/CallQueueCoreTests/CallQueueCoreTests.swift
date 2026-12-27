@@ -21,7 +21,7 @@ final class PhoneNumberTests: XCTestCase {
         for text in [
             "905-555-0123", "(905) 555-0123", "9055550123", "9055550123.0", "+1(905) 555-0123",
             "+1 (905) 555 0123", "905.555.0123", "1-905-555-0123", "+19055550123",
-            "905-555-0123 (Mississauga); 905-555-0199 (HQ)", "905-5550123",
+            "905-555-0123 (Sampleton); 905-555-0199 (HQ)", "905-5550123",
         ] {
             XCTAssertEqual(PhoneNumber(text)?.e164, "+19055550123", text)
         }
@@ -188,13 +188,13 @@ final class ScriptTests: XCTestCase {
         queue.add([
             Prospect(
                 company: "Quillmont Packaging", contact: "Rafi Osterman", title: "Finance Director",
-                phone: PhoneNumber("905-555-0121")!, location: "Mississauga")
+                phone: PhoneNumber("905-555-0121")!, location: "12 Sample Road, Unit 3, Sampleton, ON L5T 0A0 (head office)")
         ])
         let prospect = queue.prospects[0]
         XCTAssertEqual(
             script.announcement(prospect, in: queue),
             "Next prospect: Rafi Osterman, Finance Director at Quillmont Packaging. "
-                + "In Mississauga. Number ending in 0 1 2 1. Ready to call?")
+                + "In Sampleton. Number ending in 0 1 2 1. Ready to call?")
         queue.log(
             CallReport(outcome: .interested, note: "Wanted a demo"), for: prospect.id,
             at: day(2026, 12, 22))

@@ -24,7 +24,8 @@ engine design, open decisions and milestones.
 
 - `frontend/`: Next.js (App Router), TypeScript, Tailwind CSS.
 - `backend/` (FastAPI, worker), `research/`, `ai/`: Python packages in one uv workspace.
-- `ios/`: NextCall, a standalone iPhone calling app (SwiftUI) over the `CallQueueCore` Swift package.
+- `ios/`: NextCall, a separate product: an iPhone calling app (SwiftUI) over the `CallQueueCore` Swift
+  package. It has its own lists; never feed it Smarter Prospecting data.
 - `database/migrations/`: PostgreSQL, plain SQL. Never edit an applied migration; add a new one.
 
 ## Commands
@@ -107,7 +108,7 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-25 | Ownership is a company fact, stored apart from lead classification; it never hides a lead |
 | 2026-12-25 | Independent needs a statement about ownership; finding no parent is Unknown |
 | 2026-12-25 | `reasons_to_call` in the database is the only definition of a reason to call |
-| 2026-12-27 | NextCall is standalone and stores everything on the iPhone; sentences are read by fixed rules |
+| 2026-12-27 | NextCall is a separate product with its own lists, stored on the iPhone; sentences are read by fixed rules |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
 @frontend/AGENTS.md
