@@ -14,7 +14,7 @@ final class LoopTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Dana Whitlock"].waitForExistence(timeout: 5))
         capture(app, "1-ready")
         app.buttons["place-call"].tap()
-        XCTAssertTrue(app.buttons["Not interested"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["No answer"].waitForExistence(timeout: 5))
         capture(app, "2-report")
 
         let field = app.textFields["Or type what happened"].exists
@@ -25,7 +25,7 @@ final class LoopTests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Rafi Osterman"].waitForExistence(timeout: 5))
         app.tabBars.buttons["Follow-ups"].tap()
-        XCTAssertTrue(app.staticTexts["Emails to send"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["EMAILS TO SEND"].waitForExistence(timeout: 5))
         capture(app, "3-follow-ups")
         app.tabBars.buttons["Today"].tap()
         XCTAssertTrue(app.staticTexts["Calls made"].waitForExistence(timeout: 5))

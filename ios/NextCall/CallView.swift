@@ -56,8 +56,18 @@ private struct ActiveCallView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    // After a call the outcome comes first, so it needs no scrolling.
+                    if caller.session.phase == .reporting {
+                        VStack(alignment: .leading) {
+                            Text(prospect.contact ?? prospect.company).font(.title2.bold())
+                            if prospect.contact != nil {
+                                Text(prospect.company).foregroundStyle(.secondary)
+                            }
+                        }
+                        ReportForm().id(prospect.id)
+                        Divider()
+                    }
                     ProspectCard(prospect: prospect)
-                    if caller.session.phase == .reporting { ReportForm().id(prospect.id) }
                 }
                 .padding()
             }
