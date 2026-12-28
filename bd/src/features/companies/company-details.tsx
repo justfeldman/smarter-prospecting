@@ -1,11 +1,11 @@
 import { textLink } from "@/components/ui";
 import type { Company } from "@/data/model";
-import { INDUSTRIES, SIZES } from "@/lib/industries";
+import { SEGMENTS } from "@/lib/segments";
 
 /** The directory's facts about one company. */
 export function CompanyDetails({ company }: { company: Company }) {
   const search = `https://www.google.com/search?q=${encodeURIComponent(
-    `"${company.name}" Mississauga`,
+    `"${company.name}" ${company.city ?? ""}`,
   )}`;
   return (
     <div className="grid gap-5">
@@ -33,16 +33,32 @@ export function CompanyDetails({ company }: { company: Company }) {
           )}
         </Fact>
         <Fact label="Email">{company.email}</Fact>
-        <Fact label="Staff here">
-          {company.size === "unknown" ? null : SIZES[company.size].label}
+        <Fact label="Type">
+          {[SEGMENTS[company.segment].label, company.activity]
+            .filter(Boolean)
+            .join(": ")}
         </Fact>
-        <Fact label="Industry">{INDUSTRIES[company.industry].label}</Fact>
-        <Fact label="What they do">{company.activity}</Fact>
-        <Fact label="Address">{company.address}</Fact>
+        <Fact label="Locations">
+          {company.locations > 1 && `${company.locations} found in Canada`}
+          {company.locations === 1 && "1 found"}
+        </Fact>
+        <Fact label="Address">
+          <a
+            className={textLink}
+            href={`https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: `${company.name}, ${company.address}` })}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {company.address || "Find on Google Maps"}
+          </a>
+        </Fact>
       </dl>
       <p className="text-xs text-muted">
-        Facts come from the City of Mississauga Business Directory 2025. Confirm
-        them before you reach out.{" "}
+        Facts come from{" "}
+        {company.segment === "other"
+          ? "the City of Mississauga Business Directory 2025"
+          : "Overture Maps"}
+        . Confirm them before you reach out.{" "}
         <a className={textLink} href={search} target="_blank" rel="noreferrer">
           Search the web
         </a>

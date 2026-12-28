@@ -1,4 +1,4 @@
-/** 1 runs the company, 2 runs a part of it that AI could help, 3 is anyone else. */
+/** 1 runs the company, 2 owns its marketing, growth or creative, 3 is anyone else. */
 export function seniority(title: string | null): 1 | 2 | 3 {
   if (!title) return 3;
   if (
@@ -8,11 +8,17 @@ export function seniority(title: string | null): 1 | 2 | 3 {
     /(?<!vice[- ])\bpresident\b/i.test(title)
   )
     return 1;
-  if (
-    /\b(coo|cfo|cto|cio|chief|vice[- ]president|v\.?p\.?|evp|svp|controller|comptroller)\b|\b(operations?|finance|it|information technology|technology|administration|office|logistics|customer service)\b.*\b(manager|director|head)\b|\b(manager|director|head)\b.*\b(operations?|finance|it|technology|administration)\b/i.test(
-      title,
-    )
-  )
-    return 2;
-  return 3;
+  const part =
+    "(marketing|growth|creative|brand|e-?commerce|digital|paid|social media|media|content|acquisition|operations?)";
+  const rank =
+    "(manager|director|head|lead|strategist|vice[- ]president|v\\.?p\\.?|chief)";
+  return new RegExp(
+    `\\b(cmo|coo|chief)\\b|\\b${part}\\b.*\\b${rank}(?!\\w)|\\b${rank}(?!\\w).*\\b${part}\\b`,
+    "i",
+  ).test(title)
+    ? 2
+    : 3;
 }
+
+/** Runs the company, or the part of it we sell to. */
+export const canDecide = (title: string | null) => seniority(title) <= 2;

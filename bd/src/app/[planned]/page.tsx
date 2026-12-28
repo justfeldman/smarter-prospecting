@@ -9,10 +9,6 @@ const PLANNED: Record<string, [title: string, purpose: string]> = {
     "Resources",
     "Demos, PDFs, case studies and newsletters to attach to a pitch.",
   ],
-  analytics: [
-    "Analytics",
-    "What converts, from companies picked through to customers won.",
-  ],
 };
 
 export const dynamicParams = false;

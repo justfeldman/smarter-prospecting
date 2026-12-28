@@ -1,0 +1,1280 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "n": "Selkirk", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-96.883, 50.15] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Berens River", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-97.033, 52.367] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Pukatawagan", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-101.317, 55.733] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Gimli", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-97.0, 50.633] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Island Lake", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-94.767, 53.967] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Melville", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-102.8, 50.933] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Weyburn", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-103.85, 49.667] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "La Ronge", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-105.3, 55.1] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Stony Rapids", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-105.833, 59.267] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Camrose", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-112.817, 53.017] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Hinton", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-117.583, 53.4] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Vegreville", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-112.05, 53.5] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Stettler", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-112.683, 52.333] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Lac La Biche", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-111.965, 54.772] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Wetaskiwin", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-113.383, 52.967] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Meander River", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-117.683, 59.033] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Creston", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-116.517, 49.1] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Cranbrook", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-115.767, 49.517] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Terrace", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-128.583, 54.5] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Chilliwack", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-121.95, 49.167] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Hall Beach", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-81.236, 68.767] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Lutselke", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-110.733, 62.4] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Hay River", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-115.7, 60.85] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Doline", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-123.417, 65.183] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Paulatuk", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-123.983, 69.383] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Tsiigehtchic", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-133.75, 67.433] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Owen Sound", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-80.85, 44.567] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Orillia", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-79.417, 44.6] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Kapuskasing", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-82.433, 49.417] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Thessalon", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-83.55, 46.25] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Geraldton", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-86.967, 49.717] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Belleville", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-77.383, 44.167] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Sarnia", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-82.4, 42.967] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Peterborough", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-78.333, 44.3] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Oshawa", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-78.85, 43.88] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "London", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-81.25, 42.97] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Kitchener", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-80.5, 43.45] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "New Liskeard", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-79.667, 47.5] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Brockville", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-75.695, 44.589] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Big Beaver House", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-89.883, 52.95] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Port-Menier", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-64.348, 49.823] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Rivière-du-Loup", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-69.533, 47.833] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Drummondville", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-72.483, 45.883] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Sherbrooke", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-71.9, 45.4] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Cap-Chat", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-66.683, 49.1] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Baie-Comeau", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-68.158, 49.223] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Natashquan", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-61.811, 50.191] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Eastmain", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-78.517, 52.233] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Schefferville", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-66.817, 54.8] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Salluit", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-75.66, 62.183] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Amos", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-78.117, 48.567] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Joliette", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-73.433, 46.033] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "St.-Jerome", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-74.0, 45.767] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "St-Augustin", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-58.647, 51.242] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Rouyn-Noranda", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-79.033, 48.25] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "La Sarre", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-79.2, 48.8] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "New Glasgow", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-62.633, 45.583] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Liverpool", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-64.72, 44.04] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Amherst", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-64.217, 45.817] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Baddeck", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-60.754, 46.1] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Deer Lake", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-57.427, 49.174] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "La Scie", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-55.583, 49.967] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Hopedale", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-60.217, 55.45] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Happy Valley - Goose Bay", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-60.3, 53.3] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Port Hope Simpson", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-56.3, 52.533] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Tofino", "r": 8 },
+      "geometry": { "type": "Point", "coordinates": [-125.862, 49.099] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Steinbach", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-96.683, 49.517] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Nelson House", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-98.85, 55.8] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Shamattawa", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-92.083, 55.85] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Oxford House", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-95.267, 54.95] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Yorkton", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-102.467, 51.217] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Swift Current", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-107.767, 50.284] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Biggar", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-107.983, 52.05] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Kindersley", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-109.133, 51.467] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Meadow Lake", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-108.435, 54.13] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Hudson Bay", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-102.383, 52.85] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Lethbridge", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-112.833, 49.7] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Brooks", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-111.9, 50.567] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Lake Louise", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-116.183, 51.434] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Athabasca", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-113.267, 54.717] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Fort Chipewyan", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-111.15, 58.717] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Bella Bella", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-128.117, 52.148] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Sandspit", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-131.833, 53.24] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Campbell River", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-125.25, 50.017] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Port Hardy", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-127.5, 50.717] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Nanaimo", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-123.934, 49.146] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Quesnel", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-122.483, 52.984] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Abbotsford", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-122.3, 49.05] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Dawson Creek", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-120.233, 55.767] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Penticton", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-119.583, 49.5] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Nelson", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-117.283, 49.484] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Lillooet", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-121.933, 50.684] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Powell River", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-124.55, 49.884] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Revelstoke", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-118.183, 51.0] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Burns Lake", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-125.767, 54.217] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Dease Lake", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-130.033, 58.45] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Coral Harbour", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-83.177, 64.154] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Baker Lake", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-96.017, 64.317] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Norman Wells", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-126.85, 65.284] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Fort McPherson", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-134.895, 67.492] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Burwash Landing", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-139.0, 61.35] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Orangeville", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-80.083, 43.917] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Little Current", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-81.933, 45.967] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Chapleau", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-83.4, 47.834] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Wawa", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-84.783, 48.0] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Hearst", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-83.667, 49.7] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Marathon", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-86.367, 48.75] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Sioux Lookout", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-91.917, 50.263] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Red Lake", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-93.833, 51.034] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Deer Lake", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-94.067, 52.617] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Cat Lake", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-91.8, 51.717] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Cornwall", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-74.733, 45.017] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Kingston", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-76.483, 44.234] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Barrie", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-79.7, 44.384] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Parry Sound", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-80.033, 45.334] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Wiarton", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-81.133, 44.734] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Cobalt", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-79.683, 47.384] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Cochrane", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-81.017, 49.067] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Nipigon", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-88.25, 49.017] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Atikokan", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-91.617, 48.75] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Rimouski", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-68.517, 48.434] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Saint-Georges", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-70.667, 46.117] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Victoriaville", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-71.967, 46.05] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Chevery", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-59.61, 50.481] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Mistassini", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-73.867, 50.417] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Kangirsuk", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-69.999, 60.025] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Shawinigan", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-72.733, 46.55] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Matagami", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-77.633, 49.75] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Mont-Laurier", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-75.5, 46.55] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Pembroke", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-77.117, 45.85] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Radisson", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-77.617, 53.784] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Saint John", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-66.077, 45.267] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Edmundston", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-68.333, 47.379] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Shelburne", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-65.319, 43.766] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Antigonish", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-61.998, 45.627] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Windsor", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-64.129, 44.981] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Digby", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-65.76, 44.623] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Stephenville", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-58.567, 48.55] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Argentia", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-53.99, 47.3] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "St. Anthony", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-55.6, 51.384] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Channel-Port aux Basques", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-59.15, 47.567] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Buchans", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-56.867, 48.817] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Trout River", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-58.117, 49.484] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Churchill Falls", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-63.981, 53.526] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Forteau", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-56.95, 51.45] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Trepassey", "r": 7 },
+      "geometry": { "type": "Point", "coordinates": [-53.363, 46.737] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Brochet", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-101.667, 57.883] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Lynn Lake", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-101.05, 56.85] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Gillam", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-94.7, 56.35] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "North Battleford", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-108.283, 52.767] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Prince Albert", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-105.75, 53.2] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Courtenay", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-125.0, 49.683] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Kelowna", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-119.483, 49.9] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Pangnirtung", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-65.75, 66.133] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Holman", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-117.75, 70.733] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Dryden", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-92.833, 49.783] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Attawapiskat", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-82.433, 52.917] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Hamilton", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-79.83, 43.25] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Windsor", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-83.037, 42.315] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Trois-Rivières", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-72.55, 46.35] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Sept-Îles", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-66.36, 50.316] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Corner Brook", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-57.933, 48.95] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Norway House", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-97.833, 53.967] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Flin Flon", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-101.883, 54.767] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Dauphin", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-100.05, 51.15] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "The Pas", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-101.233, 53.817] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Uranium City", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-108.617, 59.567] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Moose Jaw", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-105.55, 50.4] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Jasper", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-118.083, 52.883] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Medicine Hat", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-110.683, 50.033] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Red Deer", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-113.8, 52.267] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Banff", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-115.572, 51.178] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Grand Prairie", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-118.8, 55.167] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Smithers", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-127.167, 54.767] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Kamloops", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-120.333, 50.667] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Williams Lake", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-122.15, 52.117] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Prince George", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-122.767, 53.917] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Fort Nelson", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-122.533, 58.817] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Pond Inlet", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-78.0, 72.685] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Cape Dorset", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-76.539, 64.313] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Kimmirut", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-69.883, 62.85] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Gjoa Haven", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-95.917, 68.633] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Grise Fiord", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-82.95, 76.442] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Alert", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-62.25, 82.483] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Ennadai", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-100.883, 61.133] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Rankin Inlet", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-92.095, 62.817] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Fort Resolution", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-113.683, 61.167] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Fort Simpson", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-121.333, 61.85] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Inuvik", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-133.7, 68.35] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Tuktoyaktuk", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-133.049, 69.455] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Watson Lake", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-128.8, 60.117] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Lansdowne House", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-87.883, 52.217] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Moosonee", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-80.658, 51.281] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Sudbury", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-80.967, 46.5] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Kenora", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-94.467, 49.767] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Gaspé", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-64.493, 48.837] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Mingan", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-64.017, 50.302] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Dolbeau", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-72.233, 48.867] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Val d'Or", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-77.767, 48.117] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Ivugivik", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-77.9, 62.417] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Inukjuak", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-78.136, 58.47] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Chicoutimi", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-71.067, 48.433] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Moncton", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-64.767, 46.083] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Fredericton", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-66.633, 45.95] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Bathurst", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-65.65, 47.6] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Yarmouth", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-66.113, 43.831] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Gander", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-54.55, 48.95] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Cartwright", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-57.012, 53.701] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Rigolet", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-58.447, 54.177] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Port Burwell", "r": 6 },
+      "geometry": { "type": "Point", "coordinates": [-64.741, 60.266] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Thompson", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-97.867, 55.75] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Brandon", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-99.95, 49.833] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Fort Smith", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-111.883, 60.0] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Fort McMurray", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-111.383, 56.733] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Peace River", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-117.283, 56.233] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Fort St. John", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-120.833, 56.25] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Iqaluit", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-68.5, 63.75] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Cambridge Bay", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-105.033, 69.117] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Kugluktuk", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-115.125, 67.799] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Chesterfield Inlet", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-90.7, 63.338] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Arviat", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-94.059, 61.109] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Taloyoak", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-93.533, 69.533] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Igloolik", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-81.794, 69.257] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Dawson City", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-139.417, 64.067] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Timmins", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-81.333, 48.467] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "North Bay", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-79.45, 46.3] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Kuujjuarapik", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-77.766, 55.281] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Kuujjuaq", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-68.4, 58.1] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Sydney", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-60.18, 46.066] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Labrador City", "r": 4 },
+      "geometry": { "type": "Point", "coordinates": [-66.916, 52.941] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Winnipeg", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-97.166, 49.883] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Churchill", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-94.166, 58.766] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Regina", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-104.617, 50.45] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Saskatoon", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-106.67, 52.17] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Calgary", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-114.082, 51.085] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Prince Rupert", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-130.33, 54.317] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Victoria", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-123.35, 48.433] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Arctic Bay", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-85.167, 73.033] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Resolute", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-94.9, 74.683] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Naujaat", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-86.283, 66.529] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Yellowknife", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-114.397, 62.442] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Fort Good Hope", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-128.633, 66.267] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Whitehorse", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-135.05, 60.717] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Ottawa", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-75.702, 45.419] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Fort Severn", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-87.65, 55.983] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Thunder Bay", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-89.275, 48.446] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Québec", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-71.246, 46.84] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Halifax", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-63.6, 44.65] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "St. John's", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-52.681, 47.585] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Nain", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-61.686, 56.547] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Charlottetown", "r": 3 },
+      "geometry": { "type": "Point", "coordinates": [-63.131, 46.249] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Edmonton", "r": 2 },
+      "geometry": { "type": "Point", "coordinates": [-113.502, 53.552] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Montréal", "r": 2 },
+      "geometry": { "type": "Point", "coordinates": [-73.585, 45.502] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Vancouver", "r": 1 },
+      "geometry": { "type": "Point", "coordinates": [-123.124, 49.275] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "n": "Toronto", "r": 1 },
+      "geometry": { "type": "Point", "coordinates": [-79.422, 43.702] }
+    }
+  ]
+}

@@ -1,90 +1,252 @@
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import {
   filterCompanies,
+  type Fits,
   NO_FILTERS,
   sortCompanies,
 } from "../features/map/filters.ts";
 import { callListCsv } from "../features/companies/csv.ts";
-import { type Listing, parseListing } from "./directory.ts";
-import { industryOf, sizeOf } from "../lib/industries.ts";
-import { type Company, DAILY_TARGET, type Findings } from "./model.ts";
-import { Store } from "./store.ts";
+import { summarise } from "../features/dashboard/summarise.ts";
+import { scoreFit } from "../features/fit/score.ts";
+import { groupPlaces, type Place } from "./directory.ts";
+import {
+  DAILY_TARGET,
+  type Evidence,
+  type EvidenceKind,
+  type Findings,
+} from "./model.ts";
+import { MIGRATIONS, Store } from "./store.ts";
 
-const attributes = {
-  BusinessName: "Quillmont  Packaging",
-  EmplRange: "20 to 49",
-  NAICSCode: 418190,
-  NAICSDescription: "Other Wholesaler-Distributors",
-  BusinessPhone: "905-555-0101",
-  Email: "Orders@quillmont.example",
-  WebAddress: "www.quillmont.example",
-  StreetAddress: "12 SAMPLE RD E",
-  UnitNo: "4",
-  PostalCode: "L5T 0A0",
-  CHArea: "Northeast EA (West)",
-};
-const geometry = { x: -79.65, y: 43.63 };
-
-function listing(changes: Partial<typeof attributes> = {}): Listing {
-  const result = parseListing({
-    attributes: { ...attributes, ...changes },
-    geometry,
-  });
-  assert.ok(result);
-  return result;
+let count = 0;
+function place(changes: Partial<Place> = {}): Place {
+  return {
+    id: `place-${count++}`,
+    name: "Quillmont  Outfitters",
+    category: "clothing_store",
+    website: "https://www.quillmont.example/en/home?a=1",
+    socials: null,
+    phone: "+19055550101",
+    email: "Orders@quillmont.example",
+    street: "12 Sample Rd",
+    city: "Halifax",
+    region: "CA-NS",
+    postcode: "B3H 0A0",
+    confidence: 0.9,
+    lng: -63.58,
+    lat: 44.65,
+    ...changes,
+  };
 }
 
-test("reads a directory row", () => {
-  const { id, ...rest } = listing();
+/** A business with a website of its own, made from its name. */
+function listing(name = "Quillmont Outfitters", changes: Partial<Place> = {}) {
+  const site = `https://${name.toLowerCase().replace(/\W+/g, "")}.example`;
+  return groupPlaces([place({ name, website: site, ...changes })])[0];
+}
+
+const seen = (...kinds: EvidenceKind[]): Evidence[] =>
+  kinds.map((kind) => ({
+    kind,
+    quote: kind,
+    url: "https://quillmont.example/",
+  }));
+
+const url = "https://quillmont.example/team";
+const person = (name: string, title: string) => ({
+  name,
+  title,
+  email: null,
+  url,
+});
+const findings = (people: Findings["people"]): Findings => ({
+  pages: [url],
+  movedTo: null,
+  namesCompany: true,
+  about: null,
+  people,
+  emails: [],
+  evidence: [],
+  news: [],
+  refusesEmail: null,
+});
+
+test("makes one business of the places that share a website", () => {
+  const [business, ...others] = groupPlaces([
+    place({ confidence: 0.6, name: "Quillmont Truro", lng: -63.28 }),
+    place(),
+    place({ lng: -63.5801 }),
+    place({ website: "http://stores.quillmont.example/", lng: -64 }),
+    place({ website: "https://www.instagram.com/quillmont" }),
+    place({ website: null }),
+  ]);
+  assert.equal(others.length, 0);
+  const { id, ...rest } = business;
   assert.match(id, /^[0-9a-f]{16}$/);
   assert.deepEqual(rest, {
-    name: "Quillmont Packaging",
-    naics: 418190,
-    activity: "Other Wholesaler-Distributors",
-    staff: "20 to 49",
+    name: "Quillmont Outfitters",
+    segment: "store",
+    activity: "Clothing store",
+    locations: 3,
     phone: "905-555-0101",
     website: "http://www.quillmont.example",
     email: "orders@quillmont.example",
-    address: "12 Sample Rd E, Unit 4, Mississauga, ON L5T 0A0",
-    area: "Northeast (West)",
-    lng: -79.65,
-    lat: 43.63,
+    address: "12 Sample Rd, Halifax, NS B3H 0A0",
+    city: "Halifax",
+    province: "NS",
+    lng: -63.58,
+    lat: 44.65,
   });
 });
 
-test("leaves out notes, unsafe links and personal email", () => {
-  for (const WebAddress of [
-    "Manager not in (2024)",
-    "www.two words.example",
-    "N/A",
-    "javascript:alert(1)",
-  ]) {
-    assert.equal(listing({ WebAddress }).website, null, WebAddress);
-  }
-  for (const Email of ["owner@gmail.com", "someone@yahoo.ca", "call us"]) {
-    assert.equal(listing({ Email }).email, null, Email);
-  }
-  assert.equal(parseListing({ attributes }), null);
+test("leaves out personal email and provinces it does not know", () => {
+  for (const email of ["owner@gmail.com", "someone@yahoo.ca", "call us"])
+    assert.equal(listing(undefined, { email }).email, null, email);
+  assert.equal(listing(undefined, { region: "CA-ZZ" }).province, null);
 });
 
-test("groups industries and sizes", () => {
-  assert.deepEqual(
-    [418190, 484110, 561310, 561720, 111110, null].map(industryOf),
-    ["wholesale", "transport", "staffing", "office", "other", "other"],
+test("scores the five questions, and lets an answer win", () => {
+  const store = { segment: "store", locations: 3 } as const;
+  const good = scoreFit(
+    store,
+    seen("metaTag", "googleAds", "instagram", "video", "offers", "shop"),
   );
   assert.deepEqual(
-    ["1 to 4", "10 to 19", "50 to 99", "1000 plus", null].map(sizeOf),
-    ["micro", "small", "large", "huge", "unknown"],
+    good.criteria.map(({ points }) => points),
+    [35, 13, 15, 7, 0],
   );
+  assert.equal(good.priority, "high");
+  assert.equal(scoreFit(store, seen("shop"), {}, true).criteria[3].points, 12);
+  const ruledOut = scoreFit(store, seen("metaTag", "googleAds"), {
+    ads: "no",
+    capacity: "yes",
+  });
+  assert.equal(ruledOut.criteria[0].points, 0);
+  assert.equal(ruledOut.criteria[4].points, 15);
+  // What an agency's own site advertises says little; what it sells says more.
+  const agency = { segment: "agency", locations: 1 } as const;
+  assert.equal(scoreFit(agency, seen("metaTag", "shop")).score, 0);
+  assert.equal(
+    scoreFit(agency, seen("paidSocial", "adCreative", "clients")).score,
+    56,
+  );
+  const chain = scoreFit(
+    { segment: "store", locations: 80 },
+    seen("metaTag", "googleAds"),
+  );
+  assert.equal(chain.score, 15);
+  assert.equal(chain.drawbacks.length, 1);
+});
+
+test("moves data saved for one city to the new version", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "prospects-")), "old.db");
+  const old = new DatabaseSync(path);
+  for (const step of MIGRATIONS.slice(0, 2)) old.exec(step);
+  old.exec(`PRAGMA user_version = 2;
+    INSERT INTO companies VALUES
+      ('kept', 'Bexwick', 1, 'Tools', '1 to 4', NULL, NULL, NULL, 'x', 'Dixie', 0, 0, '2026-12-01'),
+      ('unused', 'Orrin', 1, 'Tools', '1 to 4', NULL, NULL, NULL, 'x', 'Dixie', 0, 0, '2026-12-01');
+    INSERT INTO lists VALUES (1, 'Monday', 0, 'x');
+    INSERT INTO list_companies VALUES (1, 'kept');
+    INSERT INTO research VALUES ('kept', 'done', 'x', NULL, '{"pages":[],"signals":[1]}');
+    INSERT INTO notes VALUES ('kept', 'Call back')`);
+  old.close();
+  const store = new Store(path);
+  assert.ok(!store.readAt());
+  const record = store.record("kept")!;
+  assert.equal(record.company.city, "Mississauga");
+  assert.equal(record.company.segment, "other");
+  assert.equal(record.notes, "Call back");
+  assert.deepEqual(record.memberOf, [1]);
+  assert.deepEqual(record.research, {
+    status: "done",
+    at: "x",
+    findings: { pages: [] },
+  });
+  assert.equal(store.company("unused"), null);
+});
+
+test("checks, answers, statuses and the top 10", () => {
+  const store = new Store(":memory:");
+  const all = Array.from({ length: 13 }, (_, n) => listing(`Company ${n}`));
+  store.replaceDirectory(all, new Date());
+  const ids = all.map(({ id }) => id);
+  assert.equal(store.queueChecks([...ids, "unknown"]), 13);
+  assert.equal(store.queueChecks(ids), 0);
+  assert.equal(store.queuedForCheck().length, 13);
+  ids.forEach((id, n) =>
+    store.saveCheck(
+      id,
+      n === 12
+        ? { reason: "The site refused" }
+        : { evidence: seen(...(n < 11 ? ["metaTag" as const] : []), "shop") },
+      new Date(),
+    ),
+  );
+  assert.deepEqual(store.fits()[ids[12]], {
+    status: "unavailable",
+    score: null,
+    priority: null,
+    adTag: false,
+  });
+  // Only a site that could not be read is worth another try.
+  assert.equal(store.queueChecks(ids), 1);
+
+  const before = store.fits()[ids[0]].score!;
+  store.saveAnswer(ids[0], "ads", "yes");
+  assert.equal(store.fits()[ids[0]].score, before + 10);
+  store.saveAnswer(ids[0], "ads", null);
+  assert.equal(store.fits()[ids[0]].score, before);
+
+  store.saveStage(ids[0], "qualified", new Date());
+  store.saveFollowUp(ids[0], "2027-01-04");
+  store.saveStage(ids[0], "ready", new Date());
+  store.saveStage(ids[1], "notFit", new Date());
+  const board = summarise(
+    store.companies(),
+    store.fits(),
+    store.summaries(),
+    store.pipelines(),
+  );
+  assert.deepEqual(
+    [board.total.found, board.total.checked, board.total.adTag],
+    [13, 12, 11],
+  );
+  assert.deepEqual(
+    board.followUps.map(({ date, stage }) => [date, stage]),
+    [["2027-01-04", "ready"]],
+  );
+  store.saveStage(ids[0], null, new Date());
+  assert.deepEqual(Object.keys(store.pipelines()), [ids[1]]);
+
+  const list = store.createList("2026-12-28", new Date(), true);
+  store.addToList(list, ids);
+  store.queueResearch([ids[2]]);
+  store.saveFindings(
+    ids[2],
+    {
+      ...findings([]),
+      evidence: seen("metaTag", "shop"),
+      refusesEmail: { text: "No spam", url: "https://quillmont.example/" },
+    },
+    new Date(),
+  );
+  assert.equal(store.setTop(list, ids[2], true), false);
+  store.suggestTop(list);
+  const top = store.top(list);
+  assert.equal(top.length, 10);
+  assert.ok(!top.includes(ids[2]), "refuses email");
+  assert.ok(!top.includes(ids[1]), "ruled out by the user");
+  assert.equal(store.setTop(list, ids[11], true), top.length < 10);
 });
 
 test("keeps lists through a new reading of the directory", () => {
   const store = new Store(":memory:");
-  const [first, second] = [
-    listing(),
-    listing({ BusinessName: "Bexwick Tooling" }),
-  ];
+  const [first, second] = [listing(), listing("Bexwick Tooling")];
   store.replaceDirectory([first, second], new Date("2026-12-01"));
   const id = store.createList("Monday", new Date());
   assert.equal(store.createList("monday", new Date()), id);
@@ -112,24 +274,6 @@ test("keeps your changes when a company is researched again", () => {
   const company = listing();
   store.replaceDirectory([company], new Date());
   const { id } = company;
-  const url = "https://quillmont.example/team";
-  const person = (name: string, title: string) => ({
-    name,
-    title,
-    email: null,
-    url,
-  });
-  const findings = (people: Findings["people"]): Findings => ({
-    pages: [url],
-    movedTo: null,
-    namesCompany: true,
-    about: null,
-    people,
-    emails: [],
-    signals: [],
-    news: [],
-    refusesEmail: null,
-  });
   const names = () => store.contacts(id).map((c) => `${c.name}: ${c.title}`);
 
   assert.equal(store.queueResearch([id, "unknown"]), 1);
@@ -138,7 +282,7 @@ test("keeps your changes when a company is researched again", () => {
   store.saveFindings(
     id,
     findings([
-      person("Sam Peverell", "Sales Manager"),
+      person("Sam Peverell", "Marketing Manager"),
       person("Dana Whitlock", "Owner"),
       person("Mira Delacourt", "Buyer"),
     ]),
@@ -146,7 +290,7 @@ test("keeps your changes when a company is researched again", () => {
   );
   assert.deepEqual(names(), [
     "Dana Whitlock: Owner",
-    "Sam Peverell: Sales Manager",
+    "Sam Peverell: Marketing Manager",
     "Mira Delacourt: Buyer",
   ]);
 
@@ -185,7 +329,7 @@ test("keeps your changes when a company is researched again", () => {
 test("stops a daily list at its target", () => {
   const store = new Store(":memory:");
   const many = Array.from({ length: DAILY_TARGET + 5 }, (_, n) =>
-    listing({ BusinessName: `Company ${n}` }),
+    listing(`Company ${n}`),
   );
   store.replaceDirectory(many, new Date());
   const ids = many.map((c) => c.id);
@@ -207,57 +351,61 @@ test("stops a daily list at its target", () => {
 });
 
 test("filters and sorts", () => {
-  const store = new Store(":memory:");
-  store.replaceDirectory(
-    [
-      listing(),
-      listing({
-        BusinessName: "Bexwick Tooling",
-        NAICSCode: 332710,
-        BusinessPhone: "",
-      }),
-      listing({
-        BusinessName: "Orrin Logistics",
-        NAICSCode: 484110,
-        EmplRange: "1 to 4",
-        CHArea: "DT Core",
-      }),
-    ],
-    new Date(),
-  );
-  const all = store.companies();
-  const names = (changes: object, saved = new Set<string>()) =>
-    filterCompanies(all, { ...NO_FILTERS, ...changes }, saved)
-      .map((c) => c.name)
-      .toSorted();
-  assert.equal(names({}).length, 3);
-  assert.deepEqual(
-    names({
-      industries: new Set(["wholesale", "transport"]),
-      sizes: new Set(["medium"]),
+  const all = [
+    listing(),
+    listing("Bexwick Aesthetics", { category: "medical_spa", phone: null }),
+    listing("Orrin Media", {
+      category: "marketing_agency",
+      city: "Calgary",
+      region: "AB",
     }),
-    ["Quillmont Packaging"],
+    { ...listing("Tallis Shoes"), locations: 40 },
+  ];
+  const [store, spa, agency] = all;
+  const fits: Fits = {
+    [spa.id]: { status: "done", score: 70, priority: "high", adTag: true },
+    [agency.id]: {
+      status: "unavailable",
+      score: null,
+      priority: null,
+      adTag: false,
+    },
+  };
+  const names = (changes: object, saved = new Set<string>()) =>
+    filterCompanies(all, { ...NO_FILTERS, ...changes }, saved, fits, {
+      [store.id]: { stage: "qualified", followUp: null },
+    }).map((c) => c.name);
+  assert.equal(names({}).length, 4);
+  assert.deepEqual(names({ segments: new Set(["medspa"]) }), [spa.name]);
+  assert.deepEqual(names({ provinces: new Set(["AB"]) }), [agency.name]);
+  assert.deepEqual(names({ reach: new Set(["chain"]) }), ["Tallis Shoes"]);
+  assert.deepEqual(names({ fits: new Set(["high"]) }), [spa.name]);
+  assert.equal(names({ fits: new Set(["unchecked"]) }).length, 2);
+  assert.deepEqual(names({ stages: new Set(["qualified"]) }), [store.name]);
+  assert.equal(names({ stages: new Set(["none"]) }).length, 3);
+  assert.equal(names({ contacts: new Set(["phone"]) }).length, 3);
+  assert.deepEqual(names({ search: "alberta orr" }), [agency.name]);
+  assert.equal(names({ hideSaved: true }, new Set([store.id])).length, 3);
+  assert.deepEqual(
+    sortCompanies(all, "fit", fits).map((c) => c.name),
+    [spa.name, store.name, "Tallis Shoes", agency.name],
   );
-  assert.deepEqual(names({ contacts: new Set(["phone"]) }), [
-    "Orrin Logistics",
-    "Quillmont Packaging",
-  ]);
-  assert.deepEqual(names({ areas: new Set(["Downtown Core"]) }), [
-    "Orrin Logistics",
-  ]);
-  assert.deepEqual(names({ search: "sample bex" }), ["Bexwick Tooling"]);
-  assert.equal(names({ hideSaved: true }, new Set([all[0].id])).length, 2);
-  assert.equal(sortCompanies(all, "contact").at(-1)?.name, "Bexwick Tooling");
 });
 
 test("writes a call list NextCall can import", () => {
-  const company = {
-    ...listing(),
-    industry: "wholesale",
-    size: "medium",
-    name: '=Quill "Q"',
-  } as Company;
-  const [header, row] = callListCsv([company], {}).split("\r\n");
+  const company = { ...listing(), name: '=Quill "Q"' };
+  const [header, row] = callListCsv(
+    [company],
+    {},
+    {
+      [company.id]: {
+        status: "done",
+        score: 70,
+        priority: "high",
+        adTag: true,
+      },
+    },
+  ).split("\r\n");
   assert.equal(
     header,
     '\uFEFF"Company","Contact","Title","Phone","Email","Type","Location","Notes"',
@@ -268,4 +416,5 @@ test("writes a call list NextCall can import", () => {
     ),
     row,
   );
+  assert.ok(row.endsWith('"High priority (70), quillmontoutfitters.example"'));
 });

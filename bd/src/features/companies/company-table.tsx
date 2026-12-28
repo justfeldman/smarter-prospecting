@@ -1,26 +1,60 @@
 import Link from "next/link";
 import { Panel } from "@/components/ui";
-import type { Company, RecordSummary } from "@/data/model";
-import { INDUSTRIES, SIZES } from "@/lib/industries";
+import {
+  type Company,
+  type FitSummary,
+  type RecordSummary,
+  TOP_TARGET,
+} from "@/data/model";
+import { FitBadge } from "@/features/fit/fit-badge";
+import { compareFit } from "@/features/fit/score";
+import { TopToggle } from "@/features/fit/top-buttons";
+import { SEGMENTS } from "@/lib/segments";
 import { RemoveButton } from "./company-actions";
 
-/** Companies as rows, each opening its shared record. */
+/** Companies as rows, best fit first, each opening its shared record. */
 export function CompanyTable({
   companies,
   summaries,
+  fits,
   listId,
+  top,
 }: {
   companies: Company[];
   summaries: Record<string, RecordSummary>;
+  fits: Record<string, FitSummary>;
   listId?: number;
+  /** Given on Outbound, where the best are chosen. They are shown first. */
+  top?: string[];
 }) {
+  const chosen = new Set(top);
+  const ranked = companies.toSorted(
+    (a, b) =>
+      Number(chosen.has(b.id)) - Number(chosen.has(a.id)) ||
+      compareFit(fits[a.id], fits[b.id]),
+  );
   return (
     <Panel>
       <ul className="divide-y divide-line">
-        {companies.map((company) => (
+        {ranked.map((company) => (
           <li key={company.id} className="flex items-center gap-3 px-4 py-2.5">
-            <div className="grid min-w-0 flex-1 gap-x-4 md:grid-cols-[2fr_2fr_2fr]">
-              <div>
+            {top && listId !== undefined && (
+              <TopToggle
+                listId={listId}
+                companyId={company.id}
+                name={company.name}
+                isTop={chosen.has(company.id)}
+                blocked={
+                  summaries[company.id]?.refusesEmail
+                    ? "Their site refuses marketing email"
+                    : top.length >= TOP_TARGET
+                      ? `The top ${TOP_TARGET} is full`
+                      : null
+                }
+              />
+            )}
+            <div className="grid min-w-0 flex-1 items-center gap-x-4 gap-y-1 md:grid-cols-[2fr_6rem_2fr_2fr]">
+              <div className="min-w-0">
                 <Link
                   href={`/companies/${company.id}`}
                   className="font-medium hover:underline"
@@ -31,11 +65,10 @@ export function CompanyTable({
                   {company.phone ?? "No phone listed"}
                 </p>
               </div>
-              <p className="text-muted">
-                {INDUSTRIES[company.industry].label}
-                {company.size !== "unknown" &&
-                  `, ${SIZES[company.size].label} staff`}
+              <p>
+                <FitBadge fit={fits[company.id]} />
               </p>
+              <p className="text-muted">{describe(company)}</p>
               <Known summary={summaries[company.id]} />
             </div>
             {listId !== undefined && (
@@ -52,6 +85,18 @@ export function CompanyTable({
   );
 }
 
+/** "Med spas and aesthetics, Halifax, NS, 3 locations" */
+export function describe(company: Company): string {
+  return [
+    SEGMENTS[company.segment].label,
+    company.city,
+    company.province,
+    company.locations > 1 && `${company.locations} locations`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 const STATUS = {
   queued: "Reading their website",
   done: "Researched, no contact named",
@@ -60,7 +105,7 @@ const STATUS = {
 
 function Known({ summary }: { summary?: RecordSummary }) {
   if (!summary) return <p className="text-muted">Not researched</p>;
-  const { lead, status, signals } = summary;
+  const { lead, status, refusesEmail } = summary;
   return (
     <div className="min-w-0">
       <p className={lead ? "" : "text-muted"}>
@@ -68,9 +113,7 @@ function Known({ summary }: { summary?: RecordSummary }) {
           ? `${lead.name}${lead.title ? `, ${lead.title}` : ""}`
           : status && STATUS[status]}
       </p>
-      {signals.length > 0 && (
-        <p className="text-xs text-muted">{signals.join(" · ")}</p>
-      )}
+      {refusesEmail && <p className="text-xs text-notice">Refuses email</p>}
     </div>
   );
 }

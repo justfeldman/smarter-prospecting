@@ -10,13 +10,14 @@ import {
 } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import type { Company } from "@/data/model";
+import { MAP_STYLE, MAP_WORKER } from "@/lib/environment";
 
-setWorkerUrl("/map/maplibre-gl-worker.mjs");
+setWorkerUrl(MAP_WORKER);
 
 // The map draws on a canvas, which cannot read the design tokens.
 const ACCENT = "#00806b";
 const INK = "#13221f";
-const SAVED = "#c26a00";
+const REVIEWED = "#c26a00";
 
 export type Bounds = {
   west: number;
@@ -27,13 +28,13 @@ export type Bounds = {
 
 export default function BusinessMap({
   companies,
-  saved,
+  reviewed,
   selected,
   onPick,
   onMove,
 }: {
   companies: Company[];
-  saved: ReadonlySet<string>;
+  reviewed: ReadonlySet<string>;
   selected: Company | null;
   /** The ids under the pointer: several businesses can share one address. */
   onPick: (ids: string[]) => void;
@@ -52,9 +53,12 @@ export default function BusinessMap({
     try {
       view = new MapView({
         container: container.current!,
-        style: "https://tiles.openfreemap.org/styles/positron",
-        center: [-79.66, 43.605],
-        zoom: 10.8,
+        style: MAP_STYLE,
+        // Southern Canada, or on a phone the corner of it with most of the businesses.
+        bounds:
+          container.current!.clientWidth < 600
+            ? [-84, 41.7, -71, 47.2]
+            : [-133, 42, -51, 57],
         dragRotate: false,
         pitchWithRotate: false,
       });
@@ -105,11 +109,11 @@ export default function BusinessMap({
       type: "FeatureCollection",
       features: companies.map(({ id, lng, lat }) => ({
         type: "Feature",
-        properties: { id, saved: saved.has(id) },
+        properties: { id, reviewed: reviewed.has(id) },
         geometry: { type: "Point", coordinates: [lng, lat] },
       })),
     });
-  }, [map, companies, saved]);
+  }, [map, companies, reviewed]);
 
   useEffect(() => {
     if (!map) return;
@@ -131,7 +135,7 @@ export default function BusinessMap({
     if (selected) {
       map.easeTo({
         center: [selected.lng, selected.lat],
-        zoom: Math.max(map.getZoom(), 14),
+        zoom: Math.max(map.getZoom(), 15),
       });
     }
   }, [map, selected]);
@@ -169,7 +173,7 @@ function addLayers(view: MapView) {
     data: empty,
     cluster: true,
     clusterRadius: 44,
-    clusterMaxZoom: 13,
+    clusterMaxZoom: 14,
   });
   view.addSource("selected", { type: "geojson", data: empty });
   view.addLayer({
@@ -185,11 +189,11 @@ function addLayers(view: MapView) {
         ["get", "point_count"],
         14,
         25,
-        18,
-        150,
-        24,
-        750,
-        30,
+        17,
+        250,
+        21,
+        2500,
+        26,
       ],
     },
   });
@@ -212,8 +216,8 @@ function addLayers(view: MapView) {
     source: "companies",
     filter: ["!", ["has", "point_count"]],
     paint: {
-      "circle-color": ["case", ["get", "saved"], SAVED, ACCENT],
-      "circle-radius": ["case", ["get", "saved"], 9, 7],
+      "circle-color": ["case", ["get", "reviewed"], REVIEWED, ACCENT],
+      "circle-radius": ["case", ["get", "reviewed"], 9, 7],
       "circle-stroke-color": "#ffffff",
       "circle-stroke-width": 2,
     },

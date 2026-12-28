@@ -4,30 +4,37 @@ Read this first, then `README.md`. Update this file at the end of every session.
 
 ## What works
 
-- **Map:** find, filter and pick businesses. Clicking one opens its record. No campaign tools here.
-- **Company record:** one component, `CompanyProfile`, on the map and at `/companies/[id]`: directory
-  facts, contacts, research, notes and lists.
-- **Research:** reads up to 8 pages of a company's own website by fixed rules. Every finding keeps
-  its page. The queue is in the database and continues after a restart.
-- **Contacts:** decision-makers, or everyone. People can be added, corrected and removed.
-- **Outbound:** stages 1 (Source) and 2 (Research).
+- **Map:** about 50,000 Canadian businesses. Filter by type, province, locations, fit, status and
+  contact details. Clicking a pin opens the company card.
+- **Company card:** `CompanyProfile`, with four tabs, on the map and at `/companies/[id]`.
+- **Fit:** a check of the home page, up to 200 companies at a time, scored on five questions.
+- **Status:** six statuses and a follow-up date for each company.
+- **Dashboard:** counts by type, priority and status, and follow-ups due.
+- **Research:** reads up to 6 pages of a company's website for contacts, news and refusals of email.
+- **Outbound:** stages 1 (Source), 2 (Research) and 3 (Rank, the top 10).
+- **Preview:** `preview/` builds the app as one page that needs no server.
 
 ## Not built yet
 
-Outbound stages 3 to 6, statuses and next steps, Templates, Resources, Analytics, sign-in and hosting.
+Outbound stages 4 to 6, Templates, Resources, reading ads or posts by machine, an activity log,
+sign-in and hosting.
 
 ## Data model
 
-Version 2, in SQLite at `data/prospects.db`. Types: `src/data/model.ts`. Tables and migrations:
+Version 3, in SQLite at `data/prospects.db`. Types: `src/data/model.ts`. Tables and migrations:
 `src/data/store.ts`. To change a stored shape, add a migration at the end; never edit a released one.
 
-Everything points at `Company.id`. Statuses, drafts and activities get their tables when a stage uses
-them. `docs/PLATFORM-BRIEF.md` plans the hosted database that will take over, with an import from
-this one. Do not build the same table in both places.
+Everything points at `Company.id`, which comes from the website address. Version 3 added `checks`,
+`answers` and `pipeline`, and moved from one city to Canada. Companies saved before that are kept as
+type "Other". `docs/PLATFORM-BRIEF.md` plans the hosted database that will take over, with an import
+written for version 2: bring its table of fields up to date before using it.
 
 ## Rules
 
 - The map stays clean. It writes only to lists and to the company record.
+- Points come only from `features/fit/score.ts`, and each one shows its evidence.
+- Instagram, TikTok, LinkedIn and the Meta Ad Library are links. Their terms do not allow reading by
+  machine.
 - Today's 100 feeds Outbound. Only the top 10 get personal emails.
 - Every fact has a source. Our own reading is labelled. "Could not be read" is not "nothing found".
 - What the user changed or removed survives new research.
@@ -40,9 +47,12 @@ this one. Do not build the same table in both places.
 ## Where things are
 
 ```
-src/data/               model, storage, the city directory
+src/data/               model, storage, the directory (Overture Maps)
 src/features/map/       map, filters
 src/features/companies/ the shared record, tables, call list export
+src/features/fit/       evidence, score, the five questions
+src/features/pipeline/  statuses
+src/features/dashboard/ counts
 src/features/research/  reading websites; `Researcher` in runner.ts is where an AI plugs in
 src/app/                routes and server actions only
 src/components/, lib/   shared interface parts, industries
@@ -55,15 +65,15 @@ src/components/, lib/   shared interface parts, industries
 
 ## Known limits
 
-- About three in four listed websites can be read. About one in five of those names somebody with
-  a job title. For the rest, call and ask, or add the person by hand.
-- Large groups list their head office executives, who are seldom the right contact here.
-- In a check of 100 unseen companies, about 6% of people found were not staff. The causes found were
-  fixed, but expect a few, and confirm a name before using it.
-- News comes only from the company's own site. Other news is a link to a search.
+- An ad tag shows that ads are tracked, not that they run now. Tags can be hidden.
+- Only businesses with a physical place are in the source, so online-only brands are missing.
+- One business is one website. A franchise that shares a site counts as one, and a brand with two
+  sites counts as two.
+- Many sites name nobody with a job title. Some of the people found are not staff. Confirm a name.
+- News comes only from the company's own site.
 
 ## Next session
 
-**Outbound stage 3, Rank.** Score today's researched companies with rules the user can read, show why
-each scored as it did, and let the user choose the final 10. Done when 10 are chosen, the choice
-survives a restart, and a company that refuses email cannot be chosen for email.
+**Validate, then Write.** Check 20 high-priority companies in the Meta Ad Library, answer the first
+question on each card, and compare. If fewer than half run ads, change the weights before building
+more. Then Outbound stage 4: a personal draft for each of the top 10, built from the card's evidence.

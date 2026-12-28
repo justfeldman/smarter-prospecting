@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { research } from "@/app/actions";
 import { Button } from "@/components/ui";
+import { READS_WEB } from "@/lib/environment";
 
 /** Starts research for the companies that need it, and keeps the page current while it runs. */
 export function ResearchProgress({
@@ -23,7 +24,7 @@ export function ResearchProgress({
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {untouched.length > 0 && (
+      {READS_WEB && untouched.length > 0 && (
         <Button
           disabled={pending}
           onClick={() =>

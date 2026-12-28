@@ -55,7 +55,7 @@ To try the engine alone:
 uv run python -m smarter_research "Company name" --website company.com --ticker ABC
 ```
 
-## Prospect Map, the AI consulting BD app
+## Prospect Map, the BD app for video ad creative
 
 A separate product in `bd/`, with its own data. See `bd/README.md`.
 

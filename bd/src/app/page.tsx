@@ -9,6 +9,8 @@ export default async function MapPage() {
     <MapExplorer
       lists={store().lists()}
       memberships={store().memberships()}
+      fits={store().fits()}
+      pipelines={store().pipelines()}
       todayName={today()}
     />
   );

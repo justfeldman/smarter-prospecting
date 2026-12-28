@@ -47,3 +47,6 @@ next-env.d.ts
 /data/
 *.csv
 *.xlsx
+
+# written by the preview build
+/preview/preview.css

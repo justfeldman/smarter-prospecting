@@ -3,8 +3,9 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { CompanyTable } from "@/features/companies/company-table";
 import { Page, quietButton } from "@/components/ui";
-import { DAILY_TARGET, type RecordSummary } from "@/data/model";
+import { DAILY_TARGET, type RecordSummary, TOP_TARGET } from "@/data/model";
 import { ResearchProgress } from "@/features/research/research-progress";
+import { SuggestTopButton } from "@/features/fit/top-buttons";
 import { store } from "@/data/store";
 import { listTitle, today } from "@/data/today";
 
@@ -12,8 +13,8 @@ export const metadata: Metadata = { title: "Outbound" };
 
 const STAGES = [
   ["Source", "Pick 100 companies on the map"],
-  ["Research", "Read each company’s website for contacts, news and openings"],
-  ["Rank", "Choose the top 10"],
+  ["Research", "Read each company’s website for contacts, news and fit"],
+  ["Rank", "Choose the top 10 for a personal pitch"],
   ["Write", "Draft a personal email for each"],
   ["Review and send", "Approve every email yourself"],
   ["Track", "Replies, meetings and follow-ups"],
@@ -27,6 +28,9 @@ export default async function OutboundPage() {
     .find((list) => list.isDaily && list.name === name);
   const companies = daily ? store().list(daily.id)!.companies : [];
   const summaries = store().summaries();
+  const fits = store().fits();
+  const top = daily ? store().top(daily.id) : [];
+  const scored = companies.filter(({ id }) => fits[id]?.score).length;
   const withStatus = (status: RecordSummary["status"]) =>
     companies.filter(({ id }) => (summaries[id]?.status ?? null) === status);
   const read = withStatus("done").length;
@@ -36,6 +40,7 @@ export default async function OutboundPage() {
   const progress = [
     `${companies.length} of ${DAILY_TARGET} picked`,
     `${read} of ${companies.length} websites read${unread ? `, ${unread} could not be` : ""}. ${named} with a named contact`,
+    `${top.length} of ${TOP_TARGET} chosen. ${scored} scored`,
   ];
   return (
     <Page
@@ -76,7 +81,10 @@ export default async function OutboundPage() {
         ))}
       </ol>
       <h2 className="mb-2 font-semibold">Today’s {DAILY_TARGET}</h2>
-      <div className="mb-3">
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        {top.length < TOP_TARGET && scored > top.length && (
+          <SuggestTopButton listId={daily!.id} />
+        )}
         <ResearchProgress
           untouched={withStatus(null).map(({ id }) => id)}
           queued={queued}
@@ -86,7 +94,9 @@ export default async function OutboundPage() {
         <CompanyTable
           companies={companies}
           summaries={summaries}
+          fits={fits}
           listId={daily!.id}
+          top={top}
         />
       ) : (
         <p className="text-muted">

@@ -3,7 +3,8 @@
 import { refresh } from "next/cache";
 import { store } from "@/data/store";
 import { today } from "@/data/today";
-import { startResearch } from "@/features/research/runner";
+import type { Question, Stage } from "@/data/model";
+import { startChecks, startResearch } from "@/features/research/runner";
 
 /** Adds companies to the daily list that Outbound works from. Returns how many were added. */
 export async function addToToday(companyIds: string[]): Promise<number> {
@@ -46,6 +47,50 @@ export async function research(
   startResearch();
   refresh();
   return queued;
+}
+
+/** Reads home pages to score companies. Returns how many are waiting. */
+export async function checkFit(companyIds: string[]): Promise<number> {
+  const queued = store().queueChecks(companyIds.slice(0, 500).map(String));
+  startChecks();
+  refresh();
+  return queued;
+}
+
+export async function saveAnswer(
+  companyId: string,
+  question: Question,
+  answer: "yes" | "no" | null,
+) {
+  store().saveAnswer(String(companyId), question, answer);
+  refresh();
+}
+
+export async function saveStage(companyId: string, stage: Stage | null) {
+  store().saveStage(String(companyId), stage, new Date());
+  refresh();
+}
+
+export async function saveFollowUp(companyId: string, date: string | null) {
+  if (date !== null && !/^\d{4}-\d\d-\d\d$/.test(date))
+    throw new Error("That is not a date");
+  store().saveFollowUp(String(companyId), date);
+  refresh();
+}
+
+export async function setTop(
+  listId: number,
+  companyId: string,
+  isTop: boolean,
+) {
+  if (!store().setTop(Number(listId), String(companyId), isTop === true))
+    throw new Error("This company cannot be chosen");
+  refresh();
+}
+
+export async function suggestTop(listId: number) {
+  store().suggestTop(Number(listId));
+  refresh();
 }
 
 export async function saveContact(companyId: string, form: FormData) {

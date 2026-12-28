@@ -3,12 +3,12 @@ import { test } from "node:test";
 import { seniority } from "../../data/seniority.ts";
 import {
   findPeople,
-  findSignals,
   isJobTitle,
   parsePage,
   personName,
   refusesEmail,
 } from "./extract.ts";
+import { findEvidence } from "../fit/evidence.ts";
 import { namesCompany } from "./names.ts";
 import {
   checkUrl,
@@ -17,7 +17,7 @@ import {
   Unavailable,
   type Web,
 } from "./web.ts";
-import { readDate, researchWebsite } from "./website.ts";
+import { checkWebsite, readDate, researchWebsite } from "./website.ts";
 
 const people = (html: string) =>
   findPeople(parsePage(html, "https://quillmont.example/team")).map(
@@ -64,26 +64,42 @@ test("does not take customers, places or headings for staff", () => {
 
 test("ranks who can decide", () => {
   assert.deepEqual(
-    ["Owner", "Vice President", "IT Manager", "Sales Manager", null].map(
+    ["Owner", "Head of Growth", "VP, Marketing", "Sales Manager", null].map(
       seniority,
     ),
     [1, 2, 2, 3, 3],
   );
 });
 
-test("quotes signs of manual work, and hiring only from job pages", () => {
-  const page = (line: string, isJobs = false) =>
-    findSignals([
-      { url: "https://quillmont.example/", lines: [line], isJobs },
-    ]).map(({ label, quote }) => [label, quote]);
-  assert.deepEqual(page("Request a quote"), [
-    ["Quotes on request", "Request a quote"],
+test("sees ad tags, accounts and words, and says where", () => {
+  const url = "https://quillmont.example/";
+  const see = (html: string) =>
+    findEvidence(html, parsePage(html, url).lines, url).map(
+      ({ kind, quote }) => [kind, quote],
+    );
+  assert.deepEqual(
+    see(`<script>fbq('init', '1');gtag('config', "AW-123456789")</script>
+      <a href="https://www.instagram.com/quillmont/">Instagram</a>
+      <a href="/cart">Cart</a><p>Save 20% off this week</p>`),
+    [
+      ["metaTag", "fbq('init"],
+      ["googleAds", '"AW-123456789'],
+      ["instagram", "instagram.com/quillmont"],
+      ["shop", 'href="/cart'],
+      ["offers", "Save 20% off this week"],
+    ],
+  );
+  assert.deepEqual(
+    see(`<a href="https://www.instagram.com/p/abc">A post</a>
+      <a href="https://www.facebook.com/quillmont">Facebook</a><p>Our products are 100% cotton.</p>`),
+    [],
+  );
+  assert.deepEqual(see("<p>We run paid social for growing brands.</p>"), [
+    ["paidSocial", "We run paid social for growing brands."],
   ]);
-  assert.deepEqual(page("Order Entry Clerk", true), [
-    ["Hiring for office work", "Order Entry Clerk"],
-  ]);
-  assert.deepEqual(page("Order Entry Clerk"), []);
-  assert.deepEqual(page("Contact your inside sales representative", true), []);
+});
+
+test("reads refusals of marketing email", () => {
   assert.ok(refusesEmail(["We do not accept unsolicited commercial email."]));
   assert.equal(refusesEmail(["No unsolicited resumes from agencies."]), null);
 });
@@ -177,6 +193,14 @@ test("researches a site and says where each fact is", async () => {
   assert.equal(found.namesCompany, true);
   assert.equal(found.movedTo, null);
   assert.equal(found.pages.length, 4);
+  assert.deepEqual(found.evidence, []);
+  // A quick check reads the home page alone, and notices when it is somebody else's.
+  const [wrong] = await checkWebsite(
+    site({ [home]: "<p>Welcome to Birch Pipe</p>" }),
+    home,
+    "Tallis Shoes",
+  );
+  assert.equal(wrong.kind, "unnamed");
 });
 
 test("a site that cannot be read is not an empty one", async () => {

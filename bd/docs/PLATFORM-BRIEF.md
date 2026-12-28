@@ -122,7 +122,12 @@ CREATE TABLE companies (
     phone        text,
     email        text,
     address      text,
+    city         text,
+    province     text,
     area         text,
+    -- Our own grouping, such as store, medspa, agency or fitness.
+    segment      text,
+    locations    integer CHECK (locations > 0),
     latitude     double precision CHECK (latitude BETWEEN -90 AND 90),
     longitude    double precision CHECK (longitude BETWEEN -180 AND 180),
     naics_code   integer,
@@ -317,18 +322,22 @@ and its README and HANDOFF describe it. Write an import that can run twice witho
 | Prospect Map | Platform |
 |---|---|
 | `companies.id` | `company_identifiers`, source `prospect-map` |
-| `companies` | `companies`. `lng` and `lat` are longitude and latitude; `staff` is `staff_range` |
-| in any list | an open `prospect` relationship with status `new` |
+| `companies` | `companies`. `lng` and `lat` are longitude and latitude |
+| `pipeline` | an open `prospect` relationship. `qualified`, `research` and `contact` become `researched`, `ready` too, `contacted` stays, `notFit` is `not_a_fit`. `follow_up` is `next_step_on` |
+| `checks` | `research_runs`, method `home-page-check`, and one `source` fact for each entry of `evidence` |
+| `answers` | facts with origin `user` |
+| in any list, without a `pipeline` row | an open `prospect` relationship with status `new` |
 | `lists`, `list_companies` | `lists`, `list_companies`. `is_daily = 1` means the name is the `list_date` |
 | `contacts` | `contacts`. `is_removed = 1` becomes `removed_at` |
 | `research` | `research_runs`, method `website-rules`, and `facts` from its `findings` JSON |
 | `notes` | one `note` activity |
 
-In `findings`: `about`, `emails`, `news` and `refusesEmail` are facts with origin `source`. Each
-entry of `signals` is two facts: the `quote` is `source`, and the `why` is `inference`. A company
+In `findings`: `about`, `emails`, `news` and `refusesEmail` are facts with origin `source`. The fit
+score is calculated, so do not import it: bring the rules in `src/features/fit/score.ts`. A company
 with `refusesEmail` must never be emailed: add its addresses to `email_permissions` as `refused`.
 
-Import only companies that are in a list or have research, contacts or notes, not all 14,600.
+Import only companies that are in a list or have a status, answers, research, contacts or notes, not
+all 50,000.
 Test with a small made-up file. Never commit `prospects.db`.
 
 ## 8. Milestone 1 is done when

@@ -31,6 +31,7 @@ export default async function ListPage({ params }: Props) {
       <CompanyTable
         companies={companies}
         summaries={store().summaries()}
+        fits={store().fits()}
         listId={list.id}
       />
     </Page>

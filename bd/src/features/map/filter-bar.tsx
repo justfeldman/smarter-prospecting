@@ -1,27 +1,37 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   type ContactKind,
   CONTACTS,
   type Filters,
+  type FitKind,
+  FITS,
   GOOD_FIT,
   NO_FILTERS,
 } from "./filters";
-import { INDUSTRIES, INDUSTRY_KEYS, SIZE_KEYS, SIZES } from "@/lib/industries";
+import {
+  PROVINCES,
+  REACH,
+  REACH_KEYS,
+  SEGMENT_KEYS,
+  SEGMENTS,
+} from "@/lib/segments";
+import type { Stage } from "@/data/model";
+import { STAGE_KEYS, STAGES } from "@/features/pipeline/stages";
 import { control, quietButton } from "@/components/ui";
 
 export function FilterBar({
   filters,
-  areas,
   onChange,
 }: {
   filters: Filters;
-  areas: string[];
   onChange: (filters: Filters) => void;
 }) {
   const bar = useRef<HTMLDivElement>(null);
+  // Phones show the search alone until asked for more.
+  const [open, setOpen] = useState(false);
 
   // Menus close on a click elsewhere or on Escape, as people expect.
   useEffect(() => {
@@ -51,65 +61,98 @@ export function FilterBar({
       <input
         type="search"
         aria-label="Search businesses"
-        placeholder="Search name, activity or street"
+        placeholder="Search name, type or city"
         value={filters.search}
         onChange={(event) =>
           onChange({ ...filters, search: event.target.value })
         }
-        className={`${control} w-full sm:w-64`}
+        className={`${control} min-w-0 flex-1 sm:w-64 sm:flex-none`}
       />
-      <Menu
-        label="Industry"
-        options={INDUSTRY_KEYS.map((key) => [key, INDUSTRIES[key].label])}
-        chosen={filters.industries}
-        onChange={(industries) => onChange({ ...filters, industries })}
-      />
-      <Menu
-        label="Staff"
-        options={SIZE_KEYS.map((key) => [key, SIZES[key].label])}
-        chosen={filters.sizes}
-        onChange={(sizes) => onChange({ ...filters, sizes })}
-      />
-      <Menu
-        label="Area"
-        options={areas.map((area) => [area, area])}
-        chosen={filters.areas}
-        onChange={(chosen) => onChange({ ...filters, areas: chosen })}
-      />
-      <Menu
-        label="Contact"
-        options={Object.entries(CONTACTS) as [ContactKind, string][]}
-        chosen={filters.contacts}
-        onChange={(contacts) => onChange({ ...filters, contacts })}
-      />
-      <label className="flex h-10 items-center gap-2 px-1">
-        <input
-          type="checkbox"
-          className="size-4 accent-accent"
-          checked={filters.hideSaved}
-          onChange={(event) =>
-            onChange({ ...filters, hideSaved: event.target.checked })
-          }
-        />
-        Hide saved
-      </label>
       <button
         type="button"
-        className={quietButton}
-        title="Wholesale, transport and construction, 10 to 99 staff, with a phone number"
-        onClick={() => onChange({ ...GOOD_FIT, hideSaved: true })}
+        aria-expanded={open}
+        className={`${quietButton} sm:hidden`}
+        onClick={() => setOpen(!open)}
       >
-        Suggested start
+        {filters === NO_FILTERS ? "Filters" : "Filters on"}
       </button>
-      {filters !== NO_FILTERS && (
+      <div
+        className={`${open ? "flex" : "hidden"} w-full flex-wrap items-center gap-2 sm:contents`}
+      >
+        <Menu
+          label="Type"
+          options={SEGMENT_KEYS.filter((key) => key !== "other").map((key) => [
+            key,
+            SEGMENTS[key].label,
+          ])}
+          chosen={filters.segments}
+          onChange={(segments) => onChange({ ...filters, segments })}
+        />
+        <Menu
+          label="Province"
+          options={Object.entries(PROVINCES)}
+          chosen={filters.provinces}
+          onChange={(provinces) => onChange({ ...filters, provinces })}
+        />
+        <Menu
+          label="Locations"
+          options={REACH_KEYS.map((key) => [key, REACH[key].label])}
+          chosen={filters.reach}
+          onChange={(reach) => onChange({ ...filters, reach })}
+        />
+        <Menu
+          label="Fit"
+          options={Object.entries(FITS) as [FitKind, string][]}
+          chosen={filters.fits}
+          onChange={(fits) => onChange({ ...filters, fits })}
+        />
+        <Menu<Stage | "none">
+          label="Status"
+          options={[
+            ["none", "Not reviewed"],
+            ...STAGE_KEYS.map((key): [Stage, string] => [
+              key,
+              STAGES[key].label,
+            ]),
+          ]}
+          chosen={filters.stages}
+          onChange={(stages) => onChange({ ...filters, stages })}
+        />
+        <Menu
+          label="Contact"
+          options={Object.entries(CONTACTS) as [ContactKind, string][]}
+          chosen={filters.contacts}
+          onChange={(contacts) => onChange({ ...filters, contacts })}
+        />
+        <label className="flex h-10 items-center gap-2 px-1">
+          <input
+            type="checkbox"
+            className="size-4 accent-accent"
+            checked={filters.hideSaved}
+            onChange={(event) =>
+              onChange({ ...filters, hideSaved: event.target.checked })
+            }
+          />
+          Hide saved
+        </label>
         <button
           type="button"
-          className="h-10 px-2 text-muted underline underline-offset-4 hover:text-ink"
-          onClick={() => onChange(NO_FILTERS)}
+          className={quietButton}
+          title="Online stores, med spas and agencies, without chains of 31 or more"
+          onClick={() => onChange(GOOD_FIT)}
         >
-          Clear
+          Suggested start
         </button>
-      )}
+        {filters !== NO_FILTERS && (
+          <button
+            type="button"
+            className="h-10 px-2 text-muted underline underline-offset-4 hover:text-ink"
+            onClick={() => onChange(NO_FILTERS)}
+          >
+            Clear
+          </button>
+        )}
+      </div>
     </div>
   );
 }

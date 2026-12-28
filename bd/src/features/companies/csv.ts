@@ -1,10 +1,12 @@
-import type { Company, RecordSummary } from "../../data/model.ts";
-import { INDUSTRIES } from "../../lib/industries.ts";
+import type { Company, FitSummary, RecordSummary } from "../../data/model.ts";
+import { SEGMENTS } from "../../lib/segments.ts";
+import { compareFit, PRIORITIES } from "../fit/score.ts";
 
 /** A call list with the column names NextCall imports. */
 export function callListCsv(
   companies: readonly Company[],
   summaries: Record<string, RecordSummary>,
+  fits: Record<string, FitSummary>,
 ): string {
   const rows = [
     [
@@ -17,21 +19,31 @@ export function callListCsv(
       "Location",
       "Notes",
     ],
-    ...companies.map((company) => [
-      company.name,
-      summaries[company.id]?.lead?.name,
-      summaries[company.id]?.lead?.title,
-      summaries[company.id]?.lead?.phone ?? company.phone,
-      summaries[company.id]?.lead?.email ?? company.email,
-      company.activity ?? INDUSTRIES[company.industry].label,
-      company.address,
-      company.website?.replace("http://", ""),
-    ]),
+    ...companies
+      .toSorted((a, b) => compareFit(fits[a.id], fits[b.id]))
+      .map((company) => [
+        company.name,
+        summaries[company.id]?.lead?.name,
+        summaries[company.id]?.lead?.title,
+        summaries[company.id]?.lead?.phone ?? company.phone,
+        summaries[company.id]?.lead?.email ?? company.email,
+        company.activity ?? SEGMENTS[company.segment].label,
+        company.address,
+        [
+          priorityNote(fits[company.id]),
+          company.website?.replace("http://", ""),
+        ]
+          .filter(Boolean)
+          .join(", "),
+      ]),
   ];
   return (
     "\uFEFF" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n"
   );
 }
+
+const priorityNote = (fit?: FitSummary) =>
+  fit?.priority && `${PRIORITIES[fit.priority].label} priority (${fit.score})`;
 
 function cell(value: string | null | undefined): string {
   const text = value ?? "";

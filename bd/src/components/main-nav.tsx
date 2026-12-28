@@ -14,12 +14,12 @@ import { usePathname } from "next/navigation";
 
 const ITEMS = [
   { href: "/", label: "Map", icon: Map },
+  { href: "/dashboard", label: "Dashboard", icon: BarChart3 },
   { href: "/companies", label: "Companies", icon: Building2 },
   { href: "/contacts", label: "Contacts", icon: Users },
   { href: "/outbound", label: "Outbound", icon: Send },
   { href: "/templates", label: "Templates", icon: FileText },
   { href: "/resources", label: "Resources", icon: FolderOpen },
-  { href: "/analytics", label: "Analytics", icon: BarChart3 },
 ];
 
 /** Sidebar on desktop, tabs along the bottom on phones. */

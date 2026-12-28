@@ -1,22 +1,30 @@
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import type { Listing } from "./directory.ts";
 import {
+  type Answers,
+  type Check,
   type Company,
   type CompanyRecord,
   type Contact,
   DAILY_TARGET,
+  type Evidence,
   type Findings,
+  type FitSummary,
+  type Pipeline,
+  type Question,
   type RecordSummary,
   type Research,
   type SavedList,
+  type Stage,
+  TOP_TARGET,
 } from "./model.ts";
-import { seniority } from "./seniority.ts";
-import { industryOf, sizeOf } from "../lib/industries.ts";
+import { canDecide, seniority } from "./seniority.ts";
+import { compareFit, scoreFit } from "../features/fit/score.ts";
 
 /** Add new steps at the end. Never change one that has been released. */
-const MIGRATIONS = [
+export const MIGRATIONS = [
   // 1: companies and lists. The first release had no version number, hence IF NOT EXISTS.
   `
       CREATE TABLE IF NOT EXISTS companies (
@@ -55,6 +63,41 @@ const MIGRATIONS = [
       ) STRICT;
       CREATE TABLE notes (company_id TEXT PRIMARY KEY REFERENCES companies, text TEXT NOT NULL) STRICT;
   `,
+  // 3: from one city's directory to Canada, and from openings for AI to fit for video ads.
+  `
+      ALTER TABLE companies ADD COLUMN segment TEXT NOT NULL DEFAULT 'other';
+      ALTER TABLE companies ADD COLUMN locations INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE companies ADD COLUMN city TEXT;
+      ALTER TABLE companies ADD COLUMN province TEXT;
+      -- An empty date makes the app read the new directory at once. Saved companies stay.
+      UPDATE companies SET city = 'Mississauga', province = 'ON', seen_at = '';
+      ALTER TABLE companies DROP COLUMN naics;
+      ALTER TABLE companies DROP COLUMN staff;
+      ALTER TABLE companies DROP COLUMN area;
+      DELETE FROM companies WHERE id NOT IN (
+        SELECT company_id FROM list_companies UNION SELECT company_id FROM research
+        UNION SELECT company_id FROM contacts UNION SELECT company_id FROM notes);
+      UPDATE research SET findings = json_remove(findings, '$.signals') WHERE findings IS NOT NULL;
+      CREATE TABLE checks (
+        company_id TEXT PRIMARY KEY REFERENCES companies,
+        status TEXT NOT NULL CHECK (status IN ('queued', 'done', 'unavailable')),
+        finished_at TEXT, reason TEXT, evidence TEXT
+      ) STRICT;
+      -- What the user found out. It outranks what we read.
+      CREATE TABLE answers (
+        company_id TEXT NOT NULL REFERENCES companies,
+        question TEXT NOT NULL CHECK (question IN ('ads', 'footage', 'capacity')),
+        answer TEXT NOT NULL CHECK (answer IN ('yes', 'no')),
+        PRIMARY KEY (company_id, question)
+      ) STRICT;
+      CREATE TABLE pipeline (
+        company_id TEXT PRIMARY KEY REFERENCES companies,
+        stage TEXT NOT NULL CHECK (stage IN
+          ('research', 'qualified', 'contact', 'ready', 'contacted', 'notFit')),
+        follow_up TEXT, changed_at TEXT NOT NULL
+      ) STRICT;
+      ALTER TABLE list_companies ADD COLUMN is_top INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 /** Everything the app remembers, in one file on this computer. */
@@ -92,25 +135,28 @@ export class Store {
   replaceDirectory(listings: readonly Listing[], now: Date): void {
     const at = now.toISOString();
     const insert = this.db.prepare(`
-      INSERT INTO companies VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO companies (id, name, segment, activity, locations, phone, website, email,
+        address, city, province, lng, lat, seen_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (id) DO UPDATE SET
-        name = excluded.name, naics = excluded.naics, activity = excluded.activity,
-        staff = excluded.staff, phone = excluded.phone, website = excluded.website,
-        email = excluded.email, address = excluded.address, area = excluded.area,
-        lng = excluded.lng, lat = excluded.lat, seen_at = excluded.seen_at`);
+        name = excluded.name, segment = excluded.segment, activity = excluded.activity,
+        locations = excluded.locations, phone = excluded.phone, website = excluded.website,
+        email = excluded.email, address = excluded.address, city = excluded.city,
+        province = excluded.province, lng = excluded.lng, lat = excluded.lat, seen_at = excluded.seen_at`);
     this.transaction(() => {
       for (const c of listings) {
         insert.run(
           c.id,
           c.name,
-          c.naics,
+          c.segment,
           c.activity,
-          c.staff,
+          c.locations,
           c.phone,
           c.website,
           c.email,
           c.address,
-          c.area,
+          c.city,
+          c.province,
           c.lng,
           c.lat,
           at,
@@ -182,6 +228,9 @@ export class Store {
     return {
       company,
       research: row ? toResearch(row) : null,
+      check: this.check(id),
+      answers: this.answers()[id] ?? {},
+      pipeline: this.pipelines()[id] ?? null,
       contacts: this.contacts(id),
       notes: (notes?.text as string) ?? "",
       lists: this.lists(),
@@ -205,16 +254,24 @@ export class Store {
   summaries(): Record<string, RecordSummary> {
     const result: Record<string, RecordSummary> = {};
     const of = (id: string) =>
-      (result[id] ??= { status: null, lead: null, signals: [] });
+      (result[id] ??= {
+        status: null,
+        lead: null,
+        hasDecisionMaker: false,
+        refusesEmail: false,
+      });
     for (const row of this.db.prepare("SELECT * FROM research").all()) {
       const research = toResearch(row);
       const summary = of(row.company_id as string);
       summary.status = research.status;
       if (research.status === "done")
-        summary.signals = research.findings.signals.map((s) => s.label);
+        summary.refusesEmail = !!research.findings.refusesEmail;
     }
-    for (const contact of this.contacts())
-      of(contact.companyId).lead ??= contact;
+    for (const contact of this.contacts()) {
+      const summary = of(contact.companyId);
+      summary.lead ??= contact;
+      if (canDecide(contact.title)) summary.hasDecisionMaker = true;
+    }
     return result;
   }
 
@@ -223,11 +280,166 @@ export class Store {
     const insert = this.db.prepare(`
       INSERT INTO research (company_id, status) SELECT id, 'queued' FROM companies WHERE id = ?
       ON CONFLICT (company_id) DO UPDATE SET status = 'queued' WHERE ${again ? "status <> 'queued'" : "FALSE"}`);
-    let queued = 0;
+    return this.runForEach(insert, ids);
+  }
+
+  /** Puts companies that have not been checked, or could not be read, in the queue. */
+  queueChecks(ids: readonly string[]): number {
+    const insert = this.db.prepare(`
+      INSERT INTO checks (company_id, status) SELECT id, 'queued' FROM companies WHERE id = ?
+      ON CONFLICT (company_id) DO UPDATE SET status = 'queued' WHERE status = 'unavailable'`);
+    return this.runForEach(insert, ids);
+  }
+
+  private runForEach(statement: StatementSync, ids: readonly string[]) {
+    let changed = 0;
     this.transaction(() => {
-      for (const id of ids) queued += Number(insert.run(id).changes);
+      for (const id of ids) changed += Number(statement.run(id).changes);
     });
-    return queued;
+    return changed;
+  }
+
+  queuedForCheck(): Company[] {
+    return this.db
+      .prepare(
+        `SELECT c.* FROM checks k JOIN companies c ON c.id = k.company_id
+         WHERE k.status = 'queued' ORDER BY k.rowid`,
+      )
+      .all()
+      .map(toCompany);
+  }
+
+  saveCheck(
+    companyId: string,
+    result: { evidence: Evidence[] } | { reason: string },
+    now: Date,
+  ): void {
+    const done = "evidence" in result;
+    this.db
+      .prepare(
+        `INSERT INTO checks VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (company_id) DO UPDATE SET status = excluded.status,
+           finished_at = excluded.finished_at, reason = excluded.reason,
+           evidence = excluded.evidence`,
+      )
+      .run(
+        companyId,
+        done ? "done" : "unavailable",
+        now.toISOString(),
+        done ? null : result.reason,
+        done ? JSON.stringify(result.evidence) : null,
+      );
+  }
+
+  private check(id: string): Check | null {
+    const row = this.db
+      .prepare("SELECT * FROM checks WHERE company_id = ?")
+      .get(id);
+    return row ? toCheck(row) : null;
+  }
+
+  private answers(): Record<string, Answers> {
+    const result: Record<string, Answers> = {};
+    for (const row of this.db.prepare("SELECT * FROM answers").all())
+      (result[row.company_id as string] ??= {})[row.question as Question] =
+        row.answer as "yes" | "no";
+    return result;
+  }
+
+  /** Null takes the answer back. */
+  saveAnswer(
+    companyId: string,
+    question: Question,
+    answer: "yes" | "no" | null,
+  ): void {
+    if (answer)
+      this.db
+        .prepare(
+          "INSERT INTO answers VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET answer = excluded.answer",
+        )
+        .run(companyId, question, answer);
+    else
+      this.db
+        .prepare("DELETE FROM answers WHERE company_id = ? AND question = ?")
+        .run(companyId, question);
+  }
+
+  pipelines(): Record<string, Pipeline> {
+    return Object.fromEntries(
+      this.db
+        .prepare("SELECT company_id, stage, follow_up FROM pipeline")
+        .all()
+        .map((row) => [
+          row.company_id as string,
+          {
+            stage: row.stage as Stage,
+            followUp: row.follow_up as string | null,
+          },
+        ]),
+    );
+  }
+
+  /** Null clears the status and its follow-up. */
+  saveStage(companyId: string, stage: Stage | null, now: Date): void {
+    if (stage)
+      this.db
+        .prepare(
+          `INSERT INTO pipeline VALUES (?, ?, NULL, ?) ON CONFLICT (company_id) DO UPDATE SET
+             stage = excluded.stage, changed_at = excluded.changed_at`,
+        )
+        .run(companyId, stage, now.toISOString());
+    else
+      this.db
+        .prepare("DELETE FROM pipeline WHERE company_id = ?")
+        .run(companyId);
+  }
+
+  saveFollowUp(companyId: string, date: string | null): void {
+    this.db
+      .prepare("UPDATE pipeline SET follow_up = ? WHERE company_id = ?")
+      .run(date, companyId);
+  }
+
+  /** For companies with a check or an answer. Scored here, so new rules apply at once. */
+  fits(): Record<string, FitSummary> {
+    const answers = this.answers();
+    const named = new Set(
+      this.contacts()
+        .filter(({ title }) => canDecide(title))
+        .map(({ companyId }) => companyId),
+    );
+    const result: Record<string, FitSummary> = {};
+    const rows = this.db
+      .prepare(
+        `SELECT c.id, c.segment, c.locations, k.company_id, k.status, k.finished_at, k.reason,
+           k.evidence
+         FROM companies c LEFT JOIN checks k ON k.company_id = c.id
+         WHERE k.company_id IS NOT NULL OR c.id IN (SELECT company_id FROM answers)`,
+      )
+      .all();
+    for (const row of rows) {
+      const id = row.id as string;
+      const check = row.company_id ? toCheck(row) : null;
+      const evidence = check?.status === "done" ? check.evidence : [];
+      const known = check?.status === "done" || !!answers[id];
+      const fit = known
+        ? scoreFit(
+            row as unknown as Pick<Company, "segment" | "locations">,
+            evidence,
+            answers[id],
+            named.has(id),
+          )
+        : null;
+      result[id] = {
+        status: check?.status ?? null,
+        score: fit?.score ?? null,
+        priority: fit?.priority ?? null,
+        adTag: evidence.some(({ kind }) =>
+          ["metaTag", "tiktokTag", "googleAds"].includes(kind),
+        ),
+      };
+    }
+    return result;
   }
 
   queuedForResearch(): Company[] {
@@ -242,7 +454,7 @@ export class Store {
 
   saveFindings(
     companyId: string,
-    { people, ...rest }: Findings,
+    { people, evidence, ...rest }: Findings,
     now: Date,
   ): void {
     const insert = this.db.prepare(`
@@ -252,6 +464,7 @@ export class Store {
         title = excluded.title, email = excluded.email, source_url = excluded.source_url
       WHERE is_edited = 0`);
     this.transaction(() => {
+      this.saveCheck(companyId, { evidence }, now);
       this.db
         .prepare(
           `UPDATE research SET status = 'done', finished_at = ?, reason = NULL, findings = ?
@@ -277,6 +490,9 @@ export class Store {
          WHERE company_id = ?`,
       )
       .run(now.toISOString(), reason, companyId);
+    // A check that worked earlier still counts.
+    if (this.check(companyId)?.status !== "done")
+      this.saveCheck(companyId, { reason }, now);
   }
 
   /** Adds a person, or corrects the one with this name. */
@@ -341,7 +557,7 @@ export class Store {
   /** Returns how many were added. A daily list stops at its target. */
   addToList(listId: number, companyIds: readonly string[]): number {
     const insert = this.db.prepare(`
-      INSERT INTO list_companies SELECT l.id, c.id FROM lists l, companies c
+      INSERT INTO list_companies (list_id, company_id) SELECT l.id, c.id FROM lists l, companies c
       WHERE l.id = ? AND c.id = ? AND (l.is_daily = 0 OR
         (SELECT count(*) FROM list_companies WHERE list_id = l.id) < ${DAILY_TARGET})
       ON CONFLICT DO NOTHING`);
@@ -351,6 +567,50 @@ export class Store {
         added += Number(insert.run(listId, id).changes);
     });
     return added;
+  }
+
+  /** The companies chosen for a personal pitch. */
+  top(listId: number): string[] {
+    return this.db
+      .prepare(
+        "SELECT company_id FROM list_companies WHERE list_id = ? AND is_top = 1",
+      )
+      .all(listId)
+      .map((row) => row.company_id as string);
+  }
+
+  /**
+   * Chooses a company for the top 10, or takes it out. False when the 10 are taken or the
+   * company's site refuses marketing email.
+   */
+  setTop(listId: number, companyId: string, isTop: boolean): boolean {
+    if (
+      isTop &&
+      (this.top(listId).length >= TOP_TARGET ||
+        this.summaries()[companyId]?.refusesEmail)
+    )
+      return false;
+    return !!this.db
+      .prepare(
+        "UPDATE list_companies SET is_top = ? WHERE list_id = ? AND company_id = ?",
+      )
+      .run(Number(isTop), listId, companyId).changes;
+  }
+
+  /** Fills the places left in the top 10 with the best scores. */
+  suggestTop(listId: number): void {
+    const fits = this.fits();
+    const pipelines = this.pipelines();
+    const chosen = new Set(this.top(listId));
+    const candidates = (this.list(listId)?.companies ?? [])
+      .filter(
+        ({ id }) =>
+          !chosen.has(id) &&
+          fits[id]?.score &&
+          pipelines[id]?.stage !== "notFit",
+      )
+      .sort((a, b) => compareFit(fits[a.id], fits[b.id]));
+    for (const { id } of candidates) this.setTop(listId, id, true);
   }
 
   removeFromList(listId: number, companyId: string): void {
@@ -378,21 +638,35 @@ export class Store {
 }
 
 function toCompany(row: Record<string, unknown>): Company {
-  const { id, name, activity, phone, website, email, address, area, lng, lat } =
-    row as Company;
-  return {
+  const {
     id,
     name,
+    segment,
     activity,
+    locations,
     phone,
     website,
     email,
     address,
-    area,
+    city,
+    province,
     lng,
     lat,
-    industry: industryOf(row.naics as number | null),
-    size: sizeOf(row.staff as string | null),
+  } = row as Company;
+  return {
+    id,
+    name,
+    segment,
+    activity,
+    locations,
+    phone,
+    website,
+    email,
+    address,
+    city,
+    province,
+    lng,
+    lat,
   };
 }
 
@@ -418,6 +692,22 @@ function toResearch(row: Record<string, unknown>): Research {
         status: "done",
         at,
         findings: JSON.parse(row.findings as string),
+      };
+    case "unavailable":
+      return { status: "unavailable", at, reason: row.reason as string };
+    default:
+      return { status: "queued" };
+  }
+}
+
+function toCheck(row: Record<string, unknown>): Check {
+  const at = row.finished_at as string;
+  switch (row.status) {
+    case "done":
+      return {
+        status: "done",
+        at,
+        evidence: JSON.parse(row.evidence as string),
       };
     case "unavailable":
       return { status: "unavailable", at, reason: row.reason as string };

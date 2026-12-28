@@ -15,12 +15,21 @@ import type { CompaniesResponse } from "@/app/api/companies/route";
 import {
   filterCompanies,
   type Filters,
+  type Fits,
   NO_FILTERS,
   type Sort,
   sortCompanies,
 } from "./filters";
-import { type Company, DAILY_TARGET, type SavedList } from "@/data/model";
-import { INDUSTRIES, SIZES } from "@/lib/industries";
+import {
+  type Company,
+  DAILY_TARGET,
+  type Pipeline,
+  type SavedList,
+} from "@/data/model";
+import { CheckButton } from "@/features/fit/check-button";
+import { STAGES } from "@/features/pipeline/stages";
+import { FitBadge } from "@/features/fit/fit-badge";
+import { describe } from "@/features/companies/company-table";
 import type { Bounds } from "./business-map";
 import { CompanyProfile } from "@/features/companies/company-profile";
 import { FilterBar } from "./filter-bar";
@@ -37,17 +46,21 @@ const memory: { data?: CompaniesResponse; filters: Filters } = {
 export function MapExplorer({
   lists,
   memberships,
+  fits,
+  pipelines,
   todayName,
 }: {
   lists: SavedList[];
   memberships: Record<string, number[]>;
+  fits: Fits;
+  pipelines: Record<string, Pipeline>;
   todayName: string;
 }) {
   const [data, setData] = useState(memory.data);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [filters, setFilters] = useState(memory.filters);
-  const [sort, setSort] = useState<Sort>("contact");
+  const [sort, setSort] = useState<Sort>("fit");
   const [inView, setInView] = useState(false);
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -78,15 +91,16 @@ export function MapExplorer({
     () => new Map(companies.map((c) => [c.id, c])),
     [companies],
   );
-  const areas = useMemo(
-    () => [...new Set(companies.flatMap((c) => c.area ?? []))].sort(),
-    [companies],
+  // Pins show what has been looked at: picked for a list, or given a status.
+  const reviewed = useMemo(
+    () => new Set([...Object.keys(memberships), ...Object.keys(pipelines)]),
+    [memberships, pipelines],
   );
   const saved = useMemo(() => new Set(Object.keys(memberships)), [memberships]);
   const settled = useDeferredValue(filters);
   const matching = useMemo(
-    () => filterCompanies(companies, settled, saved),
-    [companies, settled, saved],
+    () => filterCompanies(companies, settled, saved, fits, pipelines),
+    [companies, settled, saved, fits, pipelines],
   );
   const listed = useMemo(() => {
     const visible = place
@@ -100,8 +114,11 @@ export function MapExplorer({
               lat <= bounds.north,
           )
         : matching;
-    return sortCompanies(visible, sort);
-  }, [matching, place, byId, inView, bounds, sort]);
+    return sortCompanies(visible, sort, fits);
+  }, [matching, place, byId, inView, bounds, sort, fits]);
+  const queued = Object.values(fits).filter(
+    ({ status }) => status === "queued",
+  ).length;
 
   const daily = lists.find((list) => list.isDaily && list.name === todayName);
   const selected = selectedId ? (byId.get(selectedId) ?? null) : null;
@@ -122,7 +139,7 @@ export function MapExplorer({
   return (
     <div className="flex h-full flex-col">
       <h1 className="sr-only">Prospecting map</h1>
-      <FilterBar filters={filters} areas={areas} onChange={changeFilters} />
+      <FilterBar filters={filters} onChange={changeFilters} />
       <div
         className="grid grid-cols-2 border-b border-line bg-surface lg:hidden"
         role="group"
@@ -148,7 +165,7 @@ export function MapExplorer({
         <div className="absolute inset-0 isolate lg:relative lg:flex-1">
           <BusinessMap
             companies={matching}
-            saved={saved}
+            reviewed={reviewed}
             selected={selected}
             onPick={pick}
             onMove={setBounds}
@@ -173,7 +190,7 @@ export function MapExplorer({
                   </button>
                 </>
               ) : (
-                "Loading businesses. The first time takes a few seconds."
+                "Loading businesses from across Canada. The first time can take a minute or two."
               )}
             </div>
           )}
@@ -250,7 +267,7 @@ export function MapExplorer({
                       value={sort}
                       onChange={(event) => setSort(event.target.value as Sort)}
                     >
-                      <option value="contact">Most contact details</option>
+                      <option value="fit">Best fit</option>
                       <option value="name">Name</option>
                     </select>
                   )}
@@ -266,10 +283,19 @@ export function MapExplorer({
                     Only what the map shows
                   </label>
                 )}
+                <CheckButton
+                  queued={queued}
+                  unchecked={listed
+                    .filter(({ id }) => !fits[id])
+                    .map(({ id }) => id)}
+                />
                 <FillToday
                   room={DAILY_TARGET - (daily?.count ?? 0)}
                   candidates={listed.filter(
-                    (company) => !saved.has(company.id),
+                    ({ id }) =>
+                      !saved.has(id) &&
+                      fits[id]?.score &&
+                      pipelines[id]?.stage !== "notFit",
                   )}
                 />
               </div>
@@ -282,15 +308,20 @@ export function MapExplorer({
                       className="w-full px-4 py-2.5 text-left -outline-offset-2 hover:bg-subtle"
                     >
                       <span className="flex justify-between gap-3 font-medium">
-                        {company.name}
-                        {saved.has(company.id) && (
-                          <span className="shrink-0 text-xs text-notice">
-                            Saved
-                          </span>
-                        )}
+                        <span className="min-w-0 break-words">
+                          {company.name}
+                          {reviewed.has(company.id) && (
+                            <span className="ml-2 text-xs text-notice">
+                              {pipelines[company.id]
+                                ? STAGES[pipelines[company.id].stage].label
+                                : "Saved"}
+                            </span>
+                          )}
+                        </span>
+                        <FitBadge fit={fits[company.id]} />
                       </span>
                       <span className="block text-muted">
-                        {summary(company)}
+                        {describe(company)}
                       </span>
                     </button>
                   </li>
@@ -316,8 +347,8 @@ export function MapExplorer({
           )}
           {data && (
             <p className="border-t border-line px-4 py-2 text-xs text-muted">
-              City of Mississauga Business Directory 2025, read{" "}
-              {data.readAt.slice(0, 10)}. Not every business is listed.
+              Overture Maps, read {data.readAt.slice(0, 10)}. Only businesses
+              with their own website. Not every business is listed.
             </p>
           )}
         </aside>
@@ -326,19 +357,7 @@ export function MapExplorer({
   );
 }
 
-function summary(company: Company): string {
-  return [
-    INDUSTRIES[company.industry].label,
-    company.size !== "unknown" && `${SIZES[company.size].label} staff`,
-    company.phone?.replace(/[- ]/g, (gap) =>
-      gap === "-" ? "\u2011" : "\u00a0",
-    ) ?? "no phone",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-/** Tops up today's list from the top of the list on screen, skipping anything already saved. */
+/** Tops up today's list with the best checked companies on screen that are not saved yet. */
 function FillToday({
   room,
   candidates,
@@ -364,8 +383,8 @@ function FillToday({
         }
       >
         {next.length === 1
-          ? "Add 1 to today"
-          : `Add the first ${next.length} to today`}
+          ? "Add the best 1 to today"
+          : `Add the best ${next.length} to today`}
       </Button>
       {failed && (
         <p role="alert" className="text-negative">

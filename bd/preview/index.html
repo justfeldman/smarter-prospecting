@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Prospect Map</title>
+    <meta
+      name="claude:search"
+      content="A map-first prospecting dashboard for finding businesses likely to buy video ad creative. A person filters businesses across Canada, opens a company card with Overview, Marketing, Contacts and Research tabs, sets a status, and picks companies for outreach. Light layout with a dark green menu, a clustered map and a ranked list. Also called a sales prospecting map, lead finder or light CRM."
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+    />
+    <link rel="stylesheet" href="app.css" />
+    <style>
+      :root {
+        color-scheme: light;
+        --font-plex: "IBM Plex Sans";
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      #app {
+        flex: 1;
+        min-height: 0;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #f3f6f5;
+        font-size: 16px;
+        padding: 16px;
+        text-align: center;
+      }
+      #save-state {
+        margin: 0;
+        padding: 6px 16px;
+        background: #fdf0d3;
+        color: #7a4d00;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="save-state" role="status" hidden></p>
+    <div id="app"></div>
+    <p id="loading" role="status">Loading businesses.</p>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

@@ -1,9 +1,9 @@
-import type { Findings, Quote } from "../../data/model.ts";
+import { findEvidence, mergeEvidence } from "../fit/evidence.ts";
+import type { Evidence, Findings, Quote } from "../../data/model.ts";
 import { seniority } from "../../data/seniority.ts";
 import {
   type Document,
   findPeople,
-  findSignals,
   parsePage,
   refusesEmail,
 } from "./extract.ts";
@@ -15,10 +15,7 @@ const PEOPLE =
   /\b(team|leadership|management|our people|staff|executives?|directors?|who we are|meet)\b/i;
 const ABOUT = /\b(about|company|our story|history|profile|overview)\b/i;
 const CONTACT = /\b(contact|locations?|directory)\b/i;
-const JOBS =
-  /\b(careers?|jobs?|employment|join (us|our)|hiring|opportunities)\b/i;
 const NEWS = /\b(news|newsroom|press|blog|announcements?|updates)\b/i;
-const FORMS = /\b(quote|order|forms?|credit application|resources)\b/i;
 const PARKED =
   /\b(domain (name )?(is|may be) for sale|buy this domain|domain (is )?parked|parked (free|domain)|this domain has (expired|been registered)|website (is )?coming soon|under construction|account (has been )?suspended|default web ?page)\b/i;
 
@@ -30,9 +27,7 @@ export async function researchWebsite(
 ): Promise<Findings> {
   const home = await readHome(web, website);
   const pages = new Map<string, Document>([[home.url, home.page]]);
-  const words = home.page.lines.join(" ");
-  if (words.length < 1500 && PARKED.test(`${home.page.title} ${words}`))
-    throw new Unavailable("The website is parked or not finished");
+  const evidence = [...home.evidence];
 
   const deadline = Date.now() + 45_000;
   const tried = new Set([key(home.url)]);
@@ -45,6 +40,7 @@ export async function researchWebsite(
       const page = await tryRead(web, url);
       if (page) {
         pages.set(page.url, page.page);
+        evidence.push(...page.evidence);
         limit--;
       }
     }
@@ -56,15 +52,12 @@ export async function researchWebsite(
   // Team pages are often linked only from the page about the company.
   await visit(links(PEOPLE), 2);
   await visit(links(CONTACT), 1);
-  await visit(links(JOBS), 1);
-  await visit(links(FORMS), 1);
   const newsLinks = links(NEWS);
   await visit(newsLinks, 1);
 
   const read = [...pages].map(([url, page]) => ({
     url,
     ...page,
-    isJobs: url !== home.url && matches(url, page.title, JOBS),
   }));
   const own = plain(company).split(" ");
   const people = new Map<string, Findings["people"][number]>();
@@ -86,6 +79,7 @@ export async function researchWebsite(
     }
   }
 
+  const named = read.some((page) => mentions(page, page.url, company));
   const refusal = read.flatMap((page) => {
     const text = refusesEmail(page.lines);
     return text ? [{ text, url: page.url }] : [];
@@ -93,25 +87,47 @@ export async function researchWebsite(
   return {
     pages: read.map((page) => page.url),
     movedTo: stem(home.url) === stem(website) ? null : site(home.url),
-    namesCompany: read.some((page) =>
-      namesCompany(
-        `${page.title} ${page.lines.join(" ")} ${site(page.url)}`,
-        company,
-      ),
-    ),
+    namesCompany: named,
     about: aboutText(read, company),
     people: [...people.values()]
       .sort((a, b) => seniority(a.title) - seniority(b.title))
       .slice(0, 20),
     emails: usefulEmails(read, company),
-    signals: findSignals(read),
+    evidence: withName(mergeEvidence(evidence), named, home.url),
     news: findNews(read, daysBefore(now, 540)),
     refusesEmail: refusal[0] ?? null,
   };
 }
 
+/** Reads only the home page, to score many companies without a full reading of each. */
+export async function checkWebsite(
+  web: Web,
+  website: string,
+  company: string,
+): Promise<Evidence[]> {
+  const { url, page, evidence } = await readHome(web, website);
+  return withName(mergeEvidence(evidence), mentions(page, url, company), url);
+}
+
+const mentions = (page: Document, url: string, company: string) =>
+  namesCompany(`${page.title} ${page.lines.join(" ")} ${site(url)}`, company);
+
+const withName = (
+  evidence: Evidence[],
+  named: boolean,
+  url: string,
+): Evidence[] =>
+  named ? evidence : [...evidence, { kind: "unnamed", quote: "", url }];
+
 async function readHome(web: Web, website: string) {
-  const bare = website.replace(/^https?:\/\//, "");
+  const home = await readFirst(web, website.replace(/^https?:\/\//, ""));
+  const words = home.page.lines.join(" ");
+  if (words.length < 1500 && PARKED.test(`${home.page.title} ${words}`))
+    throw new Unavailable("The website is parked or not finished");
+  return home;
+}
+
+async function readFirst(web: Web, bare: string) {
   try {
     return await read(web, `https://${bare}`);
   } catch (error) {
@@ -139,7 +155,9 @@ async function read(web: Web, url: string) {
     );
   if (response.type && !/html/i.test(response.type))
     throw new Unavailable("The site did not return a web page");
-  return { url: response.url, page: parsePage(response.body, response.url) };
+  const page = parsePage(response.body, response.url);
+  const evidence = findEvidence(response.body, page.lines, response.url);
+  return { url: response.url, page, evidence };
 }
 
 /** One missing page does not fail the site. */

@@ -4,16 +4,19 @@ import { useState, useTransition } from "react";
 import { removeContact, saveContact } from "@/app/actions";
 import { Button, control, Source, textLink } from "@/components/ui";
 import type { Contact } from "@/data/model";
+import { linkedInUrl } from "@/features/fit/links";
 
 const SHOWN = 5;
 
 export function CompanyContacts({
   companyId,
+  companyName,
   contacts,
   researched,
   onChange,
 }: {
   companyId: string;
+  companyName: string;
   contacts: Contact[];
   researched: boolean;
   onChange: () => void;
@@ -97,10 +100,18 @@ export function CompanyContacts({
       {!contacts.length && editing !== "new" && (
         <p className="mt-1 text-muted">
           {researched
-            ? "The pages we read name nobody with a job title. Ask for the owner or operations manager when you call."
-            : "Nobody known yet."}
+            ? "The pages we read name nobody with a job title. Ask for the owner or marketing manager when you call."
+            : "Nobody found yet. Researching the company reads its team page."}
         </p>
       )}
+      <a
+        className={textLink}
+        href={linkedInUrl(companyName)}
+        target="_blank"
+        rel="noreferrer"
+      >
+        Search LinkedIn for their marketing team
+      </a>
       <ul className="divide-y divide-line">
         {contacts.slice(0, all ? undefined : SHOWN).map((contact) => (
           <li key={contact.id} className="py-2.5">

@@ -5,8 +5,14 @@ import type { CompanyRecord } from "@/data/model";
 import { CompanyActions } from "./company-actions";
 import { CompanyContacts } from "./company-contacts";
 import { CompanyDetails } from "./company-details";
+import { canDecide } from "@/data/seniority";
+import { MarketingProfile } from "@/features/fit/marketing-profile";
+import { StagePicker } from "@/features/pipeline/stage-picker";
+import { CompanyFit } from "@/features/fit/company-fit";
 import { CompanyNotes } from "./company-notes";
 import { CompanyResearch } from "./company-research";
+
+const TABS = ["Overview", "Marketing", "Contacts", "Research"] as const;
 
 /** The shared company record. The map panel and the company page both show exactly this. */
 export function CompanyProfile({
@@ -20,6 +26,7 @@ export function CompanyProfile({
 }) {
   const [record, setRecord] = useState(initial);
   const [failed, setFailed] = useState(false);
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
 
   const reload = useCallback(async () => {
     try {
@@ -32,7 +39,8 @@ export function CompanyProfile({
     }
   }, [id]);
 
-  const waiting = record?.research?.status === "queued";
+  const waiting =
+    record?.research?.status === "queued" || record?.check?.status === "queued";
   useEffect(() => {
     if (record && !waiting) return;
     const timer = setInterval(reload, waiting ? 2000 : 5000);
@@ -53,29 +61,83 @@ export function CompanyProfile({
       </p>
     );
   }
+  const { company, research, check, answers, contacts, pipeline } = record;
   return (
-    <div className="grid gap-6">
-      <CompanyActions
-        companyId={id}
-        lists={record.lists}
-        memberOf={record.memberOf}
-        todayName={todayName}
-        onChange={reload}
-      />
-      <CompanyDetails company={record.company} />
-      <CompanyContacts
-        companyId={id}
-        contacts={record.contacts}
-        researched={record.research?.status === "done"}
-        onChange={reload}
-      />
-      <CompanyResearch
-        company={record.company}
-        research={record.research}
-        contacts={record.contacts}
-        onChange={reload}
-      />
-      <CompanyNotes companyId={id} notes={record.notes} />
+    <div className="grid gap-5">
+      <div
+        role="tablist"
+        aria-label="Company card"
+        className="grid grid-cols-4 border-b border-line"
+      >
+        {TABS.map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            id={`tab-${name}`}
+            aria-selected={tab === name}
+            aria-controls="company-tab"
+            onClick={() => setTab(name)}
+            className={`h-11 border-b-2 font-medium ${
+              tab === name
+                ? "border-accent text-accent-strong"
+                : "border-transparent text-muted hover:text-ink"
+            }`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <div
+        role="tabpanel"
+        id="company-tab"
+        aria-labelledby={`tab-${tab}`}
+        className="grid gap-6"
+      >
+        {tab === "Overview" && (
+          <>
+            <StagePicker companyId={id} pipeline={pipeline} onChange={reload} />
+            <CompanyActions
+              companyId={id}
+              lists={record.lists}
+              memberOf={record.memberOf}
+              todayName={todayName}
+              onChange={reload}
+            />
+            <CompanyDetails company={company} />
+          </>
+        )}
+        {tab === "Marketing" && (
+          <MarketingProfile company={company} check={check} answers={answers} />
+        )}
+        {tab === "Contacts" && (
+          <CompanyContacts
+            companyId={id}
+            companyName={company.name}
+            contacts={contacts}
+            researched={research?.status === "done"}
+            onChange={reload}
+          />
+        )}
+        {tab === "Research" && (
+          <>
+            <CompanyFit
+              company={company}
+              check={check}
+              answers={answers}
+              hasDecisionMaker={contacts.some(({ title }) => canDecide(title))}
+              onChange={reload}
+            />
+            <CompanyResearch
+              company={company}
+              research={research}
+              contacts={contacts}
+              onChange={reload}
+            />
+            <CompanyNotes companyId={id} notes={record.notes} />
+          </>
+        )}
+      </div>
     </div>
   );
 }

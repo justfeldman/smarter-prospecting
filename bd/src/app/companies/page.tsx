@@ -54,7 +54,11 @@ export default async function CompaniesPage() {
         </span>
       </h2>
       {companies.length ? (
-        <CompanyTable companies={companies} summaries={store().summaries()} />
+        <CompanyTable
+          companies={companies}
+          summaries={store().summaries()}
+          fits={store().fits()}
+        />
       ) : (
         <p className="text-muted">
           Nothing saved yet. Pick businesses on the map and they appear here.

@@ -1,34 +1,41 @@
 # Prospect Map
 
-Business development app for an AI consulting business. It is a separate product from Smarter
-Prospecting: it has its own data and shares no lists with it.
+Finds the businesses most likely to buy video ad creative: they already make video, pay for ads and
+need new ones all the time. It is a separate product from Smarter Prospecting, with its own data.
 
 Picking up the work? Start with `docs/HANDOFF.md`. The plan for a shared hosted database is in
 `docs/PLATFORM-BRIEF.md`.
 
 ## Structure
 
-| Page | What it does | State |
+| Page | Question it answers | State |
 |---|---|---|
-| Map (home) | Find and pick businesses. No campaign tools here. | Built |
-| Companies | Every picked business, and its record with research, contacts and notes | Built |
-| Contacts | Decision-makers | Built |
-| Outbound | Today's 100, in six stages | Stages 1 and 2, Source and Research |
-| Templates, Resources, Analytics | Pitches, material, results | Not built |
+| Map (home) | Where are the businesses? | Built |
+| Company card | What do we know, and do they need us? Overview, Marketing, Contacts, Research | Built |
+| Dashboard | Where should we spend our time? | Built |
+| Companies, Contacts | Everything picked, and who decides | Built |
+| Outbound | What are we doing about it? Today's 100, in six stages | Source, Research and Rank |
+| Templates, Resources | Pitches and material | Not built |
+
+## How fit is scored
+
+`src/features/fit/score.ts` holds every rule. A quick check reads a company's home page and scores
+five questions out of 100: paid acquisition (35), existing content (20), constant need for new ads
+(15), commercial opportunity (15) and testing bottleneck (15). Each point shows what was seen and
+where. Agencies are read for what they sell, because their own site does not show their clients' ads.
+
+- High is 60 or more, medium 35 or more. A chain of 31 or more loses 25 points.
+- The bottleneck cannot be seen from outside, so it stays at 0 until you answer it.
+- Your answers replace our estimate. A site that could not be read has no score, not a low one.
 
 Rules that later work keeps:
 
-- **One company, one record.** Everything about a company hangs off `companies.id`: lists now;
-  research, contacts, emails and history later. Every page opens `/companies/[id]`.
-- **Today's 100 is a shared list.** The map fills it and Outbound works from it. It is an ordinary
-  list named by its date, limited to `DAILY_TARGET`.
-- The top 10 get personal emails. The rest stay in Companies for later.
+- **One company, one record.** Everything hangs off `companies.id`.
+- **The map stays clean.** It finds, checks and picks. Campaign work is in Outbound.
+- **Today's 100 is a shared list.** The top 10 get a personal pitch.
 - Nothing is sent without a person approving it, and not before consent and unsubscribe rules
   (CASL) are handled.
-- Never invent a fact. Suggestions by industry are labelled as ours.
-
-Next: ranking, writing and approving; templates and resources; sending
-and replies with CRM history; analytics.
+- Never invent a fact. An ad tag is not proof of spending, and Instagram is not proof of footage.
 
 ## Run it
 
@@ -50,11 +57,14 @@ npm start
 
 Open http://localhost:3100. It answers only on this computer, because it has no sign-in.
 
-The first visit downloads about 14,600 listings from the City of Mississauga's open Business
-Directory, and reads it again monthly. Free webmail addresses are left out because they are often
-personal. The map background comes from OpenFreeMap. Neither needs an account.
+The first visit downloads about 50,000 Canadian businesses that have their own website from Overture
+Maps, a free and open map of the world's places, and reads it again monthly. Free webmail addresses
+are left out because they are often personal. The map background comes from OpenFreeMap. Neither
+needs an account.
 
 Your lists are in `data/prospects.db`. Back that file up. Git ignores it, because this repository
 is public.
 
 `npm run check` runs lint, types and tests, which use fictional companies.
+
+`preview/` builds the same app as a page to click through without installing anything.

@@ -3,8 +3,8 @@
 import { useTransition } from "react";
 import { research as startResearch } from "@/app/actions";
 import { quietButton, Source, textLink } from "@/components/ui";
-import type { Company, Contact, Findings, Research } from "@/data/model";
-import { pitchFor } from "@/lib/industries";
+import { READS_WEB } from "@/lib/environment";
+import type { Company, Contact, Research, SavedFindings } from "@/data/model";
 
 /** What the company's website says, each part with its page, and what we make of it. */
 export function CompanyResearch({
@@ -19,7 +19,6 @@ export function CompanyResearch({
   onChange: () => void;
 }) {
   const [pending, start] = useTransition();
-  const pitch = pitchFor(company.industry);
   const findings = research?.status === "done" ? research.findings : null;
   const search = `https://news.google.com/search?q=${encodeURIComponent(
     `"${company.name}"`,
@@ -29,7 +28,7 @@ export function CompanyResearch({
       <div>
         <h3 className="font-semibold">Research</h3>
         <Status research={research} />
-        {research?.status !== "queued" && (
+        {READS_WEB && research?.status !== "queued" && (
           <button
             type="button"
             disabled={pending}
@@ -47,27 +46,6 @@ export function CompanyResearch({
       </div>
 
       {findings && <Reading findings={findings} contacts={contacts} />}
-
-      {(!!findings?.signals.length || pitch) && (
-        <div className="grid gap-3 rounded-md bg-accent-soft px-4 py-3">
-          <h4 className="font-semibold">Where AI may help</h4>
-          {findings?.signals.map((signal) => (
-            <div key={signal.label}>
-              <p className="font-medium">{signal.label}</p>
-              <p>{signal.why}</p>
-              <p className="text-xs text-muted">
-                Their site: “{signal.quote}” <Source url={signal.url} />
-              </p>
-            </div>
-          ))}
-          {!findings?.signals.length && <p>{pitch}</p>}
-          <p className="text-xs text-muted">
-            {findings?.signals.length
-              ? "The quotes are theirs. What they may mean is our reading, so ask before you assume."
-              : "Our starting point for this industry, and not something we found about this company."}
-          </p>
-        </div>
-      )}
 
       <div>
         <h4 className="font-semibold">News</h4>
@@ -144,7 +122,7 @@ function Reading({
   findings,
   contacts,
 }: {
-  findings: Omit<Findings, "people">;
+  findings: SavedFindings;
   contacts: Contact[];
 }) {
   const emails = findings.emails.filter(

@@ -2,24 +2,29 @@
  * The data model: the contract every page builds on. A company has one record, and everything
  * else points at `Company.id`. Changing a stored shape needs a new migration in store.ts.
  */
-import type { Industry, Size } from "../lib/industries.ts";
+import type { Segment } from "../lib/segments.ts";
 
 /** How many prospects a day's outbound list holds. */
 export const DAILY_TARGET = 100;
+/** How many of those get a personal pitch. */
+export const TOP_TARGET = 10;
 
-/** One business, as the city's directory lists it. */
+/** One business, as Overture Maps lists it. */
 export type Company = {
   id: string;
   name: string;
-  industry: Industry;
-  /** The directory's own description of what the business does. */
+  segment: Segment;
+  /** The source's own category. */
   activity: string | null;
-  size: Size;
+  /** Places that share its website. The address is one of them. */
+  locations: number;
   phone: string | null;
   website: string | null;
   email: string | null;
   address: string;
-  area: string | null;
+  city: string | null;
+  /** Two letters, such as ON. */
+  province: string | null;
   lng: number;
   lat: number;
 };
@@ -49,14 +54,52 @@ export type Contact = {
 /** The source's own words, and where they are. */
 export type Quote = { text: string; url: string };
 
-/** Something on the site that may be an opening for AI. */
-export type Signal = {
-  label: string;
-  /** Our reading of it. */
-  why: string;
-  /** The site's own words. */
-  quote: string;
-  url: string;
+export type EvidenceKind =
+  | "metaTag"
+  | "tiktokTag"
+  | "googleAds"
+  | "analytics"
+  | "video"
+  | "instagram"
+  | "tiktok"
+  | "youtube"
+  | "shop"
+  | "booking"
+  | "offers"
+  | "stories"
+  | "paidSocial"
+  | "paidSearch"
+  | "adCreative"
+  | "clients"
+  | "results"
+  | "unnamed";
+
+/** Something on their site that bears on fit: the words or code seen, and the page. */
+export type Evidence = { kind: EvidenceKind; quote: string; url: string };
+
+/** Things only a person can find out. An answer replaces our estimate. */
+export type Question = "ads" | "footage" | "capacity";
+export type Answers = Partial<Record<Question, "yes" | "no">>;
+
+/** A quick look at the home page, for scoring many companies. */
+export type Check =
+  | { status: "queued" }
+  | { status: "done"; at: string; evidence: Evidence[] }
+  | { status: "unavailable"; at: string; reason: string };
+
+/** Where the company stands with us. It is not a client: that is a later relationship. */
+export type Stage =
+  "research" | "qualified" | "contact" | "ready" | "contacted" | "notFit";
+export type Pipeline = { stage: Stage; followUp: string | null };
+
+export type Priority = "high" | "medium" | "low";
+/** The score is null until the company has been checked. */
+export type FitSummary = {
+  status: Check["status"] | null;
+  score: number | null;
+  priority: Priority | null;
+  /** Their site carries a Meta, TikTok or Google ad tag. */
+  adTag: boolean;
 };
 
 /** What research read. Everything here states its page. */
@@ -71,15 +114,18 @@ export type Findings = {
   /** Stored as contacts, not with the rest. */
   people: { name: string; title: string; email: string | null; url: string }[];
   emails: { address: string; url: string }[];
-  signals: Signal[];
+  /** Stored as the company's check, not with the rest. */
+  evidence: Evidence[];
   news: { title: string; url: string; date: string }[];
   /** Words on the site that refuse marketing email. */
   refusesEmail: Quote | null;
 };
 
+export type SavedFindings = Omit<Findings, "people" | "evidence">;
+
 export type Research =
   | { status: "queued" }
-  | { status: "done"; at: string; findings: Omit<Findings, "people"> }
+  | { status: "done"; at: string; findings: SavedFindings }
   /** Nothing could be read. That is not the same as nothing found. */
   | { status: "unavailable"; at: string; reason: string };
 
@@ -87,6 +133,9 @@ export type Research =
 export type CompanyRecord = {
   company: Company;
   research: Research | null;
+  check: Check | null;
+  answers: Answers;
+  pipeline: Pipeline | null;
   contacts: Contact[];
   notes: string;
   lists: SavedList[];
@@ -99,5 +148,7 @@ export type RecordSummary = {
   status: Research["status"] | null;
   /** The most senior person known. */
   lead: Contact | null;
-  signals: string[];
+  /** Somebody who runs the company or a relevant part of it is named. */
+  hasDecisionMaker: boolean;
+  refusesEmail: boolean;
 };

@@ -2,8 +2,8 @@
  * Fixed rules that read facts out of a page. Each fact keeps the words it came from. Nothing is
  * guessed: a person needs both a name and a job title that the site puts together.
  */
+import type { Findings } from "../../data/model.ts";
 import * as cheerio from "cheerio";
-import type { Findings, Signal } from "../../data/model.ts";
 
 type FoundPerson = Omit<Findings["people"][number], "url">;
 
@@ -308,72 +308,6 @@ export function emailFor(
   // A first name alone is enough only right beside the person.
   const beside = near.flatMap((line) => line.toLowerCase().match(EMAILS) ?? []);
   return beside.find((email) => local(email) === first) ?? null;
-}
-
-// Openings
-
-const SIGNALS: {
-  label: string;
-  why: string;
-  pattern: RegExp;
-  /** Read only from pages about jobs: elsewhere these are titles of people already there. */
-  jobsOnly?: true;
-}[] = [
-  {
-    label: "Hiring for office work",
-    jobsOnly: true,
-    why: "They are about to pay for work that AI can take over in part. Ask what the new person will spend the day on.",
-    pattern:
-      /\b(data entry|order entry|customer (service|support|care|experience) (representative|rep|specialist|coordinator|associate|agent)|dispatcher|accounts (payable|receivable) (clerk|specialist|coordinator|administrator)|administrative assistant|office administrator|inside sales (representative|rep|coordinator)|receptionist|bookkeeper|estimator|logistics coordinator|document(ation)? (clerk|specialist))\b/i,
-  },
-  {
-    label: "Orders arrive by fax, email or form",
-    why: "Somebody is probably typing these into a system by hand. Ask who, and how many a day.",
-    pattern:
-      /\b((fax|e-?mail|send)( us| in)? your (purchase )?orders?|orders? (can be|may be|are) (placed|sent|submitted|faxed|e-?mailed)|(place|submit) (an|your) orders? (by|via) (phone|fax|e-?mail)|(printable|download(able)?|pdf|fax) order forms?|orders?@[a-z])/i,
-  },
-  {
-    label: "Quotes on request",
-    why: "Each request needs a person to read it and price it. Ask how long a quote takes and how many are never followed up.",
-    pattern:
-      /\b((request|get|ask for|receive|submit)( a| an| your)?( free| no[- ]obligation| instant| fast)* (quotes?|quotations?|estimates?)|request for (quote|quotation)|rfqs?|(free|no[- ]obligation) (quotes?|estimates?))\b/i,
-  },
-  {
-    label: "Order or shipment tracking",
-    why: "Customers here care where things are. Ask how many still call or email for an update.",
-    pattern:
-      /\b(track( and trace|ing number)|track (your|a|my) (order|shipment|load|package|delivery)|(shipment|order|load) (status|tracking)|check (your )?order status)\b/i,
-  },
-  {
-    label: "Paper forms",
-    why: "Forms that are printed, filled in and sent back get retyped. Ask what happens to one after it arrives.",
-    pattern:
-      /\b(credit application( form)?|(complete|fill (in|out)) (and|the|this) .{0,30}(fax|return) |download (the |our )?(credit|account|application|registration) (application|form)s?)\b/i,
-  },
-  {
-    label: "Several locations",
-    why: "Branches often keep their own spreadsheets and answer the same questions. Ask what gets copied between them.",
-    pattern:
-      /\b((\d+|two|three|four|five|six|seven|eight|nine|ten|multiple|several) (locations|branches|warehouses|offices|distribution cent(er|re)s)( (across|in|throughout) [A-Z][\w ,]{2,40})?)\b/i,
-  },
-];
-
-export function findSignals(
-  pages: { url: string; lines: string[]; isJobs: boolean }[],
-): Signal[] {
-  return SIGNALS.flatMap(({ label, why, pattern, jobsOnly }) => {
-    for (const { url, lines, isJobs } of pages) {
-      if (jobsOnly && !isJobs) continue;
-      const line = lines.find(
-        (text) =>
-          pattern.test(text) &&
-          // "Contact your inside sales representative" is not an opening.
-          !(jobsOnly && (text.length > 120 || /\byour?\b/i.test(text))),
-      );
-      if (line) return [{ label, why, quote: around(line, pattern), url }];
-    }
-    return [];
-  });
 }
 
 /** The matching words with enough around them to judge. */

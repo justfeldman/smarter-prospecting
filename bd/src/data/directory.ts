@@ -1,145 +1,216 @@
 /**
- * The City of Mississauga's open Business Directory. Businesses choose to be listed, so it is not
- * complete. Its terms allow any lawful use:
- * https://www.arcgis.com/sharing/rest/content/items/961c790805c14d8da258ec91bf4117e3/data
+ * Businesses across Canada from Overture Maps, a free and open map of the world's places. A new
+ * release comes out monthly and old ones are deleted, so the newest is looked up each time.
+ * Licences: https://docs.overturemaps.org/attribution/
  */
 import { createHash } from "node:crypto";
+import {
+  CATEGORIES,
+  PROVINCES,
+  type Segment,
+  segmentOf,
+} from "../lib/segments.ts";
 
-const LAYER =
-  "https://services6.arcgis.com/hM5ymMLbxIyWTjn2/arcgis/rest/services/2025_Mississauga_Business_Directory/FeatureServer/0/query";
-const PAGE = 2000;
+const BUCKET = "https://overturemaps-us-west-2.s3.amazonaws.com";
+/** Below this Overture itself doubts that the place exists. */
+const MIN_CONFIDENCE = 0.5;
 
-export type Listing = {
+/** One place, as the source has it. */
+export type Place = {
   id: string;
-  name: string;
-  naics: number | null;
-  activity: string | null;
-  staff: string | null;
-  phone: string | null;
+  name: string | null;
+  category: string;
   website: string | null;
+  socials: string[] | null;
+  phone: string | null;
   email: string | null;
-  address: string;
-  area: string | null;
+  street: string | null;
+  city: string | null;
+  region: string | null;
+  postcode: string | null;
+  confidence: number;
   lng: number;
   lat: number;
 };
 
-type Feature = {
-  attributes: Record<string, unknown>;
-  geometry?: { x?: unknown; y?: unknown };
+/** One business, with all its places counted. */
+export type Listing = {
+  id: string;
+  name: string;
+  segment: Segment;
+  activity: string | null;
+  locations: number;
+  phone: string | null;
+  website: string | null;
+  email: string | null;
+  address: string;
+  city: string | null;
+  province: string | null;
+  lng: number;
+  lat: number;
 };
 
 export async function fetchDirectory(): Promise<Listing[]> {
-  const listings = new Map<string, Listing>();
-  for (let offset = 0; ;) {
-    const query = new URLSearchParams({
-      where: "1=1",
-      outFields:
-        "BusinessName,EmplRange,NAICSCode,NAICSDescription,BusinessPhone,Email,WebAddress,StreetAddress,UnitNo,PostalCode,CHArea",
-      returnGeometry: "true",
-      outSR: "4326",
-      orderByFields: "OBJECTID",
-      resultOffset: String(offset),
-      resultRecordCount: String(PAGE),
-      f: "json",
-    });
-    const response = await fetch(`${LAYER}?${query}`, {
+  const files = await newestFiles();
+  const { DuckDBInstance } = await import("@duckdb/node-api");
+  const database = await DuckDBInstance.create();
+  const connection = await database.connect();
+  try {
+    await connection.run("INSTALL httpfs; LOAD httpfs");
+    const proxy = process.env.https_proxy ?? process.env.HTTPS_PROXY;
+    if (proxy)
+      await connection.run(
+        `SET http_proxy = '${new URL(proxy).host.replaceAll("'", "")}'`,
+      );
+    const list = (values: readonly string[]) =>
+      values.map((value) => `'${value.replaceAll("'", "''")}'`).join(", ");
+    // The box limits what is downloaded; the country decides what is kept.
+    const result = await connection.runAndReadAll(`
+      SELECT id, names.primary AS name, taxonomy.primary AS category, websites[1] AS website,
+        to_json(socials)::VARCHAR AS socials, phones[1] AS phone, emails[1] AS email,
+        addresses[1].freeform AS street, addresses[1].locality AS city,
+        addresses[1].region AS region, addresses[1].postcode AS postcode, confidence,
+        (bbox.xmin + bbox.xmax) / 2 AS lng, (bbox.ymin + bbox.ymax) / 2 AS lat
+      FROM read_parquet([${list(files)}])
+      WHERE bbox.xmin BETWEEN -141.1 AND -52.5 AND bbox.ymin BETWEEN 41.6 AND 83.5
+        AND addresses[1].country = 'CA' AND len(websites) > 0
+        AND confidence >= ${MIN_CONFIDENCE}
+        AND coalesce(operating_status, 'open') <> 'permanently_closed'
+        AND taxonomy.primary IN (${list(CATEGORIES)})`);
+    const listings = groupPlaces(
+      result.getRowObjectsJS().map(
+        (row) =>
+          ({
+            ...row,
+            socials: JSON.parse((row.socials as string | null) ?? "null"),
+          }) as Place,
+      ),
+    );
+    if (!listings.length) throw new Error("The business directory was empty");
+    return listings;
+  } finally {
+    connection.closeSync();
+    database.closeSync();
+  }
+}
+
+async function newestFiles(): Promise<string[]> {
+  const keys = async (query: string, tag: string) => {
+    const response = await fetch(`${BUCKET}/?list-type=2&${query}`, {
       signal: AbortSignal.timeout(30_000),
     });
-    // The service reports its own errors with status 200 and no features.
-    const page = response.ok ? await response.json() : null;
-    if (!Array.isArray(page?.features)) {
+    if (!response.ok)
       throw new Error("The business directory could not be read");
-    }
-    for (const feature of page.features as Feature[]) {
-      const listing = parseListing(feature);
-      if (listing && !listings.has(listing.id))
-        listings.set(listing.id, listing);
-    }
-    offset += page.features.length;
-    if (!page.features.length || !page.exceededTransferLimit) break;
-  }
-  if (!listings.size) throw new Error("The business directory was empty");
-  return [...listings.values()];
+    const pattern = new RegExp(`<${tag}>(release/[\\w./=-]+)</${tag}>`, "g");
+    return [...(await response.text()).matchAll(pattern)].map((m) => m[1]);
+  };
+  const releases = await keys("prefix=release/&delimiter=/", "Prefix");
+  const newest = releases
+    .filter((r) => /\d{4}-/.test(r))
+    .sort()
+    .at(-1);
+  if (!newest) throw new Error("The business directory has no release");
+  const files = await keys(`prefix=${newest}theme=places/type=place/`, "Key");
+  return files
+    .filter((file) => file.endsWith(".parquet"))
+    .map((file) => `${BUCKET}/${file}`);
 }
 
-export function parseListing({
-  attributes,
-  geometry,
-}: Feature): Listing | null {
-  const text = (field: string) => {
-    const value = String(attributes[field] ?? "")
-      .replace(/\s+/g, " ")
-      .trim();
-    return value && !/^n\/?a$/i.test(value) ? value : null;
-  };
-  const name = text("BusinessName");
-  const street = text("StreetAddress");
-  const [lng, lat] = [geometry?.x, geometry?.y];
-  if (!name || !street || typeof lng !== "number" || typeof lat !== "number") {
-    return null;
+/** Sites many businesses share. A page there is not a business's own website. */
+const SHARED =
+  /(^|\.)(facebook|instagram|twitter|x|tiktok|youtube|linkedin|pinterest|linktr|linkin|beacons|bit|goo|google|yelp|yp|pagesjaunes|yellowpages|hotfrog|canpages|cylex|vagaro|fresha|booksy|squareup|gorendezvous|janeapp|mindbodyonline|setmore|calendly|etsy|amazon|ebay|wa|t|tripadvisor|canada411|kijiji|groupon)\.(com|ca|ee|co|ly|gl|bio|me|to|app|canada-advisor\.ca)$/;
+
+/** One business per website: a chain's shops share one. */
+export function groupPlaces(places: readonly Place[]): Listing[] {
+  const bySite = new Map<string, Place[]>();
+  for (const place of places) {
+    const site = siteOf(place.website);
+    if (!site || !text(place.name) || !segmentOf(place.category)) continue;
+    const group = bySite.get(site);
+    if (group) group.push(place);
+    else bySite.set(site, [place]);
   }
-  const unit = text("UnitNo");
-  const address = [
-    titleCase(street),
-    unit && `Unit ${unit}`,
-    `Mississauga, ON${text("PostalCode") ? ` ${text("PostalCode")}` : ""}`,
-  ]
-    .filter(Boolean)
-    .join(", ");
-  return {
-    // The directory's row numbers change each year; a name at an address does not.
-    id: createHash("sha256")
-      .update(`${name}|${street}|${unit ?? ""}`.toLowerCase())
-      .digest("hex")
-      .slice(0, 16),
-    name,
-    naics: Number(attributes.NAICSCode) || null,
-    activity: text("NAICSDescription"),
-    staff: text("EmplRange"),
-    phone: text("BusinessPhone"),
-    website: websiteOf(text("WebAddress")),
-    email: emailOf(text("Email")),
-    address,
-    area: areaOf(text("CHArea")),
-    lng,
-    lat,
-  };
+  return [...bySite].map(([site, group]) => {
+    // The surest place stands for the business; the id keeps the choice steady.
+    group.sort(
+      (a, b) => b.confidence - a.confidence || a.id.localeCompare(b.id),
+    );
+    const [main] = group;
+    const region = main.region?.replace(/^CA-/, "").toUpperCase() ?? "";
+    const province = region in PROVINCES ? region : null;
+    const street = text(main.street);
+    const city = text(main.city);
+    // The same place is sometimes there twice, a few metres apart.
+    const spots = new Set(
+      group.map(({ lng, lat }) => `${lng.toFixed(3)},${lat.toFixed(3)}`),
+    );
+    const host = /^(?:https?:\/\/)?([^/?#]+)/i.exec(main.website!)![1];
+    return {
+      id: createHash("sha256").update(site).digest("hex").slice(0, 16),
+      name: mostCommon(group.map((place) => text(place.name)!)),
+      segment: segmentOf(main.category),
+      activity: readable(main.category),
+      locations: spots.size,
+      phone: phoneOf(main.phone),
+      website: `http://${host.toLowerCase()}`,
+      email: emailOf(main.email),
+      address: [
+        street,
+        city,
+        [province, text(main.postcode)].filter(Boolean).join(" "),
+      ]
+        .filter(Boolean)
+        .join(", "),
+      city,
+      province,
+      lng: main.lng,
+      lat: main.lat,
+    };
+  });
 }
 
-/** The website field sometimes holds a survey note such as "Manager not in". */
-function websiteOf(text: string | null): string | null {
-  const host = text?.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
-  return host && /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(host)
-    ? `http://${host}`
+/** What identifies a website: quillmont.example for shop.quillmont.example/en. */
+function siteOf(website: string | null): string | null {
+  const host = /^(?:https?:\/\/)?([^/?#]+)/i.exec(website ?? "")?.[1];
+  const site = host
+    ?.toLowerCase()
+    .replace(/^(www|stores?|shop|locations?|en|fr|m)\.(?=[^.]+\.)/, "");
+  return site &&
+    /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(site) &&
+    !SHARED.test(site)
+    ? site
     : null;
 }
 
+function mostCommon(names: string[]): string {
+  const counts = new Map<string, number>();
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return [...counts].reduce((best, next) =>
+    next[1] > best[1] ? next : best,
+  )[0];
+}
+
+const text = (value: string | null) =>
+  value?.replace(/\s+/g, " ").trim() || null;
+
+const readable = (category: string) =>
+  category[0].toUpperCase() + category.slice(1).replaceAll("_", " ");
+
+function phoneOf(phone: string | null): string | null {
+  const local = /^\+?1?(\d{3})(\d{3})(\d{4})$/.exec(
+    phone?.replace(/[^\d+]/g, "") ?? "",
+  );
+  return local ? local.slice(1).join("-") : text(phone);
+}
+
 /** Webmail addresses are often somebody's personal one, so they are left out. */
-function emailOf(text: string | null): string | null {
-  const email = text?.toLowerCase();
+function emailOf(value: string | null): string | null {
+  const email = value?.trim().toLowerCase();
   if (!email || !/^[\w.+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email))
     return null;
-  return /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|aol|rogers|bell|bellnet|sympatico|cogeco|primus|on\.aibn|protonmail|proton)\./.test(
+  return /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|aol|rogers|bell|bellnet|sympatico|videotron|shaw|telus|cogeco|primus|on\.aibn|protonmail|proton)\./.test(
     email,
   )
     ? null
     : email;
-}
-
-/** Turns the city's planning names, such as "DT Core" or "Dixie EA", into plain ones. */
-function areaOf(text: string | null): string | null {
-  return (
-    text
-      ?.replace(/^DT\b/, "Downtown")
-      .replace(/\b(EA|CC|NHD|CN|MN|SPA)\b/g, "")
-      .replace(/\s+/g, " ")
-      .trim() || null
-  );
-}
-
-function titleCase(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }

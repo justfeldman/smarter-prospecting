@@ -10,12 +10,14 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test 'src/**/*.test.ts'",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "preview": "node preview/build.mjs"
   },
   "engines": {
     "node": ">=22.18"
   },
   "dependencies": {
+    "@duckdb/node-api": "^2.0.1-r.2",
     "cheerio": "^1.2.0",
     "lucide-react": "^1.96.0",
     "maplibre-gl": "^6.23.1",
@@ -26,12 +28,16 @@
     "undici": "^7.30.5"
   },
   "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/sql.js": "^1.16.1",
+    "esbuild": "^0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "sql.js": "^1.17.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }
