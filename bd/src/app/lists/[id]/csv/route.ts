@@ -1,5 +1,5 @@
-import { callListCsv } from "@/lib/csv";
-import { store } from "@/lib/store";
+import { callListCsv } from "@/features/companies/csv";
+import { store } from "@/data/store";
 
 export async function GET(
   _: Request,
@@ -8,7 +8,7 @@ export async function GET(
   const found = store().list(Number((await params).id));
   if (!found) return new Response("Not found", { status: 404 });
   const name = encodeURIComponent(`${found.list.name}.csv`);
-  return new Response(callListCsv(found.companies), {
+  return new Response(callListCsv(found.companies, store().summaries()), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="call-list.csv"; filename*=UTF-8''${name}`,

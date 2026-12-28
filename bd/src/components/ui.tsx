@@ -49,3 +49,23 @@ export function Panel({ children }: { children: ReactNode }) {
     </section>
   );
 }
+
+export const textLink =
+  "break-words text-accent-strong underline underline-offset-4";
+
+/** A link to the page a fact came from, shown as its address. */
+export function Source({ url }: { url: string }) {
+  const { hostname, pathname } = new URL(url);
+  const path = pathname.replace(/\/$/, "");
+  return (
+    <a
+      className="break-all text-muted underline underline-offset-4 hover:text-ink"
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+    >
+      {hostname.replace(/^www\./, "")}
+      {path.length > 40 ? `${path.slice(0, 40)}…` : path}
+    </a>
+  );
+}

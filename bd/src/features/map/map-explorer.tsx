@@ -13,20 +13,18 @@ import {
 import { addToToday } from "@/app/actions";
 import type { CompaniesResponse } from "@/app/api/companies/route";
 import {
-  type Company,
   filterCompanies,
   type Filters,
   NO_FILTERS,
   type Sort,
   sortCompanies,
-} from "@/lib/company";
+} from "./filters";
+import { type Company, DAILY_TARGET, type SavedList } from "@/data/model";
 import { INDUSTRIES, SIZES } from "@/lib/industries";
-import type { SavedList } from "@/lib/store";
 import type { Bounds } from "./business-map";
-import { CompanyActions } from "./company-actions";
-import { CompanyDetails } from "./company-details";
+import { CompanyProfile } from "@/features/companies/company-profile";
 import { FilterBar } from "./filter-bar";
-import { Button, control, quietButton } from "./ui";
+import { Button, control, quietButton } from "@/components/ui";
 
 const BusinessMap = dynamic(() => import("./business-map"), { ssr: false });
 const ROWS = 100;
@@ -40,12 +38,10 @@ export function MapExplorer({
   lists,
   memberships,
   todayName,
-  target,
 }: {
   lists: SavedList[];
   memberships: Record<string, number[]>;
   todayName: string;
-  target: number;
 }) {
   const [data, setData] = useState(memory.data);
   const [failed, setFailed] = useState(false);
@@ -190,7 +186,7 @@ export function MapExplorer({
         >
           <p className="flex items-center justify-between border-b border-line bg-subtle px-4 py-2">
             <span>
-              Today’s {target}:{" "}
+              Today’s {DAILY_TARGET}:{" "}
               <strong className="font-semibold tabular-nums">
                 {daily?.count ?? 0} picked
               </strong>
@@ -219,17 +215,11 @@ export function MapExplorer({
                   {selected.name}
                 </Link>
               </h2>
-              <div className="mb-5">
-                <CompanyActions
-                  key={selected.id}
-                  companyId={selected.id}
-                  lists={lists}
-                  memberOf={memberships[selected.id] ?? []}
-                  todayName={todayName}
-                  target={target}
-                />
-              </div>
-              <CompanyDetails company={selected} />
+              <CompanyProfile
+                key={selected.id}
+                id={selected.id}
+                todayName={todayName}
+              />
             </div>
           ) : (
             <>
@@ -277,7 +267,7 @@ export function MapExplorer({
                   </label>
                 )}
                 <FillToday
-                  room={target - (daily?.count ?? 0)}
+                  room={DAILY_TARGET - (daily?.count ?? 0)}
                   candidates={listed.filter(
                     (company) => !saved.has(company.id),
                   )}

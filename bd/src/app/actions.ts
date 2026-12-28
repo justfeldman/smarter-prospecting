@@ -1,8 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { store } from "@/lib/store";
-import { today } from "@/lib/today";
+import { store } from "@/data/store";
+import { today } from "@/data/today";
+import { startResearch } from "@/features/research/runner";
 
 /** Adds companies to the daily list that Outbound works from. Returns how many were added. */
 export async function addToToday(companyIds: string[]): Promise<number> {
@@ -33,5 +34,42 @@ export async function removeFromList(listId: number, companyId: string) {
 
 export async function deleteList(listId: number) {
   store().deleteList(Number(listId));
+  refresh();
+}
+
+/** Researches the companies that have not been, or one again. Returns how many are waiting. */
+export async function research(
+  companyIds: string[],
+  again = false,
+): Promise<number> {
+  const queued = store().queueResearch(companyIds.map(String), again === true);
+  startResearch();
+  refresh();
+  return queued;
+}
+
+export async function saveContact(companyId: string, form: FormData) {
+  const field = (name: string) =>
+    String(form.get(name) ?? "")
+      .trim()
+      .slice(0, 200) || null;
+  const name = field("name");
+  if (!name) throw new Error("A contact needs a name");
+  store().saveContact(String(companyId), {
+    name,
+    title: field("title"),
+    email: field("email"),
+    phone: field("phone"),
+  });
+  refresh();
+}
+
+export async function removeContact(contactId: number) {
+  store().removeContact(Number(contactId));
+  refresh();
+}
+
+export async function saveNotes(companyId: string, text: string) {
+  store().saveNotes(String(companyId), String(text).slice(0, 10_000));
   refresh();
 }

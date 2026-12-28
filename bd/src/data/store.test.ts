@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  type Company,
   filterCompanies,
   NO_FILTERS,
   sortCompanies,
-} from "./company.ts";
-import { callListCsv } from "./csv.ts";
+} from "../features/map/filters.ts";
+import { callListCsv } from "../features/companies/csv.ts";
 import { type Listing, parseListing } from "./directory.ts";
-import { industryOf, sizeOf } from "./industries.ts";
-import { DAILY_TARGET, Store } from "./store.ts";
+import { industryOf, sizeOf } from "../lib/industries.ts";
+import { type Company, DAILY_TARGET, type Findings } from "./model.ts";
+import { Store } from "./store.ts";
 
 const attributes = {
   BusinessName: "Quillmont  Packaging",
@@ -107,6 +107,81 @@ test("keeps lists through a new reading of the directory", () => {
   );
 });
 
+test("keeps your changes when a company is researched again", () => {
+  const store = new Store(":memory:");
+  const company = listing();
+  store.replaceDirectory([company], new Date());
+  const { id } = company;
+  const url = "https://quillmont.example/team";
+  const person = (name: string, title: string) => ({
+    name,
+    title,
+    email: null,
+    url,
+  });
+  const findings = (people: Findings["people"]): Findings => ({
+    pages: [url],
+    movedTo: null,
+    namesCompany: true,
+    about: null,
+    people,
+    emails: [],
+    signals: [],
+    news: [],
+    refusesEmail: null,
+  });
+  const names = () => store.contacts(id).map((c) => `${c.name}: ${c.title}`);
+
+  assert.equal(store.queueResearch([id, "unknown"]), 1);
+  assert.equal(store.queueResearch([id], true), 0);
+  assert.equal(store.queuedForResearch()[0].id, id);
+  store.saveFindings(
+    id,
+    findings([
+      person("Sam Peverell", "Sales Manager"),
+      person("Dana Whitlock", "Owner"),
+      person("Mira Delacourt", "Buyer"),
+    ]),
+    new Date(),
+  );
+  assert.deepEqual(names(), [
+    "Dana Whitlock: Owner",
+    "Sam Peverell: Sales Manager",
+    "Mira Delacourt: Buyer",
+  ]);
+
+  store.saveContact(id, {
+    name: "dana whitlock",
+    title: "President",
+    email: null,
+    phone: "905-555-0102",
+  });
+  store.removeContact(
+    store.contacts(id).find((c) => c.name === "Mira Delacourt")!.id,
+  );
+  assert.equal(store.queueResearch([id]), 0);
+  assert.equal(store.queueResearch([id], true), 1);
+  // Sam has left the site, Mira was removed by the user, and Dana was corrected.
+  store.saveFindings(
+    id,
+    findings([
+      person("Dana Whitlock", "Owner"),
+      person("Mira Delacourt", "Buyer"),
+    ]),
+    new Date(),
+  );
+  assert.deepEqual(names(), ["Dana Whitlock: President"]);
+  assert.equal(store.contacts(id)[0].sourceUrl, url);
+
+  store.saveUnavailable(id, "The site could not be reached", new Date());
+  store.saveNotes(id, "Call after lunch");
+  const record = store.record(id)!;
+  assert.equal(record.research?.status, "unavailable");
+  assert.equal(record.contacts.length, 1);
+  assert.equal(record.notes, "Call after lunch");
+  assert.equal(store.summaries()[id].lead?.phone, "905-555-0102");
+});
+
 test("stops a daily list at its target", () => {
   const store = new Store(":memory:");
   const many = Array.from({ length: DAILY_TARGET + 5 }, (_, n) =>
@@ -182,7 +257,7 @@ test("writes a call list NextCall can import", () => {
     size: "medium",
     name: '=Quill "Q"',
   } as Company;
-  const [header, row] = callListCsv([company]).split("\r\n");
+  const [header, row] = callListCsv([company], {}).split("\r\n");
   assert.equal(
     header,
     '\uFEFF"Company","Contact","Title","Phone","Email","Type","Location","Notes"',

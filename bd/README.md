@@ -3,14 +3,17 @@
 Business development app for an AI consulting business. It is a separate product from Smarter
 Prospecting: it has its own data and shares no lists with it.
 
+Picking up the work? Start with `docs/HANDOFF.md`. The plan for a shared hosted database is in
+`docs/PLATFORM-BRIEF.md`.
+
 ## Structure
 
 | Page | What it does | State |
 |---|---|---|
 | Map (home) | Find and pick businesses. No campaign tools here. | Built |
-| Companies | Every picked business, and its record | Built, before research |
-| Contacts | Decision-makers | Not built |
-| Outbound | Today's 100, in six stages | Stage 1, Source |
+| Companies | Every picked business, and its record with research, contacts and notes | Built |
+| Contacts | Decision-makers | Built |
+| Outbound | Today's 100, in six stages | Stages 1 and 2, Source and Research |
 | Templates, Resources, Analytics | Pitches, material, results | Not built |
 
 Rules that later work keeps:
@@ -24,7 +27,7 @@ Rules that later work keeps:
   (CASL) are handled.
 - Never invent a fact. Suggestions by industry are labelled as ours.
 
-Next: research and contacts; then ranking, writing and approving; templates and resources; sending
+Next: ranking, writing and approving; templates and resources; sending
 and replies with CRM history; analytics.
 
 ## Run it

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { DeleteListButton } from "@/components/company-actions";
-import { CompanyTable } from "@/components/company-table";
+import { DeleteListButton } from "@/features/companies/company-actions";
+import { CompanyTable } from "@/features/companies/company-table";
 import { Page, Panel, quietButton } from "@/components/ui";
-import { store } from "@/lib/store";
-import { listTitle } from "@/lib/today";
+import { store } from "@/data/store";
+import { listTitle } from "@/data/today";
 
 export const metadata: Metadata = { title: "Companies" };
 
@@ -54,7 +54,7 @@ export default async function CompaniesPage() {
         </span>
       </h2>
       {companies.length ? (
-        <CompanyTable companies={companies} />
+        <CompanyTable companies={companies} summaries={store().summaries()} />
       ) : (
         <p className="text-muted">
           Nothing saved yet. Pick businesses on the map and they appear here.

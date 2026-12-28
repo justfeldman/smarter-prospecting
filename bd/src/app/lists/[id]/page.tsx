@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CompanyTable } from "@/components/company-table";
+import { CompanyTable } from "@/features/companies/company-table";
 import { Page, quietButton } from "@/components/ui";
-import { store } from "@/lib/store";
-import { listTitle } from "@/lib/today";
+import { store } from "@/data/store";
+import { listTitle } from "@/data/today";
 
 type Props = PageProps<"/lists/[id]">;
 
@@ -28,7 +28,11 @@ export default async function ListPage({ params }: Props) {
         )
       }
     >
-      <CompanyTable companies={companies} listId={list.id} />
+      <CompanyTable
+        companies={companies}
+        summaries={store().summaries()}
+        listId={list.id}
+      />
     </Page>
   );
 }

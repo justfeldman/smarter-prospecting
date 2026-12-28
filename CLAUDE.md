@@ -27,7 +27,8 @@ engine design, open decisions and milestones.
 - `ios/`: NextCall, a separate product: an iPhone calling app (SwiftUI) over the `CallQueueCore` Swift
   package. It has its own lists; never feed it Smarter Prospecting data.
 - `bd/`: Prospect Map, a separate product: the map-first BD app for AI consulting (Next.js and one SQLite
-  file). It has its own data; never feed it Smarter Prospecting data. Read `bd/README.md` first.
+  file). It has its own data; never feed it Smarter Prospecting data. Read
+  `bd/docs/HANDOFF.md` first and update it at the end of a session.
 - `database/migrations/`: PostgreSQL, plain SQL. Never edit an applied migration; add a new one.
 
 ## Commands
@@ -114,6 +115,8 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-25 | `reasons_to_call` in the database is the only definition of a reason to call |
 | 2026-12-27 | NextCall is a separate product with its own lists, stored on the iPhone; sentences are read by fixed rules |
 | 2026-12-28 | Prospect Map is a separate product in `bd/`: map as homepage, one record per company, Today's 100 shared with Outbound |
+| 2026-12-28 | Prospect Map research reads company websites by fixed rules; `Researcher` is where an AI plugs in |
+| 2026-12-28 | A hosted platform database is planned in `bd/docs/PLATFORM-BRIEF.md`; a company is not a client |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
 @frontend/AGENTS.md

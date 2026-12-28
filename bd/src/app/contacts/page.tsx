@@ -1,0 +1,106 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { connection } from "next/server";
+import { Page, Panel, Source } from "@/components/ui";
+import { seniority } from "@/data/seniority";
+import { store } from "@/data/store";
+
+export const metadata: Metadata = { title: "Contacts" };
+
+export default async function ContactsPage({
+  searchParams,
+}: PageProps<"/contacts">) {
+  await connection();
+  const everyone = (await searchParams).show === "all";
+  const all = store().contacts();
+  const deciders = all.filter(
+    (contact) => contact.isEdited || seniority(contact.title) < 3,
+  );
+  const names = new Map(
+    [...new Set(all.map((contact) => contact.companyId))].map((id) => [
+      id,
+      store().company(id)!.name,
+    ]),
+  );
+  const shown = (everyone ? all : deciders).toSorted((a, b) =>
+    names.get(a.companyId)!.localeCompare(names.get(b.companyId)!),
+  );
+  const tab = (active: boolean) =>
+    `inline-flex h-10 items-center border-b-2 font-medium ${
+      active
+        ? "border-accent text-accent-strong"
+        : "border-transparent text-muted hover:text-ink"
+    }`;
+  return (
+    <Page
+      title="Contacts"
+      intro="People named on company websites, or added by you. Each links to the company’s record."
+    >
+      <nav aria-label="Which contacts" className="mb-3 flex gap-5">
+        <Link
+          href="/contacts"
+          aria-current={everyone ? undefined : "page"}
+          className={tab(!everyone)}
+        >
+          Decision-makers ({deciders.length})
+        </Link>
+        <Link
+          href="/contacts?show=all"
+          aria-current={everyone ? "page" : undefined}
+          className={tab(everyone)}
+        >
+          Everyone ({all.length})
+        </Link>
+      </nav>
+      {shown.length ? (
+        <Panel>
+          <ul className="divide-y divide-line">
+            {shown.map((contact) => (
+              <li
+                key={contact.id}
+                className="grid gap-x-4 px-4 py-2.5 md:grid-cols-3"
+              >
+                <div>
+                  <p className="font-medium">{contact.name}</p>
+                  <p className="text-muted">
+                    {contact.title ?? "Title not known"}
+                  </p>
+                </div>
+                <div>
+                  <Link
+                    href={`/companies/${contact.companyId}`}
+                    className="hover:underline"
+                  >
+                    {names.get(contact.companyId)}
+                  </Link>
+                  <p className="text-xs text-muted">
+                    {contact.sourceUrl ? (
+                      <Source url={contact.sourceUrl} />
+                    ) : (
+                      "Added by you"
+                    )}
+                  </p>
+                </div>
+                <div className="min-w-0 break-words text-muted">
+                  {contact.email && <p>{contact.email}</p>}
+                  {contact.phone && (
+                    <p className="tabular-nums">{contact.phone}</p>
+                  )}
+                  {!contact.email && !contact.phone && "No direct details"}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      ) : (
+        <p className="text-muted">
+          Nobody yet. Research today’s list in{" "}
+          <Link href="/outbound" className="underline underline-offset-4">
+            Outbound
+          </Link>
+          , or add people on a company’s record.
+        </p>
+      )}
+    </Page>
+  );
+}

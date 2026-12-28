@@ -1,8 +1,11 @@
-import type { Company } from "./company.ts";
-import { INDUSTRIES } from "./industries.ts";
+import type { Company, RecordSummary } from "../../data/model.ts";
+import { INDUSTRIES } from "../../lib/industries.ts";
 
 /** A call list with the column names NextCall imports. */
-export function callListCsv(companies: readonly Company[]): string {
+export function callListCsv(
+  companies: readonly Company[],
+  summaries: Record<string, RecordSummary>,
+): string {
   const rows = [
     [
       "Company",
@@ -16,10 +19,10 @@ export function callListCsv(companies: readonly Company[]): string {
     ],
     ...companies.map((company) => [
       company.name,
-      "",
-      "",
-      company.phone,
-      company.email,
+      summaries[company.id]?.lead?.name,
+      summaries[company.id]?.lead?.title,
+      summaries[company.id]?.lead?.phone ?? company.phone,
+      summaries[company.id]?.lead?.email ?? company.email,
       company.activity ?? INDUSTRIES[company.industry].label,
       company.address,
       company.website?.replace("http://", ""),

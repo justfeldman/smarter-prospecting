@@ -1,6 +1,6 @@
-import type { Company } from "@/lib/company";
-import { fetchDirectory } from "@/lib/directory";
-import { store } from "@/lib/store";
+import type { Company } from "@/data/model";
+import { fetchDirectory } from "@/data/directory";
+import { store } from "@/data/store";
 
 export type CompaniesResponse = { companies: Company[]; readAt: string };
 

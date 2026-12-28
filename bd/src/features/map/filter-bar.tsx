@@ -8,9 +8,9 @@ import {
   type Filters,
   GOOD_FIT,
   NO_FILTERS,
-} from "@/lib/company";
+} from "./filters";
 import { INDUSTRIES, INDUSTRY_KEYS, SIZE_KEYS, SIZES } from "@/lib/industries";
-import { control, quietButton } from "./ui";
+import { control, quietButton } from "@/components/ui";
 
 export function FilterBar({
   filters,

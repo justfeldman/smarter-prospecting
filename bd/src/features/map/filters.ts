@@ -1,20 +1,5 @@
-import type { Industry, Size } from "./industries.ts";
-
-export type Company = {
-  id: string;
-  name: string;
-  industry: Industry;
-  /** The directory's own description of what the business does. */
-  activity: string | null;
-  size: Size;
-  phone: string | null;
-  website: string | null;
-  email: string | null;
-  address: string;
-  area: string | null;
-  lng: number;
-  lat: number;
-};
+import type { Company } from "../../data/model.ts";
+import type { Industry, Size } from "../../lib/industries.ts";
 
 export const CONTACTS = {
   phone: "Has a phone",

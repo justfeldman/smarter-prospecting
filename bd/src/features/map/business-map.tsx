@@ -9,7 +9,7 @@ import {
   setWorkerUrl,
 } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import type { Company } from "@/lib/company";
+import type { Company } from "@/data/model";
 
 setWorkerUrl("/map/maplibre-gl-worker.mjs");
 

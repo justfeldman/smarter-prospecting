@@ -7,9 +7,9 @@ import {
   removeFromList,
   saveToList,
 } from "@/app/actions";
-import type { SavedList } from "@/lib/store";
-import { listTitle } from "@/lib/today";
-import { Button, control, quietButton } from "./ui";
+import { DAILY_TARGET, type SavedList } from "@/data/model";
+import { listTitle } from "@/data/today";
+import { Button, control, quietButton } from "@/components/ui";
 
 /** Puts one company into today's list or any other, and shows where it already is. */
 export function CompanyActions({
@@ -17,19 +17,19 @@ export function CompanyActions({
   lists,
   memberOf,
   todayName,
-  target,
+  onChange,
 }: {
   companyId: string;
   lists: SavedList[];
   memberOf: number[];
   todayName: string;
-  target: number;
+  onChange: () => void;
 }) {
   const [pending, start] = useTransition();
   const [failed, setFailed] = useState(false);
   const daily = lists.find((list) => list.isDaily && list.name === todayName);
   const inToday = !!daily && memberOf.includes(daily.id);
-  const full = !inToday && (daily?.count ?? 0) >= target;
+  const full = !inToday && (daily?.count ?? 0) >= DAILY_TARGET;
   const others = lists.filter(
     (list) => memberOf.includes(list.id) && list !== daily,
   );
@@ -37,6 +37,7 @@ export function CompanyActions({
     start(async () => {
       setFailed(false);
       await work().catch(() => setFailed(true));
+      onChange();
     });
 
   return (
@@ -48,14 +49,16 @@ export function CompanyActions({
           disabled={pending}
           onClick={() => run(() => removeFromList(daily.id, companyId))}
         >
-          In today’s {target}. Remove
+          In today’s {DAILY_TARGET}. Remove
         </button>
       ) : (
         <Button
           disabled={pending || full}
           onClick={() => run(() => addToToday([companyId]))}
         >
-          {full ? `Today’s ${target} is full` : `Add to today’s ${target}`}
+          {full
+            ? `Today’s ${DAILY_TARGET} is full`
+            : `Add to today’s ${DAILY_TARGET}`}
         </Button>
       )}
       <form

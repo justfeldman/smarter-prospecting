@@ -4,10 +4,6 @@ import { Page } from "@/components/ui";
 
 /** Pages in the menu that are not built. Each becomes its own folder when it is. */
 const PLANNED: Record<string, [title: string, purpose: string]> = {
-  contacts: [
-    "Contacts",
-    "Decision-makers and their contact details, linked to each company’s record.",
-  ],
   templates: ["Templates", "Reusable pitches and email formats."],
   resources: [
     "Resources",
