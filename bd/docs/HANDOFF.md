@@ -134,6 +134,8 @@ organizations picks one with the header `x-organization-id`.
   sites counts as two.
 - Many sites name nobody with a job title. Some of the people found are not staff. Confirm a name.
 - News comes only from the company's own site.
+- `npm audit` reports `cheerio`, which reads websites: a page built for it could make reading slow or
+  stop it. No fixed release exists yet as of 2026-12-28. It exposes no data. Check again.
 
 ## Next session
 
