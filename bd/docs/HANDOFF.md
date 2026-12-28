@@ -12,24 +12,28 @@ Read this first, then `README.md`. Update this file at the end of every session.
 - **Dashboard:** counts by type, priority and status, and follow-ups due.
 - **Research:** reads up to 6 pages of a company's website for contacts, news and refusals of email.
 - **Outbound:** stages 1 (Source), 2 (Research) and 3 (Rank, the top 10).
-- **Platform, Milestone 1:** the shared PostgreSQL database and its API, in `platform/`. See
-  `BACKEND_ARCHITECTURE.md`. No page uses it yet.
+- **Platform, Milestones 1 and 2:** one PostgreSQL database, in `platform/`, behind the API and every
+  page. It runs inside the app, or on a server. See `BACKEND_ARCHITECTURE.md`.
+- **History:** the company card shows the last 20 things that happened to its record.
 - **Preview:** `preview/` builds the app as one page that needs no server.
 
 ## Not built yet
 
-Outbound stages 4 to 6, Templates, Resources, reading ads or posts by machine, an activity log,
+Outbound stages 4 to 6, Templates, Resources, reading ads or posts by machine,
 sign-in and hosting. In the platform: opportunities, engagements, projects, automation systems and
 campaigns are tables only.
 
 ## Data model
 
-Version 3, in SQLite at `data/prospects.db`. Types: `src/data/model.ts`. Tables and migrations:
-`src/data/store.ts`. To change a stored shape, add a migration at the end; never edit a released one.
+PostgreSQL. Tables: `platform/migrations/`. To change one, add a migration; never edit an applied one.
+What the pages use: `src/data/model.ts`, filled by `src/data/app-store.ts`.
 
-Everything points at `Company.id`, which comes from the website address. Version 3 added `checks`,
-`answers` and `pipeline`, and moved from one city to Canada. Companies saved before that are kept as
-type "Other". The platform database will take over: see below.
+On the pages a company goes by the map's id, which comes from its website address. The database has
+an id of its own, and the store translates. `platform/stages.ts` joins the card's six statuses to the
+database's; "replied" and "meeting" show as "Contacted" because the card has no button for them yet.
+
+`preview/store.ts` is a second store, for the preview page only. Change both together: the tests in
+`src/data/store.test.ts` run against each.
 
 ## Rules
 
@@ -49,14 +53,14 @@ type "Other". The platform database will take over: see below.
 ## Where things are
 
 ```
-src/data/               model, storage, the directory (Overture Maps)
+src/data/               model, app-store.ts, the directory (Overture Maps)
 src/features/map/       map, filters
 src/features/companies/ the shared record, tables, call list export
 src/features/fit/       evidence, score, the five questions
 src/features/pipeline/  statuses
 src/features/dashboard/ counts
 src/features/research/  reading websites; `Researcher` in runner.ts is where an AI plugs in
-platform/               the shared database: migrations, API code, seed, import
+platform/               the database: migrations, API code, seed, import
 src/app/                routes and server actions only
 src/components/, lib/   shared interface parts, industries
 ```
@@ -66,10 +70,21 @@ src/components/, lib/   shared interface parts, industries
 `npm install`, `npm run build`, `npm start`, then http://localhost:3100. Before committing:
 `npm run check` and `npm run build`, and look at changed pages at desktop width and 390px.
 
-## The platform database
+## The database
 
-It needs PostgreSQL 16. `docker compose up -d` in this folder starts one on this computer. Then put
-two lines in `.env.local`, and give the commands the same settings:
+Nothing to install: it is in `data/platform`. Close the app before using a command on it.
+
+| Command | Does |
+|---|---|
+| `npm run platform -- status` | Which migrations are applied |
+| `npm run platform -- up` | Adds what is missing. The app does this by itself |
+| `npm run platform -- growth` | Counts for each organization |
+| `npm run platform -- import <prospects.db>` | Adds an earlier Prospect Map. Safe to repeat |
+| `npm run platform -- seed` | A made-up "Sample organization". Safe to repeat |
+| `npm run platform -- down` | Takes everything back. Refuses while there is data, unless `--delete-data` |
+
+To use a server instead, `docker compose up -d` in this folder starts PostgreSQL 16 on this computer.
+Then put these in `.env.local`, and give the commands the same settings:
 
 ```bash
 export PLATFORM_DATABASE_URL=postgres://platform:platform@127.0.0.1:5433/platform
@@ -79,20 +94,11 @@ export PLATFORM_DATABASE_URL=postgres://platform:platform@127.0.0.1:5433/platfor
 export PLATFORM_LOCAL_USER=owner@platform.example
 ```
 
-| Command | Does |
-|---|---|
-| `npm run platform:up` | Adds what is missing. Safe to repeat |
-| `npm run platform:seed` | A made-up "Sample organization". Safe to repeat |
-| `npm run platform:import -- data/prospects.db "My business"` | Real businesses whose site was read, or that you saved. Safe to repeat |
-| `npm run platform:growth` | Counts for each organization |
-| `npm run platform:down` | Takes everything back. Refuses while there is data, unless `-- --delete-data` |
-| `npx tsc --noEmit` | Types |
+What is in the database inside the app does not move there by itself.
 
-Tests need `PLATFORM_TEST_DATABASE_URL`, a second, empty database: it is wiped on every run. Without
-it the platform tests are reported as skipped.
-
-The user of the import joins "My business" only. To see the samples through the API, set
-`PLATFORM_LOCAL_USER=sample.user@platform.example`.
+`PLATFORM_DATA` and `PROSPECT_DB` point the app at another folder and another old file, for testing.
+Tests run on a database inside the test. With `PLATFORM_TEST_DATABASE_URL`, a second, empty database
+that is wiped on every run, they run on the server too.
 
 ### API shapes
 
@@ -113,18 +119,12 @@ organizations picks one with the header `x-organization-id`.
 | `POST prospect-lists/:id/entries` | `{ companyId, isTop10Selected?, rank? }` | `ProspectList`. 409 `list_full`, `top_full`, `already_in_list` |
 | `PATCH`, `DELETE prospect-lists/:id/entries/:companyId` | `{ isTop10Selected, rank? }` | `ProspectList` |
 
-### Gaps for Milestone 2
+### Gaps
 
-- The map knows a company by its website id; the platform by a UUID. `company_identifiers` with
-  source `prospect-map` joins them, but the API does not search by it yet.
-- The API gives no research, facts, score, answers or notes, which the company card shows.
-- There is no route that gives all of a user's lists.
-- The import copies one way. Until pages use the platform, their changes arrive with the next import.
+- The API gives no research, facts, score, answers or notes, and no overview of all lists. The pages
+  do not need them, because they use the store. Another application would.
 - There is no sign-in, so it cannot be hosted yet.
-
-There is no `docs/PROJECT_CONTRACT.md`. The rules followed are those in the root `CLAUDE.md` and the
-Milestone 1 brief: no page, map or card was changed, no second company or client table, no
-`canEmail`, no mocked integration.
+- The card shows neither what we know about consent nor where to record it. Sending needs both.
 
 ## Known limits
 
@@ -137,9 +137,8 @@ Milestone 1 brief: no page, map or card was changed, no second company or client
 
 ## Next session
 
-**Milestone 2: connect the existing Prospecting Map and company card to the platform API.** Done when
-a status, contact or list changed on the card is in PostgreSQL and survives deleting
-`data/prospects.db`. Close the gaps above first.
+Not decided. The candidates are the email drafts for the top 10 (Outbound stage 4), with the consent
+evidence on the card first, or sign-in and hosting. Ask the user.
 
 Still worth doing before any email is written: check 20 high-priority companies in the Meta Ad
 Library, answer the first question on each card, and change the weights if fewer than half run ads.

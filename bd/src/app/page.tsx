@@ -5,12 +5,13 @@ import { today } from "@/data/today";
 
 export default async function MapPage() {
   await connection();
+  const saved = await store();
   return (
     <MapExplorer
-      lists={store().lists()}
-      memberships={store().memberships()}
-      fits={store().fits()}
-      pipelines={store().pipelines()}
+      lists={await saved.lists()}
+      memberships={await saved.memberships()}
+      fits={await saved.fits()}
+      pipelines={await saved.pipelines()}
       todayName={today()}
     />
   );

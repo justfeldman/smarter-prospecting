@@ -27,7 +27,7 @@ engine design, open decisions and milestones.
 - `ios/`: NextCall, a separate product: an iPhone calling app (SwiftUI) over the `CallQueueCore` Swift
   package. It has its own lists; never feed it Smarter Prospecting data.
 - `bd/`: Prospect Map, a separate product: the map-first app that finds buyers of video ad creative (Next.js and
-  one SQLite file). It has its own data; never feed it Smarter Prospecting data. Read
+  PostgreSQL, which runs inside the app). It has its own data; never feed it Smarter Prospecting data. Read
   `bd/docs/HANDOFF.md` first and update it at the end of a session.
 - `database/migrations/`: PostgreSQL, plain SQL. Never edit an applied migration; add a new one.
 
@@ -48,8 +48,8 @@ npm run check      # lint, types and unit tests
 npm run build
 ```
 
-In `bd/`, run `npm run check` and `npm run build`. Platform tests need `PLATFORM_TEST_DATABASE_URL`, an
-empty scratch database.
+In `bd/`, run `npm run check` and `npm run build`. With `PLATFORM_TEST_DATABASE_URL`, an empty scratch
+database, its tests run on a PostgreSQL server too.
 
 For `ios/`, run `swift test --package-path ios/CallQueueCore`. The app itself needs Xcode; the iOS
 workflow builds it and runs the practice loop on every push.
@@ -121,6 +121,7 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-28 | Prospect Map moved from AI consulting in one city to video ad creative across Canada, from Overture Maps |
 | 2026-12-28 | Fit is scored by fixed rules on five questions; a person's answer replaces the estimate |
 | 2026-12-28 | The platform database is PostgreSQL in `bd/platform/`, built beside Prospect Map; its pages move over in Milestone 2 |
+| 2026-12-28 | Prospect Map's pages use the platform database, which runs inside the app (PGlite) unless a server is named |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
 @frontend/AGENTS.md

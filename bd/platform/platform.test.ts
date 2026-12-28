@@ -1,11 +1,10 @@
-/** Needs PLATFORM_TEST_DATABASE_URL, a scratch database that is emptied first. */
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import type pg from "pg";
-import { Store } from "../src/data/store.ts";
+import { Store as OldFile } from "../preview/store.ts";
+import { Store } from "../src/data/app-store.ts";
 import {
   createCompany,
   getCompany,
@@ -13,11 +12,13 @@ import {
   updateCompany,
 } from "./companies.ts";
 import { createContact, listContacts, updateContact } from "./contacts.ts";
-import { connect } from "./db.ts";
+import type { Database } from "./db.ts";
+import { openEmbedded } from "./embedded.ts";
 import type { ApiError } from "./errors.ts";
 import { body, handle } from "./http.ts";
-import { importProspectMap } from "./import-prospect-map.ts";
+import { bring } from "./import.ts";
 import { down, up } from "./migrate.ts";
+import { ensureOrganization } from "./organizations.ts";
 import {
   addEntry,
   createList,
@@ -38,26 +39,25 @@ import {
   ProspectList,
 } from "./schemas.ts";
 import { SAMPLE, seed } from "./seed.ts";
-import type { Session } from "./session.ts";
+import { memberships, type Session } from "./session.ts";
+import { platform } from "./setup.ts";
+import { readProspectMapFile } from "./prospect-map-file.ts";
+import { DATABASES, empty } from "./test-stores.ts";
 
-const url = process.env.PLATFORM_TEST_DATABASE_URL;
-
-describe(
-  "platform",
-  { skip: url ? false : "PLATFORM_TEST_DATABASE_URL is not set" },
-  () => {
-    let pool: pg.Pool;
+for (const [name, open] of DATABASES)
+  describe(`platform, ${name}`, () => {
+    let pool: Database;
     let ours: Session;
     let theirs: Session;
 
     const count = async (table: string, where = "true") =>
       (
-        await pool.query(
+        await pool.query<{ n: number }>(
           `SELECT count(*)::int AS n FROM ${table} WHERE ${where}`,
         )
-      ).rows[0].n as number;
+      ).rows[0].n;
     const member = async (name: string): Promise<Session> => {
-      const { rows } = await pool.query(
+      const { rows } = await pool.query<Session>(
         `WITH o AS (INSERT INTO organizations (name) VALUES ($1) RETURNING id),
            u AS (INSERT INTO users (email, name) VALUES ($2, $1) RETURNING id)
          INSERT INTO organization_members (organization_id, user_id, role)
@@ -73,11 +73,10 @@ describe(
       error.code === expected || assert.fail(`${error.code ?? error.stack}`);
 
     before(async () => {
-      pool = connect(url);
-      await down(pool, true);
-      const all = await up(pool);
-      assert.deepEqual(await down(pool), all.toReversed());
-      await up(pool);
+      pool = await empty(open);
+      const all = await down(pool);
+      assert.equal(all.length, 6);
+      assert.deepEqual(await up(pool), all.toReversed());
       ours = await member("ours");
       theirs = await member("theirs");
     });
@@ -96,7 +95,7 @@ describe(
       );
       assert.deepEqual(
         rows.map((row) => row.table_name),
-        ["organizations", "schema_migrations", "users"],
+        ["directory_listings", "organizations", "schema_migrations", "users"],
         "every other table belongs to an organization",
       );
     });
@@ -339,7 +338,7 @@ describe(
       const before = await count("companies");
       await seed(pool);
       assert.equal(await count("companies"), before);
-      const { rows } = await pool.query(
+      const { rows } = await pool.query<Session>(
         `SELECT m.organization_id AS "organizationId", m.user_id AS "userId", m.role
          FROM organization_members m JOIN organizations o ON o.id = m.organization_id
          WHERE o.name = $1`,
@@ -360,71 +359,10 @@ describe(
       assert.equal(shared.lists.length, 2);
     });
 
-    test("routes answer only a known user on this computer", async () => {
-      process.env.PLATFORM_DATABASE_URL = url;
-      const ask = async (headers: Record<string, string> = {}) => {
-        const response = await handle(
-          new Request("http://localhost:3100/api/platform/companies", {
-            headers: { host: "localhost:3100", ...headers },
-          }),
-          ({ pool, session }) =>
-            listCompanies(pool, session, CompanyQuery.parse({})),
-        );
-        return [response.status, await response.json()] as const;
-      };
-      delete process.env.PLATFORM_LOCAL_USER;
-      assert.equal((await ask())[0], 401);
-      process.env.PLATFORM_LOCAL_USER = "stranger@platform.example";
-      assert.equal((await ask())[0], 403);
-      process.env.PLATFORM_LOCAL_USER = "ours@platform.example";
-      assert.equal((await ask({ host: "platform.example" }))[0], 403);
-      assert.equal((await ask({ origin: "https://evil.example" }))[0], 403);
-      assert.equal(
-        (await ask({ "x-organization-id": theirs.organizationId }))[0],
-        403,
-      );
-      const [status, page] = await ask();
-      assert.equal(status, 200);
-      CompanyPage.parse(page);
-      // What goes over the wire has the shape that the schemas promise.
-      const { rows } = await pool.query(
-        "SELECT company_id FROM contacts WHERE organization_id = $1 LIMIT 1",
-        [ours.organizationId],
-      );
-      const detail = await getCompany(pool, ours, rows[0].company_id);
-      CompanyDetail.parse(JSON.parse(JSON.stringify(detail)));
-      Contact.parse(detail.contacts[0]);
-      const sent = await handle(
-        new Request("http://localhost/", {
-          method: "POST",
-          headers: { host: "localhost", "content-type": "application/json" },
-          body: JSON.stringify({ name: "", canEmail: true }),
-        }),
-        ({ request }) => body(request, CompanyCreate),
-      );
-      assert.equal(sent.status, 422);
-      await (globalThis as { platformPool?: pg.Pool }).platformPool?.end();
-    });
-
     test("the import from Prospect Map repeats safely and respects people", async () => {
       const file = join(mkdtempSync(join(tmpdir(), "platform-")), "map.db");
-      const map = new Store(file);
+      const map = new OldFile(file);
       const now = new Date("2026-12-20T10:00:00Z");
-      const listing = (id: string, site: string) => ({
-        id,
-        name: `Company ${id}`,
-        segment: "store" as const,
-        activity: "Clothing store",
-        locations: 1,
-        phone: "905-555-0101",
-        website: `http://${site}`,
-        email: `hello@${site}`,
-        address: "12 Sample Rd",
-        city: "Halifax",
-        province: "NS",
-        lng: -63.5,
-        lat: 44.6,
-      });
       map.replaceDirectory(
         ["read", "picked", "untouched", "blocked"].map((id) =>
           listing(id, `${id}.example`),
@@ -459,17 +397,27 @@ describe(
         now,
       );
       map.saveCheck("blocked", { reason: "The site refused" }, now);
-      const day = map.createList("2026-12-20", now, true);
+      const day = map.createList("2026-12-20", true);
       map.addToList(day, ["picked"]);
-      map.saveStage("picked", "notFit", now);
+      map.saveStage("picked", "notFit");
       map.saveAnswer("picked", "ads", "no");
       map.saveNotes("picked", "Closed for winter");
 
+      const email = "ours@platform.example";
+      const organization = await ensureOrganization(
+        pool,
+        "Imported",
+        email,
+        "Owner",
+      );
+      const session = (await memberships(pool, email)).find(
+        ({ organizationId }) => organizationId === organization,
+      )!;
       const run = () =>
-        importProspectMap(pool, file, "Imported", "ours@platform.example");
+        bring(pool, session.organizationId, readProspectMapFile(file));
       assert.deepEqual(
         await run(),
-        { added: 2 },
+        { added: 3 },
         "only what was read or picked",
       );
       const tables = [
@@ -487,12 +435,6 @@ describe(
       assert.deepEqual(await run(), { added: 0 });
       assert.deepEqual(await counts(), before);
 
-      const { rows } = await pool.query(
-        `SELECT o.id AS "organizationId", u.id AS "userId", 'owner' AS role
-         FROM organizations o, users u
-         WHERE o.name = 'Imported' AND u.email = 'ours@platform.example'`,
-      );
-      const session = rows[0] as Session;
       const find = async (search: string) =>
         getCompany(
           pool,
@@ -511,6 +453,21 @@ describe(
         "not_a_fit",
       );
 
+      // The app shows the same as before.
+      const app = new Store(pool, session);
+      const picked = (await app.record("picked"))!;
+      assert.deepEqual(picked.pipeline, { stage: "notFit", followUp: null });
+      assert.deepEqual(picked.answers, { ads: "no" });
+      assert.equal(picked.notes, "Closed for winter");
+      assert.equal(picked.memberOf.length, 1);
+      assert.deepEqual(
+        (await app.record("read"))!.research,
+        map.record("read")!.research,
+      );
+      assert.equal((await app.fits()).blocked.status, "unavailable");
+      assert.deepEqual(await app.fits(), map.fits());
+      assert.equal((await app.companies()).length, 4);
+
       await updateContact(pool, session, person.id, { deleted: true });
       await updateCompany(pool, session, read.id, { phone: "902-555-0199" });
       await run();
@@ -526,8 +483,175 @@ describe(
         /source_needs_address/,
       );
     });
-  },
-);
+
+    test("a new address on a contact loses the old proof, and a refusal stays", async () => {
+      const { id } = await company(ours, "Orrin Active");
+      const person = await createContact(
+        pool,
+        ours,
+        id,
+        ContactCreate.parse({
+          name: "Dana Sample",
+          email: "dana@orrin.example",
+          source: "https://orrin.example/team",
+          caslBasis: "express_consent",
+          caslEvidenceNote: "Signed up at the show",
+        }),
+      );
+      const app = new Store(pool, ours);
+      const save = (email: string) =>
+        app.saveContact(id, {
+          name: "dana sample",
+          title: null,
+          email,
+          phone: null,
+        });
+      const basis = async () =>
+        (await listContacts(pool, ours, id))[0].caslBasis;
+      await save("Dana@orrin.example");
+      assert.equal(await basis(), "express_consent");
+      await save("other@orrin.example");
+      assert.equal(await basis(), "none_recorded");
+      await updateContact(pool, ours, person.id, { suppressed: true });
+      const record = (await app.record(id))!;
+      assert.equal(record.contacts[0].doNotEmail, true);
+      assert.ok(record.history.length >= 4);
+      assert.ok(record.history[0].byUser);
+      // One organization's store finds nothing of another's.
+      const other = new Store(pool, theirs);
+      assert.equal(await other.record(id), null);
+      await other.removeContact(person.id);
+      await assert.rejects(other.saveNotes(id, "Mine"), code("not_found"));
+      assert.equal((await app.record(id))!.contacts.length, 1);
+    });
+  });
+
+describe("the database inside the app", () => {
+  const folder = mkdtempSync(join(tmpdir(), "platform-"));
+  const file = join(folder, "prospects.db");
+  const started = globalThis as { platform?: Promise<Database> };
+  const restart = async () => {
+    await (await started.platform)?.end();
+    started.platform = undefined;
+    return platform();
+  };
+  before(() => {
+    process.env.PLATFORM_DATA = join(folder, "platform");
+    process.env.PROSPECT_DB = file;
+    delete process.env.PLATFORM_DATABASE_URL;
+    delete process.env.PLATFORM_LOCAL_USER;
+  });
+  after(async () => (await started.platform)?.end());
+
+  test("takes over the old file once and survives without it", async () => {
+    const old = new OldFile(file);
+    old.replaceDirectory([listing("kept", "kept.example")], new Date());
+    old.addToList(old.createList("Monday"), ["kept"]);
+    const store = async () => {
+      const database = await restart();
+      const { rows } = await database.query<{ email: string }>(
+        "SELECT email FROM users",
+      );
+      return new Store(
+        database,
+        (await memberships(database, rows[0].email))[0],
+      );
+    };
+    let app = await store();
+    const [list] = await app.lists();
+    assert.deepEqual([list.name, list.count], ["Monday", 1]);
+    await app.saveStage("kept", "qualified");
+    await app.removeFromList(list.id, "kept");
+    app = await store();
+    assert.equal((await app.lists())[0].count, 0, "the old file stays old");
+    rmSync(file);
+    app = await store();
+    assert.equal((await app.pipelines()).kept.stage, "qualified");
+  });
+
+  test("refuses to open twice", async () => {
+    await assert.rejects(
+      openEmbedded(process.env.PLATFORM_DATA!),
+      /open already/,
+    );
+  });
+
+  test("routes answer only a known user on this computer", async () => {
+    const ask = async (headers: Record<string, string> = {}) => {
+      const response = await handle(
+        new Request("http://localhost:3100/api/platform/companies", {
+          headers: { host: "localhost:3100", ...headers },
+        }),
+        ({ pool, session }) =>
+          listCompanies(pool, session, CompanyQuery.parse({})),
+      );
+      return [response.status, await response.json()] as const;
+    };
+    const pool = await restart();
+    const session = async (name: string) => {
+      const email = `${name}@platform.example`;
+      await ensureOrganization(pool, name, email, name);
+      return (await memberships(pool, email))[0];
+    };
+    const [ours, theirs] = [await session("ours"), await session("theirs")];
+    const { id } = await createCompany(
+      pool,
+      ours,
+      CompanyCreate.parse({ name: "Quillmont Outfitters" }),
+    );
+    await createContact(
+      pool,
+      ours,
+      id,
+      ContactCreate.parse({ name: "Dana Sample", source: "Met at a show" }),
+    );
+    assert.equal((await ask())[0], 200, "the only user of this computer");
+    process.env.PLATFORM_DATABASE_URL = "postgres://server.example/platform";
+    assert.equal((await ask())[0], 401, "a server needs a name");
+    process.env.PLATFORM_LOCAL_USER = "stranger@platform.example";
+    assert.equal((await ask())[0], 403);
+    process.env.PLATFORM_LOCAL_USER = "ours@platform.example";
+    assert.equal((await ask({ host: "platform.example" }))[0], 403);
+    assert.equal((await ask({ origin: "https://evil.example" }))[0], 403);
+    assert.equal(
+      (await ask({ "x-organization-id": theirs.organizationId }))[0],
+      403,
+    );
+    const [status, page] = await ask();
+    assert.equal(status, 200);
+    CompanyPage.parse(page);
+    // What goes over the wire has the shape that the schemas promise.
+    const detail = await getCompany(pool, ours, id);
+    CompanyDetail.parse(JSON.parse(JSON.stringify(detail)));
+    Contact.parse(detail.contacts[0]);
+    const sent = await handle(
+      new Request("http://localhost/", {
+        method: "POST",
+        headers: { host: "localhost", "content-type": "application/json" },
+        body: JSON.stringify({ name: "", canEmail: true }),
+      }),
+      ({ request }) => body(request, CompanyCreate),
+    );
+    assert.equal(sent.status, 422);
+    delete process.env.PLATFORM_DATABASE_URL;
+  });
+});
+
+const listing = (id: string, site: string) => ({
+  id,
+  name: `Company ${id}`,
+  segment: "store" as const,
+  activity: "Clothing store",
+  locations: 1,
+  phone: "905-555-0101",
+  website: `http://${site}`,
+  email: `hello@${site}`,
+  address: "12 Sample Rd",
+  city: "Halifax",
+  province: "NS",
+  lng: -63.5,
+  lat: 44.6,
+});
 
 const entry = (companyId: string, isTop10Selected = false) => ({
   companyId,

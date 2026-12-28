@@ -8,12 +8,13 @@ import { listTitle } from "@/data/today";
 type Props = PageProps<"/lists/[id]">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const found = store().list(Number((await params).id));
+  const found = await (await store()).list((await params).id);
   return { title: found ? listTitle(found.list) : undefined };
 }
 
 export default async function ListPage({ params }: Props) {
-  const found = store().list(Number((await params).id));
+  const saved = await store();
+  const found = await saved.list((await params).id);
   if (!found) notFound();
   const { list, companies } = found;
   return (
@@ -30,8 +31,8 @@ export default async function ListPage({ params }: Props) {
     >
       <CompanyTable
         companies={companies}
-        summaries={store().summaries()}
-        fits={store().fits()}
+        summaries={await saved.summaries()}
+        fits={await saved.fits()}
         listId={list.id}
       />
     </Page>

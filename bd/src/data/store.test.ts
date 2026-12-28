@@ -3,7 +3,14 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { test } from "node:test";
+import { after, test } from "node:test";
+import type { Database } from "../../platform/db.ts";
+import { MIGRATIONS } from "../../platform/old-file.ts";
+import { ensureOrganization } from "../../platform/organizations.ts";
+import { CHECK, FULL } from "../../platform/research.ts";
+import { memberships } from "../../platform/session.ts";
+import { DATABASES, empty } from "../../platform/test-stores.ts";
+import { Store as PreviewStore } from "../../preview/store.ts";
 import {
   filterCompanies,
   type Fits,
@@ -20,7 +27,7 @@ import {
   type EvidenceKind,
   type Findings,
 } from "./model.ts";
-import { MIGRATIONS, Store } from "./store.ts";
+import { Store } from "./app-store.ts";
 
 let count = 0;
 function place(changes: Partial<Place> = {}): Place {
@@ -142,7 +149,7 @@ test("scores the five questions, and lets an answer win", () => {
   assert.equal(chain.drawbacks.length, 1);
 });
 
-test("moves data saved for one city to the new version", () => {
+test("preview: moves data saved for one city to the new version", () => {
   const path = join(mkdtempSync(join(tmpdir(), "prospects-")), "old.db");
   const old = new DatabaseSync(path);
   for (const step of MIGRATIONS.slice(0, 2)) old.exec(step);
@@ -155,13 +162,13 @@ test("moves data saved for one city to the new version", () => {
     INSERT INTO research VALUES ('kept', 'done', 'x', NULL, '{"pages":[],"signals":[1]}');
     INSERT INTO notes VALUES ('kept', 'Call back')`);
   old.close();
-  const store = new Store(path);
+  const store = new PreviewStore(path);
   assert.ok(!store.readAt());
   const record = store.record("kept")!;
   assert.equal(record.company.city, "Mississauga");
   assert.equal(record.company.segment, "other");
   assert.equal(record.notes, "Call back");
-  assert.deepEqual(record.memberOf, [1]);
+  assert.deepEqual(record.memberOf, ["1"]);
   assert.deepEqual(record.research, {
     status: "done",
     at: "x",
@@ -170,185 +177,218 @@ test("moves data saved for one city to the new version", () => {
   assert.equal(store.company("unused"), null);
 });
 
-test("checks, answers, statuses and the top 10", () => {
-  const store = new Store(":memory:");
-  const all = Array.from({ length: 13 }, (_, n) => listing(`Company ${n}`));
-  store.replaceDirectory(all, new Date());
-  const ids = all.map(({ id }) => id);
-  assert.equal(store.queueChecks([...ids, "unknown"]), 13);
-  assert.equal(store.queueChecks(ids), 0);
-  assert.equal(store.queuedForCheck().length, 13);
-  ids.forEach((id, n) =>
-    store.saveCheck(
-      id,
-      n === 12
-        ? { reason: "The site refused" }
-        : { evidence: seen(...(n < 11 ? ["metaTag" as const] : []), "shop") },
+/** The app's store on each kind of database, and the preview's. */
+const STORES: [string, () => Promise<Store>][] = DATABASES.map(
+  ([name, open]) => {
+    let database: Promise<Database> | undefined;
+    after(async () => (await database)?.end());
+    return [
+      name,
+      async () => {
+        const db = await (database ??= empty(open));
+        await db.query("TRUNCATE directory_listings");
+        const user = `${crypto.randomUUID()}@platform.example`;
+        await ensureOrganization(db, user, user, "Sample User");
+        return new Store(db, (await memberships(db, user))[0]);
+      },
+    ];
+  },
+);
+STORES.push([
+  "preview",
+  async () => new PreviewStore(":memory:") as unknown as Store,
+]);
+
+for (const [name, open] of STORES) {
+  test(`${name}: ${"checks, answers, statuses and the top 10"}`, async () => {
+    const store = await open();
+    const all = Array.from({ length: 13 }, (_, n) => listing(`Company ${n}`));
+    await store.replaceDirectory(all, new Date());
+    const ids = all.map(({ id }) => id);
+    assert.equal(await store.queueChecks([...ids, "unknown"]), 13);
+    assert.equal(await store.queueChecks(ids), 0);
+    const first = await store.nextInQueue(CHECK);
+    assert.equal(first?.id, ids[0]);
+    assert.equal((await store.nextInQueue(CHECK, [ids[0]]))?.id, ids[1]);
+    for (const [n, id] of ids.entries())
+      await store.saveCheck(
+        id,
+        n === 12
+          ? { reason: "The site refused" }
+          : { evidence: seen(...(n < 11 ? ["metaTag" as const] : []), "shop") },
+        new Date(),
+      );
+    assert.deepEqual((await store.fits())[ids[12]], {
+      status: "unavailable",
+      score: null,
+      priority: null,
+      adTag: false,
+    });
+    // Only a site that could not be read is worth another try.
+    assert.equal(await store.queueChecks(ids), 1);
+
+    const before = (await store.fits())[ids[0]].score!;
+    await store.saveAnswer(ids[0], "ads", "yes");
+    assert.equal((await store.fits())[ids[0]].score, before + 10);
+    await store.saveAnswer(ids[0], "ads", null);
+    assert.equal((await store.fits())[ids[0]].score, before);
+
+    await store.saveStage(ids[0], "qualified");
+    await store.saveFollowUp(ids[0], "2027-01-04");
+    await store.saveStage(ids[0], "ready");
+    await store.saveStage(ids[1], "notFit");
+    const board = summarise(
+      await store.companies(),
+      await store.fits(),
+      await store.summaries(),
+      await store.pipelines(),
+    );
+    assert.deepEqual(
+      [board.total.found, board.total.checked, board.total.adTag],
+      [13, 12, 11],
+    );
+    assert.deepEqual(
+      board.followUps.map(({ date, stage }) => [date, stage]),
+      [["2027-01-04", "ready"]],
+    );
+    await store.saveStage(ids[0], null);
+    assert.deepEqual(Object.keys(await store.pipelines()), [ids[1]]);
+
+    const list = await store.createList("2026-12-28", true);
+    await store.addToList(list, ids);
+    await store.queueResearch([ids[2]]);
+    await store.saveFindings(
+      ids[2],
+      {
+        ...findings([]),
+        evidence: seen("metaTag", "shop"),
+        refusesEmail: { text: "No spam", url: "https://quillmont.example/" },
+      },
       new Date(),
-    ),
-  );
-  assert.deepEqual(store.fits()[ids[12]], {
-    status: "unavailable",
-    score: null,
-    priority: null,
-    adTag: false,
+    );
+    assert.equal(await store.setTop(list, ids[2], true), false);
+    await store.suggestTop(list);
+    const top = await store.top(list);
+    assert.equal(top.length, 10);
+    assert.ok(!top.includes(ids[2]), "refuses email");
+    assert.ok(!top.includes(ids[1]), "ruled out by the user");
+    assert.equal(await store.setTop(list, ids[11], true), top.length < 10);
   });
-  // Only a site that could not be read is worth another try.
-  assert.equal(store.queueChecks(ids), 1);
 
-  const before = store.fits()[ids[0]].score!;
-  store.saveAnswer(ids[0], "ads", "yes");
-  assert.equal(store.fits()[ids[0]].score, before + 10);
-  store.saveAnswer(ids[0], "ads", null);
-  assert.equal(store.fits()[ids[0]].score, before);
+  test(`${name}: ${"keeps lists through a new reading of the directory"}`, async () => {
+    const store = await open();
+    const [first, second] = [listing(), listing("Bexwick Tooling")];
+    await store.replaceDirectory([first, second], new Date("2026-12-01"));
+    const id = await store.createList("Monday");
+    assert.equal(await store.createList("monday"), id);
+    assert.equal(
+      await store.addToList(id, [first.id, second.id, "unknown"]),
+      2,
+    );
+    assert.equal(await store.addToList(id, [first.id]), 0);
 
-  store.saveStage(ids[0], "qualified", new Date());
-  store.saveFollowUp(ids[0], "2027-01-04");
-  store.saveStage(ids[0], "ready", new Date());
-  store.saveStage(ids[1], "notFit", new Date());
-  const board = summarise(
-    store.companies(),
-    store.fits(),
-    store.summaries(),
-    store.pipelines(),
-  );
-  assert.deepEqual(
-    [board.total.found, board.total.checked, board.total.adTag],
-    [13, 12, 11],
-  );
-  assert.deepEqual(
-    board.followUps.map(({ date, stage }) => [date, stage]),
-    [["2027-01-04", "ready"]],
-  );
-  store.saveStage(ids[0], null, new Date());
-  assert.deepEqual(Object.keys(store.pipelines()), [ids[1]]);
+    await store.replaceDirectory([second], new Date("2027-01-01"));
+    assert.deepEqual(
+      (await store.companies()).map((c) => c.name),
+      ["Bexwick Tooling"],
+    );
+    assert.equal((await store.list(id))?.companies.length, 2);
 
-  const list = store.createList("2026-12-28", new Date(), true);
-  store.addToList(list, ids);
-  store.queueResearch([ids[2]]);
-  store.saveFindings(
-    ids[2],
-    {
-      ...findings([]),
-      evidence: seen("metaTag", "shop"),
-      refusesEmail: { text: "No spam", url: "https://quillmont.example/" },
-    },
-    new Date(),
-  );
-  assert.equal(store.setTop(list, ids[2], true), false);
-  store.suggestTop(list);
-  const top = store.top(list);
-  assert.equal(top.length, 10);
-  assert.ok(!top.includes(ids[2]), "refuses email");
-  assert.ok(!top.includes(ids[1]), "ruled out by the user");
-  assert.equal(store.setTop(list, ids[11], true), top.length < 10);
-});
-
-test("keeps lists through a new reading of the directory", () => {
-  const store = new Store(":memory:");
-  const [first, second] = [listing(), listing("Bexwick Tooling")];
-  store.replaceDirectory([first, second], new Date("2026-12-01"));
-  const id = store.createList("Monday", new Date());
-  assert.equal(store.createList("monday", new Date()), id);
-  assert.equal(store.addToList(id, [first.id, second.id, "unknown"]), 2);
-  assert.equal(store.addToList(id, [first.id]), 0);
-
-  store.replaceDirectory([second], new Date("2027-01-01"));
-  assert.deepEqual(
-    store.companies().map((c) => c.name),
-    ["Bexwick Tooling"],
-  );
-  assert.equal(store.list(id)?.companies.length, 2);
-
-  store.removeFromList(id, first.id);
-  assert.deepEqual(store.memberships(), { [second.id]: [id] });
-  store.deleteList(id);
-  assert.deepEqual(
-    [store.lists(), store.memberships(), store.list(id)],
-    [[], {}, null],
-  );
-});
-
-test("keeps your changes when a company is researched again", () => {
-  const store = new Store(":memory:");
-  const company = listing();
-  store.replaceDirectory([company], new Date());
-  const { id } = company;
-  const names = () => store.contacts(id).map((c) => `${c.name}: ${c.title}`);
-
-  assert.equal(store.queueResearch([id, "unknown"]), 1);
-  assert.equal(store.queueResearch([id], true), 0);
-  assert.equal(store.queuedForResearch()[0].id, id);
-  store.saveFindings(
-    id,
-    findings([
-      person("Sam Peverell", "Marketing Manager"),
-      person("Dana Whitlock", "Owner"),
-      person("Mira Delacourt", "Buyer"),
-    ]),
-    new Date(),
-  );
-  assert.deepEqual(names(), [
-    "Dana Whitlock: Owner",
-    "Sam Peverell: Marketing Manager",
-    "Mira Delacourt: Buyer",
-  ]);
-
-  store.saveContact(id, {
-    name: "dana whitlock",
-    title: "President",
-    email: null,
-    phone: "905-555-0102",
+    await store.removeFromList(id, first.id);
+    assert.deepEqual(await store.memberships(), { [second.id]: [id] });
+    await store.deleteList(id);
+    assert.deepEqual(
+      [await store.lists(), await store.memberships(), await store.list(id)],
+      [[], {}, null],
+    );
   });
-  store.removeContact(
-    store.contacts(id).find((c) => c.name === "Mira Delacourt")!.id,
-  );
-  assert.equal(store.queueResearch([id]), 0);
-  assert.equal(store.queueResearch([id], true), 1);
-  // Sam has left the site, Mira was removed by the user, and Dana was corrected.
-  store.saveFindings(
-    id,
-    findings([
-      person("Dana Whitlock", "Owner"),
-      person("Mira Delacourt", "Buyer"),
-    ]),
-    new Date(),
-  );
-  assert.deepEqual(names(), ["Dana Whitlock: President"]);
-  assert.equal(store.contacts(id)[0].sourceUrl, url);
 
-  store.saveUnavailable(id, "The site could not be reached", new Date());
-  store.saveNotes(id, "Call after lunch");
-  const record = store.record(id)!;
-  assert.equal(record.research?.status, "unavailable");
-  assert.equal(record.contacts.length, 1);
-  assert.equal(record.notes, "Call after lunch");
-  assert.equal(store.summaries()[id].lead?.phone, "905-555-0102");
-});
+  test(`${name}: ${"keeps your changes when a company is researched again"}`, async () => {
+    const store = await open();
+    const company = listing();
+    await store.replaceDirectory([company], new Date());
+    const { id } = company;
+    const names = async () =>
+      (await store.contacts()).map((c) => `${c.name}: ${c.title}`);
 
-test("stops a daily list at its target", () => {
-  const store = new Store(":memory:");
-  const many = Array.from({ length: DAILY_TARGET + 5 }, (_, n) =>
-    listing(`Company ${n}`),
-  );
-  store.replaceDirectory(many, new Date());
-  const ids = many.map((c) => c.id);
-  const today = store.createList("2026-12-28", new Date(), true);
-  assert.equal(store.addToList(today, ids), DAILY_TARGET);
-  assert.equal(store.addToList(today, ids), 0);
-  assert.equal(
-    store.addToList(store.createList("Later", new Date()), ids),
-    ids.length,
-  );
-  assert.equal(store.savedCompanies().length, ids.length);
-  assert.deepEqual(
-    store.lists().map((l) => [l.name, l.isDaily]),
-    [
-      ["Later", false],
-      ["2026-12-28", true],
-    ],
-  );
-});
+    assert.equal(await store.queueResearch([id, "unknown"]), 1);
+    assert.equal(await store.queueResearch([id], true), 0);
+    assert.equal((await store.nextInQueue(FULL))?.id, id);
+    await store.saveFindings(
+      id,
+      findings([
+        person("Sam Peverell", "Marketing Manager"),
+        person("Dana Whitlock", "Owner"),
+        person("Mira Delacourt", "Buyer"),
+      ]),
+      new Date(),
+    );
+    assert.deepEqual(await names(), [
+      "Dana Whitlock: Owner",
+      "Sam Peverell: Marketing Manager",
+      "Mira Delacourt: Buyer",
+    ]);
+
+    await store.saveContact(id, {
+      name: "dana whitlock",
+      title: "President",
+      email: null,
+      phone: "905-555-0102",
+    });
+    await store.removeContact(
+      (await store.contacts()).find((c) => c.name === "Mira Delacourt")!.id,
+    );
+    assert.equal(await store.queueResearch([id]), 0);
+    assert.equal(await store.queueResearch([id], true), 1);
+    // Sam has left the site, Mira was removed by the user, and Dana was corrected.
+    await store.saveFindings(
+      id,
+      findings([
+        person("Dana Whitlock", "Owner"),
+        person("Mira Delacourt", "Buyer"),
+      ]),
+      new Date(),
+    );
+    assert.deepEqual(await names(), ["Dana Whitlock: President"]);
+    assert.equal((await store.contacts())[0].sourceUrl, url);
+
+    await store.saveUnavailable(
+      id,
+      "The site could not be reached",
+      new Date(),
+    );
+    await store.saveNotes(id, "Call after lunch");
+    const record = (await store.record(id))!;
+    assert.equal(record.research?.status, "unavailable");
+    assert.equal(record.contacts.length, 1);
+    assert.equal(record.notes, "Call after lunch");
+    assert.equal((await store.summaries())[id].lead?.phone, "905-555-0102");
+  });
+
+  test(`${name}: ${"stops a daily list at its target"}`, async () => {
+    const store = await open();
+    const many = Array.from({ length: DAILY_TARGET + 5 }, (_, n) =>
+      listing(`Company ${n}`),
+    );
+    await store.replaceDirectory(many, new Date());
+    const ids = many.map((c) => c.id);
+    const today = await store.createList("2026-12-28", true);
+    assert.equal(await store.addToList(today, ids), DAILY_TARGET);
+    assert.equal(await store.addToList(today, ids), 0);
+    assert.equal(
+      await store.addToList(await store.createList("Later"), ids),
+      ids.length,
+    );
+    assert.equal((await store.savedCompanies()).length, ids.length);
+    assert.deepEqual(
+      (await store.lists()).map((l) => [l.name, l.isDaily]),
+      [
+        ["Later", false],
+        ["2026-12-28", true],
+      ],
+    );
+  });
+}
 
 test("filters and sorts", () => {
   const all = [

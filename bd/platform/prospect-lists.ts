@@ -1,7 +1,6 @@
-import type pg from "pg";
 import { record } from "./activities.ts";
 import { COMPANY } from "./companies.ts";
-import { type Db, transaction } from "./db.ts";
+import { type Database, type Db, transaction } from "./db.ts";
 import { ApiError, notFound } from "./errors.ts";
 import {
   type Company,
@@ -90,7 +89,7 @@ export async function getList(
 }
 
 export function addEntry(
-  pool: pg.Pool,
+  pool: Database,
   session: Session,
   listId: string,
   { companyId, isTop10Selected, rank }: EntryInput,
@@ -134,7 +133,7 @@ export function addEntry(
 }
 
 export function updateEntry(
-  pool: pg.Pool,
+  pool: Database,
   session: Session,
   listId: string,
   companyId: string,
@@ -152,7 +151,7 @@ export function updateEntry(
 }
 
 export function removeEntry(
-  pool: pg.Pool,
+  pool: Database,
   session: Session,
   listId: string,
   companyId: string,
@@ -169,7 +168,7 @@ export function removeEntry(
 }
 
 function change(
-  pool: pg.Pool,
+  pool: Database,
   session: Session,
   listId: string,
   companyId: string,

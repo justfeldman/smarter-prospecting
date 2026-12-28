@@ -1,7 +1,6 @@
-/** Shows how full the database is, for each organization. Usage: node platform/growth.ts */
-import { connect } from "./db.ts";
+/** Shows how full the database is, for each organization. */
+import type { Database } from "./db.ts";
 
-const pool = connect();
 const TABLES = {
   companies: "deleted_at IS NULL",
   contacts: "deleted_at IS NULL",
@@ -12,8 +11,8 @@ const TABLES = {
   activities: "true",
   email_suppressions: "true",
 };
-try {
-  const { rows } = await pool.query(
+export async function growth(database: Database): Promise<void> {
+  const { rows } = await database.query<Record<string, string | number>>(
     `SELECT o.name, ${Object.entries(TABLES)
       .map(
         ([table, where]) =>
@@ -25,12 +24,10 @@ try {
     console.log(`\n${name}`);
     console.table(counts);
   }
-  const days = await pool.query(
+  const days = await database.query(
     `SELECT o.name AS organization, c.created_at::date AS day, count(*)::int AS "companies added"
      FROM companies c JOIN organizations o ON o.id = c.organization_id
      GROUP BY o.name, day ORDER BY day, o.name`,
   );
   console.table(days.rows);
-} finally {
-  await pool.end();
 }

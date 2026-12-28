@@ -8,8 +8,8 @@ const MONTH = 30 * 24 * 60 * 60 * 1000;
 let reading: Promise<void> | null = null;
 
 export async function GET() {
-  const saved = store();
-  const readAt = saved.readAt();
+  const saved = await store();
+  const readAt = await saved.readAt();
   if (!readAt || Date.now() - Date.parse(readAt) > MONTH) {
     // Two open tabs share one download.
     reading ??= fetchDirectory()
@@ -25,7 +25,7 @@ export async function GET() {
     }
   }
   return Response.json({
-    companies: saved.companies(),
-    readAt: saved.readAt(),
+    companies: await saved.companies(),
+    readAt: await saved.readAt(),
   });
 }

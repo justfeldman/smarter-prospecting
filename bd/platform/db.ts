@@ -1,38 +1,32 @@
-import pg from "pg";
+/**
+ * One PostgreSQL database, in one of two places: inside the app, as files in `data/platform`, or on
+ * a server, when PLATFORM_DATABASE_URL gives its address. The rest of the code cannot tell.
+ */
+export type Row = Record<string, unknown>;
+export type Db = {
+  query<T = Row>(
+    sql: string,
+    values?: unknown[],
+  ): Promise<{ rows: T[]; rowCount: number }>;
+};
+export type Database = Db & {
+  /** All of the work is saved, or none of it. Inside, use only the `db` that it gives. */
+  transaction<T>(work: (db: Db) => Promise<T>): Promise<T>;
+  end(): Promise<void>;
+};
 
-// Dates stay as written, such as 2026-12-28. The driver would turn them into local midnights.
-pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
-pg.types.setTypeParser(pg.types.builtins.TIMESTAMPTZ, (value) =>
-  new Date(value).toISOString(),
-);
+export const EMBEDDED = "data/platform";
 
-export type Db = Pick<pg.PoolClient, "query">;
-
-export class NotConfigured extends Error {}
-
-export function connect(url = process.env.PLATFORM_DATABASE_URL): pg.Pool {
-  if (!url) throw new NotConfigured("PLATFORM_DATABASE_URL is not set");
-  return new pg.Pool({ connectionString: url, max: 10 });
+export async function connect(
+  url = process.env.PLATFORM_DATABASE_URL,
+): Promise<Database> {
+  if (url) return (await import("./server.ts")).connectToServer(url);
+  return (await import("./embedded.ts")).openEmbedded(
+    process.env.PLATFORM_DATA ?? EMBEDDED,
+  );
 }
 
-// Development reloads modules; the connections have to outlive them.
-const shared = globalThis as { platformPool?: pg.Pool };
-export const pool = () => (shared.platformPool ??= connect());
-
-export async function transaction<T>(
-  from: pg.Pool,
+export const transaction = <T>(
+  database: Database,
   work: (db: Db) => Promise<T>,
-): Promise<T> {
-  const client = await from.connect();
-  try {
-    await client.query("BEGIN");
-    const result = await work(client);
-    await client.query("COMMIT");
-    return result;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-}
+): Promise<T> => database.transaction(work);

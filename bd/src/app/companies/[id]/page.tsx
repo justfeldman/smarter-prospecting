@@ -8,12 +8,13 @@ import { CompanyProfile } from "@/features/companies/company-profile";
 type Props = PageProps<"/companies/[id]">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { title: store().company((await params).id)?.name };
+  const company = await (await store()).company((await params).id);
+  return { title: company?.name };
 }
 
 export default async function CompanyPage({ params }: Props) {
   const { id } = await params;
-  const record = store().record(id);
+  const record = await (await store()).record(id);
   if (!record) notFound();
   return (
     <Page title={record.company.name}>

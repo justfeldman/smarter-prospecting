@@ -12,18 +12,16 @@ export default async function ContactsPage({
 }: PageProps<"/contacts">) {
   await connection();
   const everyone = (await searchParams).show === "all";
-  const all = store().contacts();
+  const saved = await store();
+  const all = await saved.contacts();
   const deciders = all.filter(
     (contact) => contact.isEdited || seniority(contact.title) < 3,
   );
-  const names = new Map(
-    [...new Set(all.map((contact) => contact.companyId))].map((id) => [
-      id,
-      store().company(id)!.name,
-    ]),
-  );
+  const names = await saved.names([
+    ...new Set(all.map(({ companyId }) => companyId)),
+  ]);
   const shown = (everyone ? all : deciders).toSorted((a, b) =>
-    names.get(a.companyId)!.localeCompare(names.get(b.companyId)!),
+    names[a.companyId].localeCompare(names[b.companyId]),
   );
   const tab = (active: boolean) =>
     `inline-flex h-10 items-center border-b-2 font-medium ${
@@ -71,7 +69,7 @@ export default async function ContactsPage({
                     href={`/companies/${contact.companyId}`}
                     className="hover:underline"
                   >
-                    {names.get(contact.companyId)}
+                    {names[contact.companyId]}
                   </Link>
                   <p className="text-xs text-muted">
                     {contact.sourceUrl ? (
@@ -83,6 +81,9 @@ export default async function ContactsPage({
                 </div>
                 <div className="min-w-0 break-words text-muted">
                   {contact.email && <p>{contact.email}</p>}
+                  {contact.doNotEmail && (
+                    <p className="font-medium text-negative">Do not email</p>
+                  )}
                   {contact.phone && (
                     <p className="tabular-nums">{contact.phone}</p>
                   )}

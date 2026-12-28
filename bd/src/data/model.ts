@@ -1,6 +1,6 @@
 /**
  * The data model: the contract every page builds on. A company has one record, and everything
- * else points at `Company.id`. Changing a stored shape needs a new migration in store.ts.
+ * else points at `Company.id`. Changing a stored shape needs a new migration in platform/migrations.
  */
 import type { Segment } from "../lib/segments.ts";
 
@@ -30,7 +30,7 @@ export type Company = {
 };
 
 export type SavedList = {
-  id: number;
+  id: string;
   /** For a daily list, the date it was made for. */
   name: string;
   isDaily: boolean;
@@ -39,7 +39,7 @@ export type SavedList = {
 
 /** A person at a company. */
 export type Contact = {
-  id: number;
+  id: string;
   companyId: string;
   name: string;
   title: string | null;
@@ -49,7 +49,12 @@ export type Contact = {
   sourceUrl: string | null;
   /** Added or changed by the user, so research leaves it alone. */
   isEdited: boolean;
+  /** They or their company refused marketing email. False is not permission. */
+  doNotEmail: boolean;
 };
+
+/** One thing that happened to a company's record. */
+export type HistoryItem = { at: string; text: string; byUser: boolean };
 
 /** The source's own words, and where they are. */
 export type Quote = { text: string; url: string };
@@ -140,7 +145,9 @@ export type CompanyRecord = {
   notes: string;
   lists: SavedList[];
   /** Ids of the lists it is in. */
-  memberOf: number[];
+  memberOf: string[];
+  /** What happened lately, newest first. */
+  history: HistoryItem[];
 };
 
 /** The parts of a record that fit in one row of a table. */

@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // It has a compiled part that cannot be bundled.
-  serverExternalPackages: ["@duckdb/node-api"],
+  // They have compiled parts that cannot be bundled.
+  serverExternalPackages: ["@duckdb/node-api", "@electric-sql/pglite", "pg"],
   turbopack: {
     root: import.meta.dirname,
     rules: {

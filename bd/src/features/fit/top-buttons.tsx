@@ -6,7 +6,7 @@ import { setTop, suggestTop } from "@/app/actions";
 import { Button, quietButton } from "@/components/ui";
 import { TOP_TARGET } from "@/data/model";
 
-export function SuggestTopButton({ listId }: { listId: number }) {
+export function SuggestTopButton({ listId }: { listId: string }) {
   const [pending, start] = useTransition();
   return (
     <Button
@@ -25,7 +25,7 @@ export function TopToggle({
   isTop,
   blocked,
 }: {
-  listId: number;
+  listId: string;
   companyId: string;
   name: string;
   isTop: boolean;

@@ -23,7 +23,7 @@ export function CompanyTable({
   companies: Company[];
   summaries: Record<string, RecordSummary>;
   fits: Record<string, FitSummary>;
-  listId?: number;
+  listId?: string;
   /** Given on Outbound, where the best are chosen. They are shown first. */
   top?: string[];
 }) {

@@ -1,8 +1,7 @@
-import type pg from "pg";
 import { siteOf } from "../src/data/directory.ts";
 import { assignments, record } from "./activities.ts";
 import { listContacts } from "./contacts.ts";
-import { type Db, transaction } from "./db.ts";
+import { type Database, type Db, transaction } from "./db.ts";
 import { ApiError, notFound } from "./errors.ts";
 import {
   CLOSING,
@@ -109,7 +108,7 @@ export async function getCompany(
 }
 
 export function createCompany(
-  pool: pg.Pool,
+  pool: Database,
   session: Session,
   input: CompanyCreate,
 ): Promise<CompanyDetail> {
@@ -130,7 +129,7 @@ export function createCompany(
 }
 
 export function updateCompany(
-  pool: pg.Pool,
+  pool: Database,
   session: Session,
   id: string,
   input: CompanyUpdate,
@@ -194,7 +193,8 @@ async function claimWebsite(
     );
 }
 
-async function setRelationship(
+/** Opens a relationship or moves the open one. Lock the company first. */
+export async function setRelationship(
   db: Db,
   session: Session,
   companyId: string,

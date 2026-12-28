@@ -51,7 +51,7 @@ export function MapExplorer({
   todayName,
 }: {
   lists: SavedList[];
-  memberships: Record<string, number[]>;
+  memberships: Record<string, string[]>;
   fits: Fits;
   pipelines: Record<string, Pipeline>;
   todayName: string;

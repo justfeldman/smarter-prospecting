@@ -8,8 +8,7 @@ import { startChecks, startResearch } from "@/features/research/runner";
 
 /** Adds companies to the daily list that Outbound works from. Returns how many were added. */
 export async function addToToday(companyIds: string[]): Promise<number> {
-  const id = store().createList(today(), new Date(), true);
-  return add(id, companyIds);
+  return add(today(), true, companyIds);
 }
 
 /** Adds companies to a named list, making the list if it is new. */
@@ -19,22 +18,26 @@ export async function saveToList(
 ): Promise<number> {
   const name = String(listName).trim().slice(0, 80);
   if (!name) throw new Error("A list needs a name");
-  return add(store().createList(name, new Date()), companyIds);
+  return add(name, false, companyIds);
 }
 
-function add(listId: number, companyIds: string[]): number {
-  const added = store().addToList(listId, companyIds.map(String));
+async function add(name: string, isDaily: boolean, companyIds: string[]) {
+  const saved = await store();
+  const added = await saved.addToList(
+    await saved.createList(name, isDaily),
+    companyIds.map(String),
+  );
   refresh();
   return added;
 }
 
-export async function removeFromList(listId: number, companyId: string) {
-  store().removeFromList(Number(listId), String(companyId));
+export async function removeFromList(listId: string, companyId: string) {
+  await (await store()).removeFromList(String(listId), String(companyId));
   refresh();
 }
 
-export async function deleteList(listId: number) {
-  store().deleteList(Number(listId));
+export async function deleteList(listId: string) {
+  await (await store()).deleteList(String(listId));
   refresh();
 }
 
@@ -43,7 +46,9 @@ export async function research(
   companyIds: string[],
   again = false,
 ): Promise<number> {
-  const queued = store().queueResearch(companyIds.map(String), again === true);
+  const queued = await (
+    await store()
+  ).queueResearch(companyIds.map(String), again === true);
   startResearch();
   refresh();
   return queued;
@@ -51,7 +56,9 @@ export async function research(
 
 /** Reads home pages to score companies. Returns how many are waiting. */
 export async function checkFit(companyIds: string[]): Promise<number> {
-  const queued = store().queueChecks(companyIds.slice(0, 500).map(String));
+  const queued = await (
+    await store()
+  ).queueChecks(companyIds.slice(0, 500).map(String));
   startChecks();
   refresh();
   return queued;
@@ -62,34 +69,38 @@ export async function saveAnswer(
   question: Question,
   answer: "yes" | "no" | null,
 ) {
-  store().saveAnswer(String(companyId), question, answer);
+  await (await store()).saveAnswer(String(companyId), question, answer);
   refresh();
 }
 
 export async function saveStage(companyId: string, stage: Stage | null) {
-  store().saveStage(String(companyId), stage, new Date());
+  await (await store()).saveStage(String(companyId), stage);
   refresh();
 }
 
 export async function saveFollowUp(companyId: string, date: string | null) {
   if (date !== null && !/^\d{4}-\d\d-\d\d$/.test(date))
     throw new Error("That is not a date");
-  store().saveFollowUp(String(companyId), date);
+  await (await store()).saveFollowUp(String(companyId), date);
   refresh();
 }
 
 export async function setTop(
-  listId: number,
+  listId: string,
   companyId: string,
   isTop: boolean,
 ) {
-  if (!store().setTop(Number(listId), String(companyId), isTop === true))
+  if (
+    !(await (
+      await store()
+    ).setTop(String(listId), String(companyId), isTop === true))
+  )
     throw new Error("This company cannot be chosen");
   refresh();
 }
 
-export async function suggestTop(listId: number) {
-  store().suggestTop(Number(listId));
+export async function suggestTop(listId: string) {
+  await (await store()).suggestTop(String(listId));
   refresh();
 }
 
@@ -100,7 +111,9 @@ export async function saveContact(companyId: string, form: FormData) {
       .slice(0, 200) || null;
   const name = field("name");
   if (!name) throw new Error("A contact needs a name");
-  store().saveContact(String(companyId), {
+  await (
+    await store()
+  ).saveContact(String(companyId), {
     name,
     title: field("title"),
     email: field("email"),
@@ -109,12 +122,14 @@ export async function saveContact(companyId: string, form: FormData) {
   refresh();
 }
 
-export async function removeContact(contactId: number) {
-  store().removeContact(Number(contactId));
+export async function removeContact(contactId: string) {
+  await (await store()).removeContact(String(contactId));
   refresh();
 }
 
 export async function saveNotes(companyId: string, text: string) {
-  store().saveNotes(String(companyId), String(text).slice(0, 10_000));
+  await (
+    await store()
+  ).saveNotes(String(companyId), String(text).slice(0, 10_000));
   refresh();
 }

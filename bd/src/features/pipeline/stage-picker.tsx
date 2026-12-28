@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { saveFollowUp, saveStage } from "@/app/actions";
 import { control } from "@/components/ui";
 import type { Pipeline, Stage } from "@/data/model";
@@ -17,9 +17,11 @@ export function StagePicker({
   onChange: () => void;
 }) {
   const [pending, start] = useTransition();
+  const [failed, setFailed] = useState(false);
   const run = (work: () => Promise<unknown>) =>
     start(async () => {
-      await work().catch(() => {});
+      setFailed(false);
+      await work().catch(() => setFailed(true));
       onChange();
     });
   const choose = (stage: Stage) =>
@@ -63,6 +65,11 @@ export function StagePicker({
             }}
           />
         </label>
+      )}
+      {failed && (
+        <p role="alert" className="text-negative">
+          That was not saved. Try again.
+        </p>
       )}
     </section>
   );

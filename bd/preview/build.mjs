@@ -50,8 +50,7 @@ const ALIASES = {
   "next/cache": shim("next.tsx"),
   "next/dynamic": shim("dynamic.ts"),
   "node:sqlite": shim("sqlite.ts"),
-  "node:fs": shim("node.ts"),
-  "node:path": shim("node.ts"),
+  "@/data/store": `${here}/store.ts`,
   "@/features/research/runner": shim("runner.ts"),
   "@/lib/environment": shim("environment.ts"),
 };
@@ -73,9 +72,8 @@ await build({
   loader: { ".pbf": "binary" },
   define: {
     "process.env.NODE_ENV": '"production"',
-    "process.env.PROSPECT_DB": '"memory"',
   },
-  external: ["fs", "path", "crypto", "node:crypto"],
+  external: ["fs", "node:fs", "path", "crypto", "node:crypto"],
   tsconfig: `${here}/../tsconfig.json`,
   plugins: [
     {

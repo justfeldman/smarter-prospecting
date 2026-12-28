@@ -3,8 +3,8 @@
 Finds the businesses most likely to buy video ad creative: they already make video, pay for ads and
 need new ones all the time. It is a separate product from Smarter Prospecting, with its own data.
 
-Picking up the work? Start with `docs/HANDOFF.md`. The shared database behind later
-milestones is described in `docs/BACKEND_ARCHITECTURE.md`; the app runs without it.
+Picking up the work? Start with `docs/HANDOFF.md`. The database behind every page is described in
+`docs/BACKEND_ARCHITECTURE.md`.
 
 ## Structure
 
@@ -62,8 +62,13 @@ Maps, a free and open map of the world's places, and reads it again monthly. Fre
 are left out because they are often personal. The map background comes from OpenFreeMap. Neither
 needs an account.
 
-Your lists are in `data/prospects.db`. Back that file up. Git ignores it, because this repository
-is public.
+Everything is in a PostgreSQL database inside the app, in the folder `data`. There is nothing to
+install or start for it. To back it up, close the app and copy the folder. Git ignores it, because
+this repository is public.
+
+Coming from an earlier version? Put your `data/prospects.db` in the new app's `data` folder before
+the first start. Its businesses, lists, statuses, contacts and notes are brought over once, and the
+file is left as it was.
 
 `npm run check` runs lint, types and tests, which use fictional companies.
 

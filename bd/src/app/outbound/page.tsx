@@ -23,13 +23,14 @@ const STAGES = [
 export default async function OutboundPage() {
   await connection();
   const name = today();
-  const daily = store()
-    .lists()
-    .find((list) => list.isDaily && list.name === name);
-  const companies = daily ? store().list(daily.id)!.companies : [];
-  const summaries = store().summaries();
-  const fits = store().fits();
-  const top = daily ? store().top(daily.id) : [];
+  const saved = await store();
+  const daily = (await saved.lists()).find(
+    (list) => list.isDaily && list.name === name,
+  );
+  const companies = (daily && (await saved.list(daily.id))?.companies) ?? [];
+  const summaries = await saved.summaries();
+  const fits = await saved.fits();
+  const top = daily ? await saved.top(daily.id) : [];
   const scored = companies.filter(({ id }) => fits[id]?.score).length;
   const withStatus = (status: RecordSummary["status"]) =>
     companies.filter(({ id }) => (summaries[id]?.status ?? null) === status);

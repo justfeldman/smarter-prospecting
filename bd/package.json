@@ -9,20 +9,17 @@
     "start": "next start -H 127.0.0.1 -p 3100",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --test 'src/**/*.test.ts' 'platform/**/*.test.ts'",
+    "test": "node --test --test-concurrency=1 'src/**/*.test.ts' 'platform/**/*.test.ts'",
     "check": "npm run lint && npm run typecheck && npm test",
     "preview": "node preview/build.mjs",
-    "platform:up": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning platform/migrate.ts up",
-    "platform:down": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning platform/migrate.ts down",
-    "platform:seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning platform/seed.ts",
-    "platform:import": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning platform/import-prospect-map.ts",
-    "platform:growth": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning platform/growth.ts"
+    "platform": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning platform/cli.ts"
   },
   "engines": {
     "node": ">=22.18"
   },
   "dependencies": {
     "@duckdb/node-api": "^2.0.1-r.2",
+    "@electric-sql/pglite": "^0.6.4",
     "cheerio": "^1.2.0",
     "lucide-react": "^1.96.0",
     "maplibre-gl": "^6.23.1",

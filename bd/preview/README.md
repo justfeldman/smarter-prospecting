@@ -1,8 +1,10 @@
 # Preview
 
 Builds the app as a page that runs in a browser alone, to click through without installing it. It
-is the same code: `shims/` stand in for Next.js, SQLite's file and the server, and nothing here is
-used by the app. It cannot read websites, so it carries a snapshot of checks made by the app.
+is the app's own pages: `shims/` stand in for Next.js and the server, and nothing here is used by the
+app. `store.ts` keeps the data in SQLite in the browser's memory, since a page alone has no database
+server; it passes the same tests as the app's store. The page cannot read websites, so it carries a
+snapshot of checks. `<database>` is a `prospects.db` from before the platform database.
 
 ```bash
 npm run preview -- <database> <folder>

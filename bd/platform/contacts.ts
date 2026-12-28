@@ -1,6 +1,5 @@
-import type pg from "pg";
 import { assignments, record } from "./activities.ts";
-import { type Db, transaction } from "./db.ts";
+import { type Database, type Db, transaction } from "./db.ts";
 import { ApiError, notFound } from "./errors.ts";
 import type { Contact, ContactCreate, ContactUpdate } from "./schemas.ts";
 import type { Session } from "./session.ts";
@@ -58,7 +57,7 @@ async function getContact(db: Db, session: Session, id: string) {
 }
 
 export function createContact(
-  pool: pg.Pool,
+  pool: Database,
   session: Session,
   companyId: string,
   input: ContactCreate,
@@ -89,7 +88,7 @@ export function createContact(
 }
 
 export function updateContact(
-  pool: pg.Pool,
+  pool: Database,
   session: Session,
   id: string,
   input: ContactUpdate,

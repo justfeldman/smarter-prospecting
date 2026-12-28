@@ -1,5 +1,7 @@
 import type { Company, Evidence, Findings } from "@/data/model";
-import { store } from "@/data/store";
+import type { Store } from "@/data/app-store";
+import { localStore } from "@/data/store";
+import { CHECK, FULL, type Method } from "@platform/research.ts";
 import { Unavailable, Web } from "./web";
 import { checkWebsite, researchWebsite } from "./website";
 
@@ -26,73 +28,94 @@ function websiteOf(company: Company): string {
 
 /** Full readings of the companies picked for outreach. Safe to call at any time. */
 export function startResearch(): void {
-  start("research", 6, () => store().queuedForResearch(), {
+  start(FULL, 6, {
     job: websiteResearcher,
-    save: (id, findings) => store().saveFindings(id, findings, new Date()),
-    fail: (id, reason) => store().saveUnavailable(id, reason, new Date()),
+    save: (store, id, findings) => store.saveFindings(id, findings, new Date()),
+    fail: (store, id, reason) => store.saveUnavailable(id, reason, new Date()),
   });
 }
 
 /** Home pages only, for scoring. Each company is a different site, so many can be read at once. */
 export function startChecks(): void {
-  start("checks", 16, () => store().queuedForCheck(), {
+  start(CHECK, 16, {
     job: websiteChecker,
-    save: (id, evidence) => store().saveCheck(id, { evidence }, new Date()),
-    fail: (id, reason) => store().saveCheck(id, { reason }, new Date()),
+    save: (store, id, evidence) =>
+      store.saveCheck(id, { evidence }, new Date()),
+    fail: (store, id, reason) => store.saveCheck(id, { reason }, new Date()),
   });
 }
 
 type Work<T> = {
   job: (web: Web) => (company: Company) => Promise<T>;
-  save: (id: string, result: T) => void;
-  fail: (id: string, reason: string) => void;
+  save: (store: Store, id: string, result: T) => Promise<void>;
+  fail: (store: Store, id: string, reason: string) => Promise<void>;
 };
 
-const shared = globalThis as { runs?: Map<string, Promise<void>> };
+const shared = globalThis as { runs?: Map<Method, { again: boolean }> };
 
 /** Works through a queue in the background, once at a time. */
-function start<T>(
-  name: string,
-  atOnce: number,
-  queue: () => Company[],
-  work: Work<T>,
-): void {
+function start<T>(method: Method, atOnce: number, work: Work<T>): void {
   const runs = (shared.runs ??= new Map());
-  if (runs.has(name)) return;
-  runs.set(
-    name,
-    run(atOnce, queue, work).finally(() => {
-      runs.delete(name);
-      // Something may have joined the queue as the last worker stopped.
-      if (queue().length) start(name, atOnce, queue, work);
-    }),
-  );
+  const running = runs.get(method);
+  if (running) {
+    // Something may join the queue as the last worker stops.
+    running.again = true;
+    return;
+  }
+  const state = { again: true };
+  runs.set(method, state);
+  void (async () => {
+    try {
+      const store = await localStore();
+      while (state.again) {
+        state.again = false;
+        await run(store, method, atOnce, work);
+        await store.takeStock();
+      }
+    } catch (error) {
+      // What is left waits in the queue for the next start.
+      console.error(error);
+    } finally {
+      runs.delete(method);
+    }
+  })();
 }
 
 async function run<T>(
+  store: Store,
+  method: Method,
   atOnce: number,
-  queue: () => Company[],
   { job, save, fail }: Work<T>,
 ): Promise<void> {
   // A new one for each run, so robots.txt is read again.
   const read = job(new Web());
   const taken = new Set<string>();
-  const worker = async () => {
+  const next = async () => {
     for (;;) {
-      const company = queue().find(({ id }) => !taken.has(id));
-      if (!company) return;
-      taken.add(company.id);
+      const company = await store.nextInQueue(method, [...taken]);
+      // Another worker may have taken it while we waited for the answer.
+      if (company && taken.has(company.id)) continue;
+      if (company) taken.add(company.id);
+      return company;
+    }
+  };
+  const worker = async () => {
+    for (let company = await next(); company; company = await next()) {
+      const { id } = company;
+      let found: { result: T } | { reason: string };
       try {
-        save(company.id, await read(company));
+        found = { result: await read(company) };
       } catch (error) {
         if (!(error instanceof Unavailable)) console.error(error);
-        fail(
-          company.id,
-          error instanceof Unavailable
-            ? error.message
-            : "The site could not be understood",
-        );
+        found = {
+          reason:
+            error instanceof Unavailable
+              ? error.message
+              : "The site could not be understood",
+        };
       }
+      if ("result" in found) await save(store, id, found.result);
+      else await fail(store, id, found.reason);
     }
   };
   await Promise.all(Array.from({ length: atOnce }, worker));

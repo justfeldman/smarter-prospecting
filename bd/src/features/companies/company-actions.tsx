@@ -21,7 +21,7 @@ export function CompanyActions({
 }: {
   companyId: string;
   lists: SavedList[];
-  memberOf: number[];
+  memberOf: string[];
   todayName: string;
   onChange: () => void;
 }) {
@@ -105,7 +105,7 @@ export function RemoveButton({
   companyId,
   name,
 }: {
-  listId: number;
+  listId: string;
   companyId: string;
   name: string;
 }) {
@@ -127,7 +127,7 @@ export function DeleteListButton({
   listId,
   title,
 }: {
-  listId: number;
+  listId: string;
   title: string;
 }) {
   const [pending, start] = useTransition();

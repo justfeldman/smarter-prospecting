@@ -11,8 +11,9 @@ export const metadata: Metadata = { title: "Companies" };
 
 export default async function CompaniesPage() {
   await connection();
-  const lists = store().lists();
-  const companies = store().savedCompanies();
+  const saved = await store();
+  const lists = await saved.lists();
+  const companies = await saved.savedCompanies();
   return (
     <Page
       title="Companies"
@@ -56,8 +57,8 @@ export default async function CompaniesPage() {
       {companies.length ? (
         <CompanyTable
           companies={companies}
-          summaries={store().summaries()}
-          fits={store().fits()}
+          summaries={await saved.summaries()}
+          fits={await saved.fits()}
         />
       ) : (
         <p className="text-muted">

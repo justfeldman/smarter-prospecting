@@ -9,6 +9,7 @@ import { canDecide } from "@/data/seniority";
 import { MarketingProfile } from "@/features/fit/marketing-profile";
 import { StagePicker } from "@/features/pipeline/stage-picker";
 import { CompanyFit } from "@/features/fit/company-fit";
+import { CompanyHistory } from "./company-history";
 import { CompanyNotes } from "./company-notes";
 import { CompanyResearch } from "./company-research";
 
@@ -135,6 +136,7 @@ export function CompanyProfile({
               onChange={reload}
             />
             <CompanyNotes companyId={id} notes={record.notes} />
+            <CompanyHistory items={record.history} />
           </>
         )}
       </div>

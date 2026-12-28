@@ -16,12 +16,12 @@ const share = (part: number, whole: number) =>
 
 export default async function DashboardPage() {
   await connection();
-  const saved = store();
+  const saved = await store();
   const { total, segments, stages, followUps } = summarise(
-    saved.companies(),
-    saved.fits(),
-    saved.summaries(),
-    saved.pipelines(),
+    await saved.companies(),
+    await saved.fits(),
+    await saved.summaries(),
+    await saved.pipelines(),
   );
   const best = segments
     .filter(([, tally]) => tally.checked >= 20)

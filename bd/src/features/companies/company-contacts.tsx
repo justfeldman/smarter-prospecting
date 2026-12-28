@@ -131,6 +131,11 @@ export function CompanyContacts({
                 {contact.email && (
                   <p className="break-words">{contact.email}</p>
                 )}
+                {contact.doNotEmail && (
+                  <p className="font-medium text-negative">
+                    Do not send marketing email. They or their company said no.
+                  </p>
+                )}
                 {contact.phone && (
                   <a
                     className={textLink}

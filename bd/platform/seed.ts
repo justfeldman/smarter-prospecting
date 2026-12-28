@@ -1,9 +1,9 @@
 /**
  * Made-up companies to try the platform with, in an organization of their own. Running it again
- * changes nothing. Usage: node platform/seed.ts
+ * changes nothing.
  */
-import type pg from "pg";
-import { connect, type Db, transaction } from "./db.ts";
+import { type Database, type Db, transaction } from "./db.ts";
+import { ensureOrganization } from "./organizations.ts";
 import { LIST_LIMIT, TOP_LIMIT } from "./schemas.ts";
 
 export const SAMPLE = {
@@ -22,7 +22,7 @@ const NAMES = LAST.split(",").flatMap((last) =>
   FIRST.split(",").map((first) => `${first}wick ${last}`),
 );
 
-export async function seed(pool: pg.Pool): Promise<void> {
+export async function seed(pool: Database): Promise<void> {
   await transaction(pool, async (db) => {
     const organization = await ensureOrganization(
       db,
@@ -79,32 +79,6 @@ export async function seed(pool: pg.Pool): Promise<void> {
     await fill(db, organization, daily, companies.slice(0, LIST_LIMIT));
     await fill(db, organization, custom, companies.slice(0, 2));
   });
-}
-
-/** Finds or makes an organization, its user, and the membership. */
-export async function ensureOrganization(
-  db: Db,
-  name: string,
-  email: string,
-  userName: string,
-): Promise<string> {
-  await db.query(
-    "INSERT INTO organizations (name) VALUES ($1) ON CONFLICT DO NOTHING",
-    [name],
-  );
-  await db.query(
-    "INSERT INTO users (email, name) VALUES ($1, $2) ON CONFLICT DO NOTHING",
-    [email.toLowerCase(), userName],
-  );
-  const { rows } = await db.query<{ id: string }>(
-    `WITH found AS (SELECT o.id AS organization_id, u.id AS user_id
-       FROM organizations o, users u WHERE o.name = $1 AND u.email = $2),
-     joined AS (INSERT INTO organization_members (organization_id, user_id, role)
-       SELECT organization_id, user_id, 'owner' FROM found ON CONFLICT DO NOTHING)
-     SELECT organization_id AS id FROM found`,
-    [name, email.toLowerCase()],
-  );
-  return rows[0].id;
 }
 
 async function company(
@@ -186,14 +160,4 @@ async function fill(
        VALUES ($1, $2, $3)`,
       [organization, listId, id],
     );
-}
-
-if (import.meta.main) {
-  const pool = connect();
-  try {
-    await seed(pool);
-    console.log("Sample organization is ready");
-  } finally {
-    await pool.end();
-  }
 }

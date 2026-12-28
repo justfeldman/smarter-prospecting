@@ -14,10 +14,10 @@ import OutboundPage from "@/app/outbound/page";
 import PlannedPage from "@/app/[planned]/page";
 import { MainNav } from "@/components/main-nav";
 import type { Listing } from "@/data/directory";
-import { store } from "@/data/store";
 import { callListCsv } from "@/features/companies/csv";
 import { onRender, type PageFunction, path, readHash, search } from "./router";
 import { load, save, type SaveState } from "./saved";
+import { local as store } from "./store";
 
 const loading = document.getElementById("loading")!;
 const root = createRoot(document.getElementById("app")!);
@@ -119,7 +119,7 @@ function answerRequests() {
     const link = (event.target as Element).closest?.('a[href$="/csv"]');
     if (!link) return;
     event.preventDefault();
-    const id = Number(link.getAttribute("href")!.split("/")[2]);
+    const id = link.getAttribute("href")!.split("/")[2];
     const { list, companies } = store().list(id)!;
     const downloads = await window.claude?.use("downloads");
     await downloads

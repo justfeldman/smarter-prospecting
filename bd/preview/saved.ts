@@ -2,7 +2,7 @@
  * Keeps what the user does: one document for each company they touch and one for each list, in the
  * page's own database, private to them. Without that, this browser remembers it.
  */
-import { store } from "@/data/store";
+import { local as store } from "./store";
 import type { DatabaseSync } from "node:sqlite";
 
 type Json = Record<string, unknown>;

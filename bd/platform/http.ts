@@ -1,11 +1,11 @@
 /** What every platform route does: check the user, check the input, answer in one shape. */
-import type pg from "pg";
 import { z } from "zod";
-import { NotConfigured, pool } from "./db.ts";
+import type { Database } from "./db.ts";
 import { ApiError } from "./errors.ts";
 import { type Session, sessionOf } from "./session.ts";
+import { platform } from "./setup.ts";
 
-export type Call = { pool: pg.Pool; session: Session; request: Request };
+export type Call = { pool: Database; session: Session; request: Request };
 
 export async function handle(
   request: Request,
@@ -13,9 +13,9 @@ export async function handle(
   status = 200,
 ): Promise<Response> {
   try {
-    const database = pool();
-    const session = await sessionOf(database, request);
-    return Response.json(await work({ pool: database, session, request }), {
+    const pool = await platform();
+    const session = await sessionOf(pool, request.headers);
+    return Response.json(await work({ pool, session, request }), {
       status,
     });
   } catch (error) {
@@ -28,12 +28,6 @@ export async function handle(
           message,
         })),
       });
-    if (error instanceof NotConfigured)
-      return failure(
-        503,
-        "not_configured",
-        "The platform database is not set up",
-      );
     console.error(error);
     return failure(500, "fault", "Something went wrong");
   }

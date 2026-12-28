@@ -1,103 +1,82 @@
 /** Usage: node platform/migrate.ts up | down [--delete-data] | status */
-import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import type pg from "pg";
-import { connect, transaction } from "./db.ts";
+import type { Database, Db } from "./db.ts";
+import { type Migration, migrations } from "./migrations.ts";
 
-const FOLDER = `${import.meta.dirname}/migrations`;
-
-function migrations() {
-  return readdirSync(FOLDER)
-    .filter((file) => file.endsWith(".up.sql"))
-    .sort()
-    .map((file) => {
-      const up = readFileSync(`${FOLDER}/${file}`, "utf8");
-      return {
-        version: file.replace(".up.sql", ""),
-        up,
-        down: readFileSync(
-          `${FOLDER}/${file.replace(".up.", ".down.")}`,
-          "utf8",
-        ),
-        checksum: createHash("sha256").update(up).digest("hex"),
-      };
-    });
-}
-
-async function applied(pool: pg.Pool): Promise<Map<string, string>> {
-  await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+async function applied(db: Db): Promise<Map<string, string>> {
+  await db.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
-  const { rows } = await pool.query<{ version: string; checksum: string }>(
+  const { rows } = await db.query<{ version: string; checksum: string }>(
     "SELECT version, checksum FROM schema_migrations",
   );
   return new Map(rows.map((row) => [row.version, row.checksum]));
 }
 
-/** Applies what is missing and returns it. */
-export async function up(pool: pg.Pool): Promise<string[]> {
-  const before = await applied(pool);
-  const done: string[] = [];
-  for (const { version, up, checksum } of migrations()) {
-    const known = before.get(version);
-    if (known && known !== checksum)
-      throw new Error(`${version} was edited after it ran. Add a new one.`);
-    if (known) continue;
-    await transaction(pool, async (db) => {
+async function checksum(text: string): Promise<string> {
+  const hash = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text),
+  );
+  return [...new Uint8Array(hash)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/** Applies what is missing and returns it. All or nothing, and one program at a time. */
+export async function up(
+  database: Database,
+  all: Migration[] = migrations(),
+): Promise<string[]> {
+  return database.transaction(async (db) => {
+    await db.query("SELECT pg_advisory_xact_lock(724311)");
+    const before = await applied(db);
+    const done: string[] = [];
+    for (const { version, up } of all) {
+      const known = before.get(version);
+      const sum = await checksum(up);
+      if (known && known !== sum)
+        throw new Error(`${version} was edited after it ran. Add a new one.`);
+      if (known) continue;
       await db.query(up);
       await db.query(
         "INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)",
-        [version, checksum],
+        [version, sum],
       );
-    });
-    done.push(version);
-  }
-  return done;
+      done.push(version);
+    }
+    return done;
+  });
 }
 
 /** Takes back every migration, newest first. */
 export async function down(
-  pool: pg.Pool,
+  database: Database,
   deleteData = false,
 ): Promise<string[]> {
-  const before = await applied(pool);
-  const known = migrations().filter(({ version }) => before.has(version));
-  if (!deleteData && before.has("001_organizations")) {
-    const { rows } = await pool.query("SELECT 1 FROM organizations LIMIT 1");
-    if (rows.length)
-      throw new Error(
-        "This would delete everything in the database. Make a backup, then add --delete-data.",
-      );
-  }
-  for (const { version, down } of known.toReversed())
-    await transaction(pool, async (db) => {
+  return database.transaction(async (db) => {
+    const before = await applied(db);
+    const known = migrations().filter(({ version }) => before.has(version));
+    if (!deleteData && before.has("001_organizations")) {
+      const { rows } = await db.query("SELECT 1 FROM organizations LIMIT 1");
+      if (rows.length)
+        throw new Error(
+          "This would delete everything in the database. Make a backup, then add --delete-data.",
+        );
+    }
+    const done: string[] = [];
+    for (const { version, down } of known.toReversed()) {
       await db.query(down);
       await db.query("DELETE FROM schema_migrations WHERE version = $1", [
         version,
       ]);
-    });
-  return known.map(({ version }) => version).reverse();
+      done.push(version);
+    }
+    return done;
+  });
 }
 
-if (import.meta.main) {
-  const pool = connect();
-  const [command, flag] = process.argv.slice(2);
-  try {
-    if (command === "up")
-      console.log("Applied:", (await up(pool)).join(", ") || "nothing new");
-    else if (command === "down")
-      console.log(
-        "Taken back:",
-        (await down(pool, flag === "--delete-data")).join(", ") || "nothing",
-      );
-    else {
-      const done = await applied(pool);
-      for (const { version } of migrations())
-        console.log(done.has(version) ? "applied" : "missing", version);
-    }
-  } catch (error) {
-    console.error((error as Error).message);
-    process.exitCode = 1;
-  } finally {
-    await pool.end();
-  }
+export async function status(database: Database): Promise<string[]> {
+  const done = await applied(database);
+  return migrations().map(
+    ({ version }) => `${done.has(version) ? "applied" : "missing"} ${version}`,
+  );
 }
