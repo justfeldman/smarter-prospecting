@@ -55,6 +55,10 @@ To try the engine alone:
 uv run python -m smarter_research "Company name" --website company.com --ticker ABC
 ```
 
+## Prospect Map, the AI consulting BD app
+
+A separate product in `bd/`, with its own data. See `bd/README.md`.
+
 ## NextCall, the iPhone calling app
 
 See [ios/README.md](ios/README.md).

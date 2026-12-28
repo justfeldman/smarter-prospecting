@@ -1,0 +1,51 @@
+import type { ComponentProps, ReactNode } from "react";
+
+/* 16px text on phones stops iOS zooming in when a field is focused. */
+export const control =
+  "h-10 rounded-md border border-line bg-surface px-3 text-base text-ink sm:text-sm";
+
+export const quietButton =
+  "inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-line bg-surface px-3 font-medium hover:bg-subtle disabled:text-muted";
+
+export function Button({ className = "", ...props }: ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      className={`inline-flex h-10 items-center justify-center whitespace-nowrap rounded-md bg-accent px-4 font-medium text-white hover:bg-accent-strong disabled:cursor-default disabled:bg-subtle disabled:text-muted ${className}`}
+      {...props}
+    />
+  );
+}
+
+export function Page({
+  title,
+  intro,
+  action,
+  children,
+}: {
+  title: string;
+  intro?: ReactNode;
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          {intro && <p className="mt-1 max-w-prose text-muted">{intro}</p>}
+        </div>
+        {action}
+      </header>
+      {children}
+    </div>
+  );
+}
+
+export function Panel({ children }: { children: ReactNode }) {
+  return (
+    <section className="rounded-lg border border-line bg-surface">
+      {children}
+    </section>
+  );
+}

@@ -26,6 +26,8 @@ engine design, open decisions and milestones.
 - `backend/` (FastAPI, worker), `research/`, `ai/`: Python packages in one uv workspace.
 - `ios/`: NextCall, a separate product: an iPhone calling app (SwiftUI) over the `CallQueueCore` Swift
   package. It has its own lists; never feed it Smarter Prospecting data.
+- `bd/`: Prospect Map, a separate product: the map-first BD app for AI consulting (Next.js and one SQLite
+  file). It has its own data; never feed it Smarter Prospecting data. Read `bd/README.md` first.
 - `database/migrations/`: PostgreSQL, plain SQL. Never edit an applied migration; add a new one.
 
 ## Commands
@@ -44,6 +46,8 @@ In `frontend/`:
 npm run check      # lint, types and unit tests
 npm run build
 ```
+
+In `bd/`, run `npm run check` and `npm run build`.
 
 For `ios/`, run `swift test --package-path ios/CallQueueCore`. The app itself needs Xcode; the iOS
 workflow builds it and runs the practice loop on every push.
@@ -109,6 +113,7 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-25 | Independent needs a statement about ownership; finding no parent is Unknown |
 | 2026-12-25 | `reasons_to_call` in the database is the only definition of a reason to call |
 | 2026-12-27 | NextCall is a separate product with its own lists, stored on the iPhone; sentences are read by fixed rules |
+| 2026-12-28 | Prospect Map is a separate product in `bd/`: map as homepage, one record per company, Today's 100 shared with Outbound |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
 @frontend/AGENTS.md

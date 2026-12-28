@@ -1,0 +1,65 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { connection } from "next/server";
+import { DeleteListButton } from "@/components/company-actions";
+import { CompanyTable } from "@/components/company-table";
+import { Page, Panel, quietButton } from "@/components/ui";
+import { store } from "@/lib/store";
+import { listTitle } from "@/lib/today";
+
+export const metadata: Metadata = { title: "Companies" };
+
+export default async function CompaniesPage() {
+  await connection();
+  const lists = store().lists();
+  const companies = store().savedCompanies();
+  return (
+    <Page
+      title="Companies"
+      intro="Every business you have picked from the map. Each one has a single record, shared by every page."
+      action={
+        <Link href="/" className={quietButton}>
+          Find more on the map
+        </Link>
+      }
+    >
+      {lists.length > 0 && (
+        <>
+          <h2 className="mb-2 font-semibold">Lists</h2>
+          <Panel>
+            <ul className="divide-y divide-line">
+              {lists.map((list) => (
+                <li
+                  key={list.id}
+                  className="flex items-center gap-3 px-4 py-1.5"
+                >
+                  <Link
+                    href={`/lists/${list.id}`}
+                    className="flex-1 font-medium hover:underline"
+                  >
+                    {listTitle(list)}
+                  </Link>
+                  <span className="tabular-nums text-muted">{list.count}</span>
+                  <DeleteListButton listId={list.id} title={listTitle(list)} />
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </>
+      )}
+      <h2 className="mb-2 mt-6 font-semibold">
+        All companies{" "}
+        <span className="font-normal tabular-nums text-muted">
+          {companies.length}
+        </span>
+      </h2>
+      {companies.length ? (
+        <CompanyTable companies={companies} />
+      ) : (
+        <p className="text-muted">
+          Nothing saved yet. Pick businesses on the map and they appear here.
+        </p>
+      )}
+    </Page>
+  );
+}

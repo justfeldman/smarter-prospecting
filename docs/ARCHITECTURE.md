@@ -21,6 +21,7 @@ flowchart LR
 | `research/` | Collecting public sources, normalising them into evidence, reporting progress | Write to PostgreSQL or know about HTTP routes |
 | `ai/` | The analyzer interface, analysis, findings schema | Fetch web pages or write to PostgreSQL |
 | `database/` | Schema and migrations | Contain business rules |
+| `bd/` | Prospect Map, a separate product: map-first BD for AI consulting, with its own database file | Read or feed Smarter Prospecting data |
 | `ios/` | NextCall, a separate product: a calling app. Its list and history stay on the iPhone | Depend on the backend, or send a prospect anywhere |
 
 Only the backend crosses these boundaries. `research/` and `ai/` are Python packages
