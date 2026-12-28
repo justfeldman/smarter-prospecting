@@ -1,5 +1,9 @@
 # Platform backend foundation: build brief for Grok in Cursor
 
+> **Replaced on 2026-12-28.** Milestone 1 is built in `bd/platform/`, with small differences. Do not
+> build from this. Read `BACKEND_ARCHITECTURE.md` and `HANDOFF.md`. Section 6 is still the plan for
+> later modules.
+
 Build one central business database on my website. Prospecting is its first application. Consulting,
 project delivery, automations and marketing come later and must fit without redesigning it.
 

@@ -1,0 +1,15 @@
+# The platform's database, on this computer only. The password is for development.
+name: prospect-platform
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: platform
+      POSTGRES_DB: platform
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - data:/var/lib/postgresql/data
+volumes:
+  data:

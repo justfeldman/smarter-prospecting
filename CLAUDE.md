@@ -48,7 +48,8 @@ npm run check      # lint, types and unit tests
 npm run build
 ```
 
-In `bd/`, run `npm run check` and `npm run build`.
+In `bd/`, run `npm run check` and `npm run build`. Platform tests need `PLATFORM_TEST_DATABASE_URL`, an
+empty scratch database.
 
 For `ios/`, run `swift test --package-path ios/CallQueueCore`. The app itself needs Xcode; the iOS
 workflow builds it and runs the practice loop on every push.
@@ -119,6 +120,7 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-28 | A hosted platform database is planned in `bd/docs/PLATFORM-BRIEF.md`; a company is not a client |
 | 2026-12-28 | Prospect Map moved from AI consulting in one city to video ad creative across Canada, from Overture Maps |
 | 2026-12-28 | Fit is scored by fixed rules on five questions; a person's answer replaces the estimate |
+| 2026-12-28 | The platform database is PostgreSQL in `bd/platform/`, built beside Prospect Map; its pages move over in Milestone 2 |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
 @frontend/AGENTS.md

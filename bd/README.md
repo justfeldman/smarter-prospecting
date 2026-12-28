@@ -3,8 +3,8 @@
 Finds the businesses most likely to buy video ad creative: they already make video, pay for ads and
 need new ones all the time. It is a separate product from Smarter Prospecting, with its own data.
 
-Picking up the work? Start with `docs/HANDOFF.md`. The plan for a shared hosted database is in
-`docs/PLATFORM-BRIEF.md`.
+Picking up the work? Start with `docs/HANDOFF.md`. The shared database behind later
+milestones is described in `docs/BACKEND_ARCHITECTURE.md`; the app runs without it.
 
 ## Structure
 

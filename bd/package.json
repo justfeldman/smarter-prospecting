@@ -9,9 +9,14 @@
     "start": "next start -H 127.0.0.1 -p 3100",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --test 'src/**/*.test.ts'",
+    "test": "node --test 'src/**/*.test.ts' 'platform/**/*.test.ts'",
     "check": "npm run lint && npm run typecheck && npm test",
-    "preview": "node preview/build.mjs"
+    "preview": "node preview/build.mjs",
+    "platform:up": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning platform/migrate.ts up",
+    "platform:down": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning platform/migrate.ts down",
+    "platform:seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning platform/seed.ts",
+    "platform:import": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning platform/import-prospect-map.ts",
+    "platform:growth": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning platform/growth.ts"
   },
   "engines": {
     "node": ">=22.18"
@@ -22,15 +27,18 @@
     "lucide-react": "^1.96.0",
     "maplibre-gl": "^6.23.1",
     "next": "16.5.3",
+    "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "robots-parser": "^3.1.2",
-    "undici": "^7.30.5"
+    "undici": "^7.30.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/sql.js": "^1.16.1",

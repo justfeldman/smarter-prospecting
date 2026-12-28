@@ -170,7 +170,7 @@ export function groupPlaces(places: readonly Place[]): Listing[] {
 }
 
 /** What identifies a website: quillmont.example for shop.quillmont.example/en. */
-function siteOf(website: string | null): string | null {
+export function siteOf(website: string | null): string | null {
   const host = /^(?:https?:\/\/)?([^/?#]+)/i.exec(website ?? "")?.[1];
   const site = host
     ?.toLowerCase()
