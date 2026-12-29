@@ -10,6 +10,7 @@ import {
 } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import type { Company } from "@/data/model";
+import { COUNTRIES, type Country } from "@/lib/countries";
 import { MAP_STYLE, MAP_WORKER } from "@/lib/environment";
 
 setWorkerUrl(MAP_WORKER);
@@ -27,12 +28,14 @@ export type Bounds = {
 };
 
 export default function BusinessMap({
+  country,
   companies,
   reviewed,
   selected,
   onPick,
   onMove,
 }: {
+  country: Country;
   companies: Company[];
   reviewed: ReadonlySet<string>;
   selected: Company | null;
@@ -48,17 +51,14 @@ export default function BusinessMap({
     handlers.current = { onPick, onMove };
   });
 
+  const shown = useRef(country);
   useEffect(() => {
     let view: MapView;
     try {
       view = new MapView({
         container: container.current!,
         style: MAP_STYLE,
-        // Southern Canada, or on a phone the corner of it with most of the businesses.
-        bounds:
-          container.current!.clientWidth < 600
-            ? [-84, 41.7, -71, 47.2]
-            : [-133, 42, -51, 57],
+        bounds: viewOf(shown.current, container.current!),
         dragRotate: false,
         pitchWithRotate: false,
       });
@@ -103,6 +103,12 @@ export default function BusinessMap({
     }
     return () => view.remove();
   }, []);
+
+  useEffect(() => {
+    if (!map || shown.current === country) return;
+    shown.current = country;
+    map.fitBounds(viewOf(country, container.current!), { duration: 0 });
+  }, [map, country]);
 
   useEffect(() => {
     map?.getSource<GeoJSONSource>("companies")?.setData({
@@ -156,6 +162,14 @@ export default function BusinessMap({
     />
   );
 }
+
+/** A whole country, or on a phone the part of it with most of the businesses. */
+const viewOf = (
+  country: Country,
+  { clientWidth }: HTMLElement,
+): [number, number, number, number] => [
+  ...COUNTRIES[country][clientWidth < 600 ? "phoneView" : "view"],
+];
 
 function edges(bounds: LngLatBounds): Bounds {
   return {

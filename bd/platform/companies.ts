@@ -18,6 +18,7 @@ import type { Session } from "./session.ts";
 /** API field to column. */
 const COLUMNS = {
   name: "name",
+  country: "country",
   segment: "segment",
   activity: "activity",
   locations: "locations",
@@ -31,7 +32,7 @@ const COLUMNS = {
   longitude: "longitude",
 };
 
-export const COMPANY = `c.id, c.name, c.segment, c.activity, c.locations, c.phone, c.website,
+export const COMPANY = `c.id, c.name, c.country, c.segment, c.activity, c.locations, c.phone, c.website,
   c.email, c.address, c.city, c.province, c.latitude, c.longitude,
   c.created_at AS "createdAt", c.updated_at AS "updatedAt", c.deleted_at AS "deletedAt"`;
 
@@ -45,6 +46,7 @@ export async function listCompanies(
     AND ($2::text IS NULL OR c.name ILIKE '%' || $2 || '%' OR c.city ILIKE $2 || '%')
     AND ($3::text IS NULL OR c.segment = $3)
     AND ($4::text IS NULL OR c.province = $4)
+    AND ($7::text IS NULL OR c.country = $7)
     AND (($5::text IS NULL AND $6::text IS NULL) OR EXISTS (
       SELECT 1 FROM company_relationships r
       WHERE r.company_id = c.id AND r.organization_id = $1 AND r.ended_on IS NULL
@@ -56,10 +58,11 @@ export async function listCompanies(
     query.province ?? null,
     query.relationship ?? null,
     query.status ?? null,
+    query.country ?? null,
   ];
   const { rows } = await db.query<Company>(
     `SELECT ${COMPANY} FROM companies c WHERE ${where}
-     ORDER BY lower(c.name), c.id LIMIT $7 OFFSET $8`,
+     ORDER BY lower(c.name), c.id LIMIT $8 OFFSET $9`,
     [...values, query.limit, query.offset],
   );
   const total = await db.query<{ count: number }>(

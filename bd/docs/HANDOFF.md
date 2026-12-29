@@ -4,12 +4,13 @@ Read this first, then `README.md`. Update this file at the end of every session.
 
 ## What works
 
-- **Map:** about 50,000 Canadian businesses. Filter by type, province, locations, fit, status and
+- **Map:** about 50,000 businesses in Canada and 43,000 in Australia, one country at a time. Filter by
+  type, province or state, locations, fit, status and
   contact details. Clicking a pin opens the company card.
 - **Company card:** `CompanyProfile`, with four tabs, on the map and at `/companies/[id]`.
 - **Fit:** a check of the home page, up to 200 companies at a time, scored on five questions.
 - **Status:** six statuses and a follow-up date for each company.
-- **Dashboard:** counts by type, priority and status, and follow-ups due.
+- **Dashboard:** for each country, counts by type, priority and status, and follow-ups due.
 - **Research:** reads up to 6 pages of a company's website for contacts, news and refusals of email.
 - **Outbound:** stages 1 (Source), 2 (Research) and 3 (Rank, the top 10).
 - **Platform, Milestones 1 and 2:** one PostgreSQL database, in `platform/`, behind the API and every
@@ -35,6 +36,15 @@ database's; "replied" and "meeting" show as "Contacted" because the card has no 
 `preview/store.ts` is a second store, for the preview page only. Change both together: the tests in
 `src/data/store.test.ts` run against each.
 
+## Countries
+
+`src/lib/countries.ts` holds what differs: states, the area to read, phone numbers and the map's
+view. Each country's directory is read by itself, the first time somebody picks it, and monthly after
+that. To add a country, add it there, look for directory sites to add to `SHARED` in
+`src/data/directory.ts` (many names on one website), and add its outlines to `preview/map-data`.
+Lists, contacts and Outbound hold companies from every country. A website that serves two countries
+is two companies. The column `province` also holds states.
+
 ## Rules
 
 - The map stays clean. It writes only to lists and to the company record.
@@ -44,7 +54,8 @@ database's; "replied" and "meeting" show as "Contacted" because the card has no 
 - Today's 100 feeds Outbound. Only the top 10 get personal emails.
 - Every fact has a source. Our own reading is labelled. "Could not be read" is not "nothing found".
 - What the user changed or removed survives new research.
-- Nothing is sent without the user approving it. CASL checks come before any sending: a stated
+- Nothing is sent without the user approving it. Consent checks (CASL in Canada, the Spam Act 2003
+  in Australia) come before any sending: a stated
   refusal (`refusesEmail`) always blocks, and a published address is not consent by itself.
 - Web pages are read only through `Web` in `features/research/web.ts`: public addresses, robots.txt,
   one request a second. A site that refuses is left alone.
@@ -108,7 +119,7 @@ organizations picks one with the header `x-organization-id`.
 
 | Route under `/api/platform` | Takes | Gives |
 |---|---|---|
-| `GET companies` | `search`, `segment`, `province`, `relationship`, `status`, `limit`, `offset` | `{ items: Company[], total, limit, offset }` |
+| `GET companies` | `search`, `segment`, `country`, `province`, `relationship`, `status`, `limit`, `offset` | `{ items: Company[], total, limit, offset }` |
 | `POST companies` | `CompanyCreate` | `CompanyDetail`. 409 `company_exists` with `companyId` for a known website |
 | `GET companies/:id` | | `CompanyDetail`: company, `relationships`, `contacts`, `lists` |
 | `PATCH companies/:id` | `CompanyUpdate`, with `relationship` or `deleted` | `CompanyDetail` |
@@ -128,6 +139,8 @@ organizations picks one with the header `x-organization-id`.
 
 ## Known limits
 
+- The fit rules were set for Canada and are used unchanged in Australia. Neither has been compared
+  with real ads yet.
 - An ad tag shows that ads are tracked, not that they run now. Tags can be hidden.
 - Only businesses with a physical place are in the source, so online-only brands are missing.
 - One business is one website. A franchise that shares a site counts as one, and a brand with two

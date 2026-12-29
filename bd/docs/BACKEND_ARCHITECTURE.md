@@ -61,7 +61,7 @@ updates a company too, except where somebody changed it.
   filters on it as well.
 - **A company is not a client.** There is no client table or column. `company_relationships` has one
   open row of each kind, and closed ones stay as history.
-- **No duplicates.** A website belongs to one company. A company is in a list once.
+- **No duplicates.** A website belongs to one company in each country. A company is in a list once.
 - **Limits.** A trigger counts a list's companies (100 a day) and top picks (10) while the list is
   locked, so two people adding at once cannot pass them.
 - **Permission needs proof.** A CASL basis that claims permission is refused without a note or an

@@ -3,8 +3,8 @@ import { toHash } from "./shims/next";
 
 let current = "/";
 export const path = () => current;
-let show: string | undefined;
-export const search = () => ({ show });
+let query: { show?: string; country?: string } = {};
+export const search = () => query;
 
 let render: () => void = () => {};
 let changed: () => void = () => {};
@@ -25,19 +25,23 @@ export function navigate(href: string) {
 }
 
 const NESTED = /^(companies|lists)-(.+)$/;
+const COUNTRY = /^dashboard-([A-Z]{2})$/;
 export function readHash() {
   const name = location.hash.slice(1);
   const nested = NESTED.exec(name);
-  show = name === "contacts-all" ? "all" : undefined;
+  query = {
+    show: name === "contacts-all" ? "all" : undefined,
+    country: COUNTRY.exec(name)?.[1],
+  };
   current =
     !name || name === "map"
       ? "/"
       : nested
         ? `/${nested[1]}/${nested[2]}`
-        : `/${name.replace(/-all$/, "")}`;
+        : `/${name.replace(/-(all|[A-Z]{2})$/, "")}`;
 }
 
 export type PageFunction = (props: {
   params: Promise<Record<string, string>>;
-  searchParams: Promise<{ show?: string }>;
+  searchParams: Promise<typeof query>;
 }) => Promise<ReactNode>;

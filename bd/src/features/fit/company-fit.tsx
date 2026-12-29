@@ -98,7 +98,7 @@ export function CompanyFit({
             {criterion.question === "ads" && company.segment !== "agency" && (
               <a
                 className={textLink}
-                href={adLibraryUrl(company.name)}
+                href={adLibraryUrl(company)}
                 target="_blank"
                 rel="noreferrer"
               >

@@ -11,21 +11,20 @@ import {
   GOOD_FIT,
   NO_FILTERS,
 } from "./filters";
-import {
-  PROVINCES,
-  REACH,
-  REACH_KEYS,
-  SEGMENT_KEYS,
-  SEGMENTS,
-} from "@/lib/segments";
+import { REACH, REACH_KEYS, SEGMENT_KEYS, SEGMENTS } from "@/lib/segments";
+import { COUNTRIES, type Country, COUNTRY_KEYS } from "@/lib/countries";
 import type { Stage } from "@/data/model";
 import { STAGE_KEYS, STAGES } from "@/features/pipeline/stages";
 import { control, quietButton } from "@/components/ui";
 
 export function FilterBar({
+  country,
+  onCountry,
   filters,
   onChange,
 }: {
+  country: Country;
+  onCountry: (country: Country) => void;
   filters: Filters;
   onChange: (filters: Filters) => void;
 }) {
@@ -58,6 +57,18 @@ export function FilterBar({
       ref={bar}
       className="relative z-10 flex flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-2.5"
     >
+      <select
+        aria-label="Country"
+        className={control}
+        value={country}
+        onChange={(event) => onCountry(event.target.value as Country)}
+      >
+        {COUNTRY_KEYS.map((key) => (
+          <option key={key} value={key}>
+            {COUNTRIES[key].label}
+          </option>
+        ))}
+      </select>
       <input
         type="search"
         aria-label="Search businesses"
@@ -89,8 +100,8 @@ export function FilterBar({
           onChange={(segments) => onChange({ ...filters, segments })}
         />
         <Menu
-          label="Province"
-          options={Object.entries(PROVINCES)}
+          label={COUNTRIES[country].region}
+          options={Object.entries(COUNTRIES[country].regions)}
           chosen={filters.provinces}
           onChange={(provinces) => onChange({ ...filters, provinces })}
         />

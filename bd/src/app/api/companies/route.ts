@@ -1,22 +1,30 @@
 import type { Company } from "@/data/model";
 import { fetchDirectory } from "@/data/directory";
 import { store } from "@/data/store";
+import { type Country, isCountry } from "@/lib/countries";
 
 export type CompaniesResponse = { companies: Company[]; readAt: string };
 
 const MONTH = 30 * 24 * 60 * 60 * 1000;
-let reading: Promise<void> | null = null;
+const reading = new Map<Country, Promise<void>>();
 
-export async function GET() {
+export async function GET(request: Request) {
+  const country = new URL(request.url).searchParams.get("country") ?? "CA";
+  if (!isCountry(country))
+    return Response.json({ error: "unknown_country" }, { status: 400 });
   const saved = await store();
-  const readAt = await saved.readAt();
+  const readAt = await saved.readAt(country);
   if (!readAt || Date.now() - Date.parse(readAt) > MONTH) {
     // Two open tabs share one download.
-    reading ??= fetchDirectory()
-      .then((listings) => saved.replaceDirectory(listings, new Date()))
-      .finally(() => (reading = null));
+    if (!reading.has(country))
+      reading.set(
+        country,
+        fetchDirectory(country)
+          .then((listings) => saved.replaceDirectory(listings, new Date()))
+          .finally(() => reading.delete(country)),
+      );
     try {
-      await reading;
+      await reading.get(country);
     } catch (error) {
       console.error(error);
       // An older copy is better than nothing; the page shows its date.
@@ -25,7 +33,7 @@ export async function GET() {
     }
   }
   return Response.json({
-    companies: await saved.companies(),
-    readAt: await saved.readAt(),
+    companies: await saved.companies(country),
+    readAt: await saved.readAt(country),
   });
 }

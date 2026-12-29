@@ -6,6 +6,7 @@ import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { MIGRATIONS } from "../platform/old-file.ts";
 import type { Store as AppStore } from "../src/data/app-store.ts";
 import type { Listing } from "../src/data/directory.ts";
+import type { Country } from "../src/lib/countries.ts";
 import {
   type Answers,
   type Check,
@@ -57,11 +58,11 @@ export class Store implements Like<AppStore> {
     }
   }
 
-  /** When the directory was last read, or null before the first time. */
-  readAt(): string | null {
+  /** When a country's directory was last read, or null before the first time. */
+  readAt(country: Country = "CA"): string | null {
     const row = this.db
-      .prepare("SELECT max(seen_at) AS at FROM companies")
-      .get();
+      .prepare("SELECT max(seen_at) AS at FROM companies WHERE country = ?")
+      .get(country);
     return (row?.at as string | null) ?? null;
   }
 
@@ -69,8 +70,8 @@ export class Store implements Like<AppStore> {
     const at = now.toISOString();
     const insert = this.db.prepare(`
       INSERT INTO companies (id, name, segment, activity, locations, phone, website, email,
-        address, city, province, lng, lat, seen_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        address, city, province, lng, lat, seen_at, country)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (id) DO UPDATE SET
         name = excluded.name, segment = excluded.segment, activity = excluded.activity,
         locations = excluded.locations, phone = excluded.phone, website = excluded.website,
@@ -93,6 +94,7 @@ export class Store implements Like<AppStore> {
           c.lng,
           c.lat,
           at,
+          c.country,
         );
       }
     });
@@ -100,13 +102,14 @@ export class Store implements Like<AppStore> {
 
   takeStock(): void {}
 
-  /** Companies in the latest reading of the directory. */
-  companies(): Company[] {
+  /** Companies in the latest reading of a country's directory. */
+  companies(country: Country = "CA"): Company[] {
     return this.db
       .prepare(
-        "SELECT * FROM companies WHERE seen_at = (SELECT max(seen_at) FROM companies)",
+        `SELECT * FROM companies WHERE country = ?1
+         AND seen_at = (SELECT max(seen_at) FROM companies WHERE country = ?1)`,
       )
-      .all()
+      .all(country)
       .map(toCompany);
   }
 
@@ -588,6 +591,7 @@ function toCompany(row: Record<string, unknown>): Company {
   const {
     id,
     name,
+    country,
     segment,
     activity,
     locations,
@@ -603,6 +607,7 @@ function toCompany(row: Record<string, unknown>): Company {
   return {
     id,
     name,
+    country,
     segment,
     activity,
     locations,

@@ -32,6 +32,7 @@ import { FitBadge } from "@/features/fit/fit-badge";
 import { describe } from "@/features/companies/company-table";
 import type { Bounds } from "./business-map";
 import { CompanyProfile } from "@/features/companies/company-profile";
+import { COUNTRIES, type Country } from "@/lib/countries";
 import { FilterBar } from "./filter-bar";
 import { Button, control, quietButton } from "@/components/ui";
 
@@ -39,7 +40,10 @@ const BusinessMap = dynamic(() => import("./business-map"), { ssr: false });
 const ROWS = 100;
 
 // Kept while the app is open, so a visit to Outbound does not lose your place.
-const memory: { data?: CompaniesResponse; filters: Filters } = {
+type Loaded = Partial<Record<Country, CompaniesResponse>>;
+const memory: { data: Loaded; country: Country; filters: Filters } = {
+  data: {},
+  country: "CA",
   filters: NO_FILTERS,
 };
 
@@ -56,7 +60,9 @@ export function MapExplorer({
   pipelines: Record<string, Pipeline>;
   todayName: string;
 }) {
-  const [data, setData] = useState(memory.data);
+  const [loaded, setLoaded] = useState(memory.data);
+  const [country, setCountry] = useState(memory.country);
+  const data = loaded[country];
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [filters, setFilters] = useState(memory.filters);
@@ -69,22 +75,22 @@ export function MapExplorer({
   const [phoneView, setPhoneView] = useState<"map" | "list">("map");
 
   useEffect(() => {
-    if (memory.data) return;
+    if (memory.data[country]) return;
     let current = true;
-    fetch("/api/companies")
+    fetch(`/api/companies?country=${country}`)
       .then((response) => {
         if (!response.ok) throw new Error(String(response.status));
         return response.json() as Promise<CompaniesResponse>;
       })
       .then((result) => {
-        memory.data = result;
-        if (current) setData(result);
+        memory.data = { ...memory.data, [country]: result };
+        if (current) setLoaded(memory.data);
       })
       .catch(() => current && setFailed(true));
     return () => {
       current = false;
     };
-  }, [attempt]);
+  }, [attempt, country]);
 
   const companies = useMemo(() => data?.companies ?? [], [data]);
   const byId = useMemo(
@@ -130,6 +136,18 @@ export function MapExplorer({
     setSelectedId(null);
     setRows(ROWS);
   };
+  const changeCountry = (next: Country) => {
+    memory.country = next;
+    setCountry(next);
+    setFailed(false);
+    setBounds(null);
+    // A province means nothing in another country.
+    changeFilters(
+      filters.provinces.size
+        ? { ...filters, provinces: new Set<string>() }
+        : filters,
+    );
+  };
   const pick = (ids: string[]) => {
     setPlace(ids.length > 1 ? ids : null);
     setSelectedId(ids.length === 1 ? ids[0] : null);
@@ -139,7 +157,12 @@ export function MapExplorer({
   return (
     <div className="flex h-full flex-col">
       <h1 className="sr-only">Prospecting map</h1>
-      <FilterBar filters={filters} onChange={changeFilters} />
+      <FilterBar
+        country={country}
+        onCountry={changeCountry}
+        filters={filters}
+        onChange={changeFilters}
+      />
       <div
         className="grid grid-cols-2 border-b border-line bg-surface lg:hidden"
         role="group"
@@ -164,6 +187,7 @@ export function MapExplorer({
       <div className="relative min-h-0 flex-1 lg:flex">
         <div className="absolute inset-0 isolate lg:relative lg:flex-1">
           <BusinessMap
+            country={country}
             companies={matching}
             reviewed={reviewed}
             selected={selected}
@@ -190,7 +214,7 @@ export function MapExplorer({
                   </button>
                 </>
               ) : (
-                "Loading businesses from across Canada. The first time can take a minute or two."
+                `Loading businesses from across ${COUNTRIES[country].label}. The first time can take a minute or two.`
               )}
             </div>
           )}

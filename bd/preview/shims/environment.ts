@@ -31,7 +31,13 @@ export const MAP_STYLE: StyleSpecification = {
       type: "fill",
       source: "land",
       paint: {
-        "fill-color": ["match", ["get", "c"], "CA", "#f7f8f6", "#e9edeb"],
+        "fill-color": [
+          "match",
+          ["get", "c"],
+          ["CA", "AU"],
+          "#f7f8f6",
+          "#e9edeb",
+        ],
       },
     },
     {

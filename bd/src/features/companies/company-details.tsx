@@ -1,5 +1,6 @@
 import { textLink } from "@/components/ui";
 import type { Company } from "@/data/model";
+import { COUNTRIES } from "@/lib/countries";
 import { SEGMENTS } from "@/lib/segments";
 
 /** The directory's facts about one company. */
@@ -39,7 +40,8 @@ export function CompanyDetails({ company }: { company: Company }) {
             .join(": ")}
         </Fact>
         <Fact label="Locations">
-          {company.locations > 1 && `${company.locations} found in Canada`}
+          {company.locations > 1 &&
+            `${company.locations} found in ${COUNTRIES[company.country].label}`}
           {company.locations === 1 && "1 found"}
         </Fact>
         <Fact label="Address">

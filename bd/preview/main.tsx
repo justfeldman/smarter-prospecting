@@ -14,6 +14,7 @@ import OutboundPage from "@/app/outbound/page";
 import PlannedPage from "@/app/[planned]/page";
 import { MainNav } from "@/components/main-nav";
 import type { Listing } from "@/data/directory";
+import { type Country, isCountry } from "@/lib/countries";
 import { callListCsv } from "@/features/companies/csv";
 import { onRender, type PageFunction, path, readHash, search } from "./router";
 import { load, save, type SaveState } from "./saved";
@@ -23,7 +24,7 @@ const loading = document.getElementById("loading")!;
 const root = createRoot(document.getElementById("app")!);
 
 addProtocol("local", async ({ url }) => ({
-  // Only the first block of letters is on board. It has every character of Canadian city names.
+  // Only the first block of letters is on board. It has every character of the city names.
   data: url.endsWith("/0-255")
     ? (url.includes("Bold") ? bold : regular).slice().buffer
     : new ArrayBuffer(0),
@@ -43,7 +44,7 @@ async function read(file: string, onBytes: (bytes: number) => void) {
 }
 
 type Snapshot = {
-  readAt: string;
+  readAt: Partial<Record<Country, string>>;
   checks: [string, string, string | null, string | null, string | null][];
   research: [string, string, string | null, string | null, string | null][];
   contacts: (string | number | null)[][];
@@ -53,20 +54,21 @@ async function start() {
   let bytes = 0;
   const progress = (more: number) => {
     bytes += more;
-    loading.textContent = `Loading 49,760 businesses. ${(bytes / 1e6).toFixed(1)} MB read.`;
+    loading.textContent = `Loading the businesses. ${(bytes / 1e6).toFixed(1)} MB read.`;
   };
   const [rows, snapshot] = (await Promise.all([
     read("companies.json", progress),
     read("snapshot.json", progress),
   ])) as [unknown[][], Snapshot];
   const [columns, ...values] = rows as [string[], ...unknown[][]];
-  store().replaceDirectory(
-    values.map(
-      (row) =>
-        Object.fromEntries(columns.map((c, i) => [c, row[i]])) as Listing,
-    ),
-    new Date(snapshot.readAt),
+  const listings = values.map(
+    (row) => Object.fromEntries(columns.map((c, i) => [c, row[i]])) as Listing,
   );
+  for (const [country, at] of Object.entries(snapshot.readAt))
+    store().replaceDirectory(
+      listings.filter((listing) => listing.country === country),
+      new Date(at),
+    );
   // The snapshot's rows are the app's own, so they go straight into its tables.
   const { db } = store() as unknown as {
     db: import("node:sqlite").DatabaseSync;
@@ -100,14 +102,15 @@ async function start() {
 /** The two addresses the app's own components ask for. */
 function answerRequests() {
   const { fetch } = window;
-  let all: string | undefined;
+  const all: Partial<Record<Country, string>> = {};
   window.fetch = async (input, init) => {
     const url = String(input);
-    if (url === "/api/companies")
+    const country = /^\/api\/companies\?country=(\w+)$/.exec(url)?.[1];
+    if (isCountry(country))
       return new Response(
-        (all ??= JSON.stringify({
-          companies: store().companies(),
-          readAt: store().readAt(),
+        (all[country] ??= JSON.stringify({
+          companies: store().companies(country),
+          readAt: store().readAt(country),
         })),
       );
     const id = /^\/api\/companies\/(\w+)$/.exec(url)?.[1];

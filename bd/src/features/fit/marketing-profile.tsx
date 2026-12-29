@@ -80,7 +80,7 @@ export function MarketingProfile({
           {!isAgency && (
             <a
               className={textLink}
-              href={adLibraryUrl(company.name)}
+              href={adLibraryUrl(company)}
               target="_blank"
               rel="noreferrer"
             >

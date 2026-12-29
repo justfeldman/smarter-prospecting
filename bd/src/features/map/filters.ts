@@ -5,9 +5,9 @@ import type {
   Priority,
   Stage,
 } from "../../data/model.ts";
+import { regionName } from "../../lib/countries.ts";
 import {
   CHAIN,
-  PROVINCES,
   type Reach,
   reachOf,
   type Segment,
@@ -96,7 +96,7 @@ export function filterCompanies(
     if (filters.hideSaved && saved.has(company.id)) return false;
     if (!words.length) return true;
     const text =
-      `${company.name} ${company.activity ?? ""} ${company.address} ${PROVINCES[company.province ?? ""] ?? ""}`.toLowerCase();
+      `${company.name} ${company.activity ?? ""} ${company.address} ${regionName(company.country, company.province)}`.toLowerCase();
     return words.every((word) => text.includes(word));
   });
 }

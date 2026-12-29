@@ -2,6 +2,7 @@
  * The data model: the contract every page builds on. A company has one record, and everything
  * else points at `Company.id`. Changing a stored shape needs a new migration in platform/migrations.
  */
+import type { Country } from "../lib/countries.ts";
 import type { Segment } from "../lib/segments.ts";
 
 /** How many prospects a day's outbound list holds. */
@@ -13,6 +14,7 @@ export const TOP_TARGET = 10;
 export type Company = {
   id: string;
   name: string;
+  country: Country;
   segment: Segment;
   /** The source's own category. */
   activity: string | null;
@@ -23,7 +25,7 @@ export type Company = {
   email: string | null;
   address: string;
   city: string | null;
-  /** Two letters, such as ON. */
+  /** Its province or state: a code of its country, such as ON or NSW. */
   province: string | null;
   lng: number;
   lat: number;

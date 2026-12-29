@@ -75,7 +75,7 @@ for (const [name, open] of DATABASES)
     before(async () => {
       pool = await empty(open);
       const all = await down(pool);
-      assert.equal(all.length, 6);
+      assert.equal(all.length, 7);
       assert.deepEqual(await up(pool), all.toReversed());
       ours = await member("ours");
       theirs = await member("theirs");
@@ -640,6 +640,7 @@ describe("the database inside the app", () => {
 const listing = (id: string, site: string) => ({
   id,
   name: `Company ${id}`,
+  country: "CA" as const,
   segment: "store" as const,
   activity: "Clothing store",
   locations: 1,

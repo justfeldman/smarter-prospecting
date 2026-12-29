@@ -122,6 +122,7 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-28 | Fit is scored by fixed rules on five questions; a person's answer replaces the estimate |
 | 2026-12-28 | The platform database is PostgreSQL in `bd/platform/`, built beside Prospect Map; its pages move over in Milestone 2 |
 | 2026-12-28 | Prospect Map's pages use the platform database, which runs inside the app (PGlite) unless a server is named |
+| 2026-12-29 | Prospect Map covers Canada and Australia, one at a time on the map; rules per country are in `bd/src/lib/countries.ts` |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
 @frontend/AGENTS.md

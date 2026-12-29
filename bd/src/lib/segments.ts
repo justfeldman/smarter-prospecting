@@ -115,19 +115,3 @@ export type Reach = keyof typeof REACH;
 export const REACH_KEYS = Object.keys(REACH) as Reach[];
 export const reachOf = (locations: number): Reach =>
   REACH_KEYS.findLast((key) => locations >= REACH[key].from) ?? "one";
-
-export const PROVINCES: Record<string, string> = {
-  AB: "Alberta",
-  BC: "British Columbia",
-  MB: "Manitoba",
-  NB: "New Brunswick",
-  NL: "Newfoundland and Labrador",
-  NS: "Nova Scotia",
-  NT: "Northwest Territories",
-  NU: "Nunavut",
-  ON: "Ontario",
-  PE: "Prince Edward Island",
-  QC: "Quebec",
-  SK: "Saskatchewan",
-  YT: "Yukon",
-};

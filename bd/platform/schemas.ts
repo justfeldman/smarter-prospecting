@@ -3,6 +3,7 @@
  * types are derived from them, and pages can import both. Nothing here touches the database.
  */
 import { z } from "zod";
+import { COUNTRY_KEYS } from "../src/lib/countries.ts";
 
 export const LIST_LIMIT = 100;
 export const TOP_LIMIT = 10;
@@ -68,7 +69,10 @@ export const Relationship = z.object({
 });
 export type Relationship = z.infer<typeof Relationship>;
 
+const country = z.enum(COUNTRY_KEYS);
+
 const companyFields = {
+  country: country.default("CA"),
   segment: optional,
   activity: optional,
   locations: z.int().positive().nullable().default(null),
@@ -99,6 +103,7 @@ export type CompanyUpdate = z.infer<typeof CompanyUpdate>;
 export const Company = z.object({
   id,
   name: z.string(),
+  country,
   segment: z.string().nullable(),
   activity: z.string().nullable(),
   locations: z.number().nullable(),
@@ -121,6 +126,7 @@ const whole = (standard: number, max: number) =>
 export const CompanyQuery = z.strictObject({
   search: z.string().trim().optional(),
   segment: z.string().optional(),
+  country: country.optional(),
   province: z.string().optional(),
   relationship: z.enum(["prospect", "client", "partner"]).optional(),
   status: z.string().optional(),

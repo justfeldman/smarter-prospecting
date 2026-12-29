@@ -20,7 +20,7 @@ import {
 import { callListCsv } from "../features/companies/csv.ts";
 import { summarise } from "../features/dashboard/summarise.ts";
 import { scoreFit } from "../features/fit/score.ts";
-import { groupPlaces, type Place } from "./directory.ts";
+import { groupPlaces, type Place, siteOf } from "./directory.ts";
 import {
   DAILY_TARGET,
   type Evidence,
@@ -96,6 +96,7 @@ test("makes one business of the places that share a website", () => {
   assert.match(id, /^[0-9a-f]{16}$/);
   assert.deepEqual(rest, {
     name: "Quillmont Outfitters",
+    country: "CA",
     segment: "store",
     activity: "Clothing store",
     locations: 3,
@@ -114,6 +115,48 @@ test("leaves out personal email and provinces it does not know", () => {
   for (const email of ["owner@gmail.com", "someone@yahoo.ca", "call us"])
     assert.equal(listing(undefined, { email }).email, null, email);
   assert.equal(listing(undefined, { region: "CA-ZZ" }).province, null);
+});
+
+/** The same shop as it would be in Australia. */
+const australian = (changes: Partial<Place> = {}) =>
+  groupPlaces(
+    [
+      place({
+        website: "https://www.quillmont.example",
+        phone: "+61255500101",
+        city: "Dubbo",
+        region: "NSW",
+        postcode: "2830",
+        lng: 148.6,
+        lat: -32.2,
+        ...changes,
+      }),
+    ],
+    "AU",
+  )[0];
+
+test("reads Australian states and phone numbers", () => {
+  const shop = australian();
+  assert.equal(shop.country, "AU");
+  assert.equal(shop.address, "12 Sample Rd, Dubbo, NSW 2830");
+  assert.equal(shop.province, "NSW");
+  assert.equal(australian({ region: "ON" }).province, null);
+  for (const [phone, text] of [
+    ["+61255500101", "+61 2 5550 0101"],
+    ["(02) 5550 0101", "+61 2 5550 0101"],
+    ["0491 570 006", "+61 491 570 006"],
+    ["+611300975707", "1300 975 707"],
+    ["1800 975 707", "1800 975 707"],
+    ["13 00 00", "13 00 00"],
+    ["555", "555"],
+  ])
+    assert.equal(australian({ phone }).phone, text, phone);
+  // Two countries' shops can share a website and stay two businesses.
+  assert.notEqual(
+    shop.id,
+    groupPlaces([place({ website: "https://quillmont.example" })])[0].id,
+  );
+  assert.equal(siteOf("https://shop.com.au"), "shop.com.au");
 });
 
 test("scores the five questions, and lets an answer win", () => {
@@ -301,6 +344,29 @@ for (const [name, open] of STORES) {
       [await store.lists(), await store.memberships(), await store.list(id)],
       [[], {}, null],
     );
+  });
+
+  test(`${name}: keeps countries apart, also when they share a website`, async () => {
+    const store = await open();
+    const here = groupPlaces([place({ website: "https://quillmont.example" })]);
+    const there = australian();
+    await store.replaceDirectory(here, new Date("2026-12-02"));
+    assert.ok(!(await store.readAt("AU")));
+    // Reading one country later does not hide the other.
+    await store.replaceDirectory([there], new Date("2026-12-03"));
+    const ids = async (country: "CA" | "AU") =>
+      (await store.companies(country)).map(({ id }) => id);
+    assert.deepEqual(await ids("CA"), [here[0].id]);
+    assert.deepEqual(await ids("AU"), [there.id]);
+    await store.saveNotes(here[0].id, "Halifax");
+    await store.saveNotes(there.id, "Dubbo");
+    const record = async (id: string) => (await store.record(id))!;
+    assert.equal((await record(here[0].id)).notes, "Halifax");
+    const dubbo = await record(there.id);
+    assert.equal(dubbo.notes, "Dubbo");
+    assert.equal(dubbo.company.country, "AU");
+    // The dialling app needs the number as it is; Excel must still not run it.
+    assert.match(callListCsv([dubbo.company], {}, {}), /"\+61 2 5550 0101"/);
   });
 
   test(`${name}: ${"keeps your changes when a company is researched again"}`, async () => {

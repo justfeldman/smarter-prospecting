@@ -30,6 +30,7 @@ export const each = (
 /** What a listing and a company share, and may be refreshed by the directory. */
 const FACTS = [
   "name",
+  "country",
   "segment",
   "activity",
   "locations",
@@ -64,7 +65,7 @@ export async function saveListings(
         latitude: lat,
         longitude: lng,
       }));
-    const columns = `id text, site text, name text, segment text, activity text,
+    const columns = `id text, site text, name text, country text, segment text, activity text,
       locations integer, phone text, website text, email text, address text, city text,
       province text, latitude float8, longitude float8,
       seen_at timestamptz`;
@@ -102,7 +103,7 @@ export async function saveListings(
 
 /**
  * Makes companies of the listings that are not yet, and returns how many. A company that is known
- * by the same website is joined to its listing instead.
+ * by the same website in the same country is joined to its listing instead.
  */
 export async function ensureCompanies(
   db: Db,
@@ -140,6 +141,7 @@ export async function ensureCompanies(
      SELECT $1, '${LISTING}', l.id, w.company_id FROM directory_listings l
      JOIN company_identifiers w ON w.organization_id = $1 AND w.source = 'website'
        AND w.external_id = l.site
+     JOIN companies c ON c.id = w.company_id AND c.country = l.country
      WHERE ${missing}`,
     values,
   );
@@ -154,7 +156,9 @@ export async function ensureCompanies(
        INSERT INTO company_identifiers (organization_id, source, external_id, company_id)
        SELECT $1, v.source, v.value, new.company_id FROM new
        CROSS JOIN LATERAL (VALUES ('${LISTING}', new.id), ('website', new.site)) v (source, value)
-       WHERE v.value IS NOT NULL)
+       WHERE v.value IS NOT NULL
+       -- One website can serve two countries. The company that had it first keeps it.
+       ON CONFLICT DO NOTHING)
      INSERT INTO activities (organization_id, company_id, user_id, type, summary)
      SELECT $1, company_id, $4, 'change', $3 FROM new`,
     [...values, summary, userId],

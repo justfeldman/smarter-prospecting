@@ -13,13 +13,20 @@ const db = new DatabaseSync(database, { readOnly: true });
 const lines = (rows) =>
   `[\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n`;
 const COLUMNS =
-  "id name segment activity locations phone website email address city province lng lat".split(
+  "id name country segment activity locations phone website email address city province lng lat".split(
     " ",
   );
-const seen = db.prepare("SELECT max(seen_at) AS at FROM companies").get().at;
-const companies = db
-  .prepare(`SELECT ${COLUMNS} FROM companies WHERE seen_at = ?`)
-  .all(seen)
+const readAt = Object.fromEntries(
+  db
+    .prepare("SELECT country, max(seen_at) AS at FROM companies GROUP BY 1")
+    .all()
+    .map(({ country, at }) => [country, at]),
+);
+const latest = db.prepare(
+  `SELECT ${COLUMNS} FROM companies WHERE country = ? AND seen_at = ?`,
+);
+const companies = Object.entries(readAt)
+  .flatMap((reading) => latest.all(...reading))
   .map((c) => ({ ...c, lng: +c.lng.toFixed(5), lat: +c.lat.toFixed(5) }));
 writeFileSync(
   `${out}/companies.json`,
@@ -33,7 +40,7 @@ const rows = (sql) =>
 writeFileSync(
   `${out}/snapshot.json`,
   JSON.stringify({
-    readAt: seen,
+    readAt,
     checks: rows("SELECT * FROM checks WHERE status <> 'queued'"),
     research: rows("SELECT * FROM research WHERE status <> 'queued'"),
     contacts: rows(

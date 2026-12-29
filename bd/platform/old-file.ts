@@ -1,6 +1,6 @@
 /**
  * The file that Prospect Map kept its data in before this database. The app still reads one, once,
- * and the preview still works with one in the browser's memory. Nothing is added here any more.
+ * and the preview still works with one in the browser's memory.
  */
 
 /** What brings a file from any earlier version up to date. */
@@ -78,4 +78,6 @@ export const MIGRATIONS = [
       ) STRICT;
       ALTER TABLE list_companies ADD COLUMN is_top INTEGER NOT NULL DEFAULT 0;
   `,
+  // 4: more than one country.
+  "ALTER TABLE companies ADD COLUMN country TEXT NOT NULL DEFAULT 'CA'",
 ];

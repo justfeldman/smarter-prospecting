@@ -48,6 +48,8 @@ const priorityNote = (fit?: FitSummary) =>
 function cell(value: string | null | undefined): string {
   const text = value ?? "";
   // A leading = + - or @ would run as a formula when Excel opens the file.
-  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+  // A phone number such as +61 2 is safe, and must stay one for the app that dials it.
+  const safe =
+    /^[=+\-@]/.test(text) && !/^\+\d+( \d+)+$/.test(text) ? `'${text}` : text;
   return `"${safe.replaceAll('"', '""')}"`;
 }

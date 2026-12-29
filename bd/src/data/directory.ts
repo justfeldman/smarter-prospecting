@@ -1,15 +1,11 @@
 /**
- * Businesses across Canada from Overture Maps, a free and open map of the world's places. A new
+ * Businesses in the countries we sell to, from Overture Maps, a free and open map of the world's places. A new
  * release comes out monthly and old ones are deleted, so the newest is looked up each time.
  * Licences: https://docs.overturemaps.org/attribution/
  */
 import { createHash } from "node:crypto";
-import {
-  CATEGORIES,
-  PROVINCES,
-  type Segment,
-  segmentOf,
-} from "../lib/segments.ts";
+import { COUNTRIES, type Country } from "../lib/countries.ts";
+import { CATEGORIES, type Segment, segmentOf } from "../lib/segments.ts";
 
 const BUCKET = "https://overturemaps-us-west-2.s3.amazonaws.com";
 /** Below this Overture itself doubts that the place exists. */
@@ -37,6 +33,7 @@ export type Place = {
 export type Listing = {
   id: string;
   name: string;
+  country: Country;
   segment: Segment;
   activity: string | null;
   locations: number;
@@ -50,7 +47,8 @@ export type Listing = {
   lat: number;
 };
 
-export async function fetchDirectory(): Promise<Listing[]> {
+export async function fetchDirectory(country: Country): Promise<Listing[]> {
+  const [west, south, east, north] = COUNTRIES[country].box;
   const files = await newestFiles();
   const { DuckDBInstance } = await import("@duckdb/node-api");
   const database = await DuckDBInstance.create();
@@ -72,8 +70,8 @@ export async function fetchDirectory(): Promise<Listing[]> {
         addresses[1].region AS region, addresses[1].postcode AS postcode, confidence,
         (bbox.xmin + bbox.xmax) / 2 AS lng, (bbox.ymin + bbox.ymax) / 2 AS lat
       FROM read_parquet([${list(files)}])
-      WHERE bbox.xmin BETWEEN -141.1 AND -52.5 AND bbox.ymin BETWEEN 41.6 AND 83.5
-        AND addresses[1].country = 'CA' AND len(websites) > 0
+      WHERE bbox.xmin BETWEEN ${west} AND ${east} AND bbox.ymin BETWEEN ${south} AND ${north}
+        AND addresses[1].country = '${country}' AND len(websites) > 0
         AND confidence >= ${MIN_CONFIDENCE}
         AND coalesce(operating_status, 'open') <> 'permanently_closed'
         AND taxonomy.primary IN (${list(CATEGORIES)})`);
@@ -85,6 +83,7 @@ export async function fetchDirectory(): Promise<Listing[]> {
             socials: JSON.parse((row.socials as string | null) ?? "null"),
           }) as Place,
       ),
+      country,
     );
     if (!listings.length) throw new Error("The business directory was empty");
     return listings;
@@ -118,10 +117,14 @@ async function newestFiles(): Promise<string[]> {
 
 /** Sites many businesses share. A page there is not a business's own website. */
 const SHARED =
-  /(^|\.)(facebook|instagram|twitter|x|tiktok|youtube|linkedin|pinterest|linktr|linkin|beacons|bit|goo|google|yelp|yp|pagesjaunes|yellowpages|hotfrog|canpages|cylex|vagaro|fresha|booksy|squareup|gorendezvous|janeapp|mindbodyonline|setmore|calendly|etsy|amazon|ebay|wa|t|tripadvisor|canada411|kijiji|groupon)\.(com|ca|ee|co|ly|gl|bio|me|to|app|canada-advisor\.ca)$/;
+  /(^|\.)(facebook|instagram|twitter|x|tiktok|youtube|linkedin|pinterest|linktr|linkin|beacons|bit|goo|google|yelp|yp|pagesjaunes|yellowpages|hotfrog|canpages|cylex|vagaro|fresha|booksy|squareup|gorendezvous|janeapp|mindbodyonline|setmore|calendly|etsy|amazon|ebay|wa|t|tripadvisor|canada411|kijiji|groupon|truelocal|localsearch|womo|wordofmouth|startlocal|aussieweb|oneflare|hipages|gumtree|whereis|timely|gettimely|kitomba|shortcuts|bookwell|classpass|hotdoc|healthengine|yalwa|localize123|momence|wellnessliving|clubworx|glofox|phorest|eventbrite|depop|tinyurl|beautisoftware|acuityscheduling|auspost|makeonlinebooking|jotform|vigyr|gymcatch|thelott|bookeo|naturaltherapypages|westfield|stockland|apple|myaccount\.clubfit)\.(com|com\.au|net\.au|ca|ee|co|ly|gl|bio|me|to|app|canada-advisor\.ca)$|(^|\.)(g\.page|bio\.site|msha\.ke|forms\.gle|mndbdy\.ly)$/;
 
 /** One business per website: a chain's shops share one. */
-export function groupPlaces(places: readonly Place[]): Listing[] {
+export function groupPlaces(
+  places: readonly Place[],
+  country: Country = "CA",
+): Listing[] {
+  const { regions, idPrefix, phone } = COUNTRIES[country];
   const bySite = new Map<string, Place[]>();
   for (const place of places) {
     const site = siteOf(place.website);
@@ -136,8 +139,8 @@ export function groupPlaces(places: readonly Place[]): Listing[] {
       (a, b) => b.confidence - a.confidence || a.id.localeCompare(b.id),
     );
     const [main] = group;
-    const region = main.region?.replace(/^CA-/, "").toUpperCase() ?? "";
-    const province = region in PROVINCES ? region : null;
+    const region = main.region?.replace(/^[A-Z]{2}-/i, "").toUpperCase() ?? "";
+    const province = region in regions ? region : null;
     const street = text(main.street);
     const city = text(main.city);
     // The same place is sometimes there twice, a few metres apart.
@@ -146,12 +149,17 @@ export function groupPlaces(places: readonly Place[]): Listing[] {
     );
     const host = /^(?:https?:\/\/)?([^/?#]+)/i.exec(main.website!)![1];
     return {
-      id: createHash("sha256").update(site).digest("hex").slice(0, 16),
+      id: createHash("sha256")
+        .update(idPrefix + site)
+        .digest("hex")
+        .slice(0, 16),
       name: mostCommon(group.map((place) => text(place.name)!)),
+      country,
       segment: segmentOf(main.category),
       activity: readable(main.category),
       locations: spots.size,
-      phone: phoneOf(main.phone),
+      phone:
+        phone(main.phone?.replace(/[^\d+]/g, "") ?? "") ?? text(main.phone),
       website: `http://${host.toLowerCase()}`,
       email: emailOf(main.email),
       address: [
@@ -174,7 +182,10 @@ export function siteOf(website: string | null): string | null {
   const host = /^(?:https?:\/\/)?([^/?#]+)/i.exec(website ?? "")?.[1];
   const site = host
     ?.toLowerCase()
-    .replace(/^(www|stores?|shop|locations?|en|fr|m)\.(?=[^.]+\.)/, "");
+    .replace(
+      /^(www|stores?|shop|locations?|en|fr|m)\.(?!(com|net)\.au$)(?=[^.]+\.)/,
+      "",
+    );
   return site &&
     /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(site) &&
     !SHARED.test(site)
@@ -196,19 +207,12 @@ const text = (value: string | null) =>
 const readable = (category: string) =>
   category[0].toUpperCase() + category.slice(1).replaceAll("_", " ");
 
-function phoneOf(phone: string | null): string | null {
-  const local = /^\+?1?(\d{3})(\d{3})(\d{4})$/.exec(
-    phone?.replace(/[^\d+]/g, "") ?? "",
-  );
-  return local ? local.slice(1).join("-") : text(phone);
-}
-
 /** Webmail addresses are often somebody's personal one, so they are left out. */
 function emailOf(value: string | null): string | null {
   const email = value?.trim().toLowerCase();
   if (!email || !/^[\w.+'-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(email))
     return null;
-  return /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|aol|rogers|bell|bellnet|sympatico|videotron|shaw|telus|cogeco|primus|on\.aibn|protonmail|proton)\./.test(
+  return /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|aol|rogers|bell|bellnet|sympatico|videotron|shaw|telus|cogeco|primus|on\.aibn|bigpond|telstra|optusnet|optus|tpg|iinet|internode|westnet|ozemail|dodo|aapt|y7mail|rocketmail|exetel|netspace|protonmail|proton)\./.test(
     email,
   )
     ? null

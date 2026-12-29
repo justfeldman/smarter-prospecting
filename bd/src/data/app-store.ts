@@ -26,6 +26,7 @@ import type { Session } from "../../platform/session.ts";
 import { stageOf, statusOf } from "../../platform/stages.ts";
 import { compareFit, QUESTIONS, scoreFit } from "../features/fit/score.ts";
 import { STAGES } from "../features/pipeline/stages.ts";
+import type { Country } from "../lib/countries.ts";
 import { SEGMENTS } from "../lib/segments.ts";
 import type { Listing } from "./directory.ts";
 import {
@@ -61,7 +62,7 @@ const COMPANIES = `(SELECT c.*, coalesce(i.external_id, c.id::text) AS map_id
     ORDER BY created_at DESC, external_id LIMIT 1) i ON true
   WHERE c.organization_id = $1 AND c.deleted_at IS NULL)`;
 
-const COMPANY = `name, segment, activity, coalesce(locations, 1) AS locations, phone, website,
+const COMPANY = `name, country, segment, activity, coalesce(locations, 1) AS locations, phone, website,
   email, coalesce(address, '') AS address, city, province, coalesce(longitude, 0) AS lng,
   coalesce(latitude, 0) AS lat`;
 
@@ -70,7 +71,10 @@ const LATEST = `(SELECT DISTINCT ON (company_id) * FROM research_runs
   WHERE organization_id = $1 AND method = $2 ORDER BY company_id, finished_at DESC)`;
 
 /** The directory is large and changes once a month, so it is read from the database once. */
-const directories = new WeakMap<Database, { at: string; all: Company[] }>();
+const directories = new WeakMap<
+  Database,
+  Map<Country, { at: string; all: Company[] }>
+>();
 
 export class Store {
   private readonly db: Database;
@@ -95,10 +99,12 @@ export class Store {
     return new Map(rows.map((row) => [row.key, row]));
   }
 
-  /** When the directory was last read, or null before the first time. */
-  async readAt(): Promise<string | null> {
+  /** When a country's directory was last read, or null before the first time. */
+  async readAt(country: Country = "CA"): Promise<string | null> {
     const { rows } = await this.db.query<{ at: string | null }>(
-      `SELECT nullif(max(seen_at), '1970-01-01T00:00:00Z') AS at FROM directory_listings`,
+      `SELECT nullif(max(seen_at), '1970-01-01T00:00:00Z') AS at
+       FROM directory_listings WHERE country = $1`,
+      [country],
     );
     return rows[0].at;
   }
@@ -123,16 +129,20 @@ export class Store {
     await this.db.query("ANALYZE");
   }
 
-  /** Businesses in the latest reading of the directory. */
-  async companies(): Promise<Company[]> {
-    const at = (await this.readAt()) ?? "";
-    const known = directories.get(this.db);
+  /** Businesses in the latest reading of a country's directory. */
+  async companies(country: Country = "CA"): Promise<Company[]> {
+    const at = (await this.readAt(country)) ?? "";
+    const saved = directories.get(this.db) ?? new Map();
+    const known = saved.get(country);
     if (known?.at === at) return known.all;
     const { rows } = await this.db.query<Company>(
       `SELECT id, ${COMPANY} FROM directory_listings
-       WHERE seen_at = (SELECT max(seen_at) FROM directory_listings) ORDER BY created_at, id`,
+       WHERE country = $1
+         AND seen_at = (SELECT max(seen_at) FROM directory_listings WHERE country = $1)
+       ORDER BY created_at, id`,
+      [country],
     );
-    directories.set(this.db, { at, all: rows });
+    directories.set(this.db, saved.set(country, { at, all: rows }));
     return rows;
   }
 

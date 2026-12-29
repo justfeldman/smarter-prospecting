@@ -6,6 +6,7 @@ import { store } from "@/data/store";
 import { today } from "@/data/today";
 import { summarise, type Tally } from "@/features/dashboard/summarise";
 import { STAGES } from "@/features/pipeline/stages";
+import { COUNTRIES, COUNTRY_KEYS, isCountry } from "@/lib/countries";
 import { SEGMENTS } from "@/lib/segments";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -14,11 +15,17 @@ const number = (value: number) => value.toLocaleString("en-CA");
 const share = (part: number, whole: number) =>
   whole ? `${Math.round((100 * part) / whole)}%` : "–";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ country?: string }>;
+}) {
   await connection();
+  const asked = (await searchParams).country;
+  const country = isCountry(asked) ? asked : "CA";
   const saved = await store();
   const { total, segments, stages, followUps } = summarise(
-    await saved.companies(),
+    await saved.companies(country),
     await saved.fits(),
     await saved.summaries(),
     await saved.pipelines(),
@@ -51,6 +58,18 @@ export default async function DashboardPage() {
         </Link>
       }
     >
+      <nav aria-label="Country" className="mb-4 flex gap-2">
+        {COUNTRY_KEYS.map((key) => (
+          <Link
+            key={key}
+            href={`/dashboard?country=${key}`}
+            aria-current={key === country ? "page" : undefined}
+            className={`${quietButton} ${key === country ? "border-accent! text-accent-strong" : ""}`}
+          >
+            {COUNTRIES[key].label}
+          </Link>
+        ))}
+      </nav>
       <dl className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-3">
         {figures.map(([label, value]) => (
           <div key={label} className="flex flex-col bg-surface px-4 py-3">

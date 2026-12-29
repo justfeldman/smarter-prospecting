@@ -34,7 +34,7 @@ Rules that later work keeps:
 - **The map stays clean.** It finds, checks and picks. Campaign work is in Outbound.
 - **Today's 100 is a shared list.** The top 10 get a personal pitch.
 - Nothing is sent without a person approving it, and not before consent and unsubscribe rules
-  (CASL) are handled.
+  (CASL in Canada, the Spam Act in Australia) are handled.
 - Never invent a fact. An ad tag is not proof of spending, and Instagram is not proof of footage.
 
 ## Run it
@@ -57,8 +57,8 @@ npm start
 
 Open http://localhost:3100. It answers only on this computer, because it has no sign-in.
 
-The first visit downloads about 50,000 Canadian businesses that have their own website from Overture
-Maps, a free and open map of the world's places, and reads it again monthly. Free webmail addresses
+The map shows one country at a time: Canada or Australia. The first time you pick one, it downloads
+the 40,000 to 50,000 businesses there that have their own website from Overture Maps, a free and open map of the world's places, and reads it again monthly. Free webmail addresses
 are left out because they are often personal. The map background comes from OpenFreeMap. Neither
 needs an account.
 
