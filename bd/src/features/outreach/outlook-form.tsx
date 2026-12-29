@@ -14,7 +14,7 @@ import type { SignIn } from "./outlook";
 const ASK_EVERY = 6000;
 
 /** Connects Outlook through a code that the user types on Microsoft's page. */
-export function ConnectOutlook() {
+export function ConnectOutlook({ clientId }: { clientId: string | null }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<(SignIn & { id: string }) | null>(
@@ -65,12 +65,16 @@ export function ConnectOutlook() {
         name="client"
         required
         autoComplete="off"
+        defaultValue={clientId ?? ""}
         aria-label="Application ID from Microsoft"
         placeholder="Application ID from Microsoft"
         className={control}
       />
       <p className="text-muted">
-        Microsoft gives you the ID once, when you register this app at{" "}
+        {clientId
+          ? "Somebody on your team did this already, so the ID is filled in. "
+          : ""}
+        Microsoft gives the ID once, when you register this app at{" "}
         <a
           className={textLink}
           href="https://entra.microsoft.com"

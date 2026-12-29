@@ -1,32 +1,24 @@
 /**
- * The Gmail account that emails go out from. Its app password stays in one file on this computer,
- * which only its user can read. It is never in the database, a log or anything sent to the browser.
+ * The mailbox that a user's emails go out from. Gmail works with an app password, which stays in the
+ * vault of `connections`.
  */
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { createTransport } from "nodemailer";
+import { forget, get, put } from "../connections/vault.ts";
 import { OutlookError, outlookAddress, sendWithOutlook } from "./outlook.ts";
 import type { Draft } from "./templates.ts";
 
 type Account = { address: string; password: string };
 
-const folder = () => process.env.MAIL_DATA ?? join(process.cwd(), "data");
-const file = () => join(folder(), "email-account.json");
-
 /** What went wrong, in words to show the user. */
 export class MailError extends Error {}
 
-async function read(): Promise<Account | null> {
-  try {
-    return JSON.parse(await readFile(file(), "utf8")) as Account;
-  } catch {
-    return null;
-  }
-}
+const read = (userId: string) => get<Account>(userId, "gmail");
 
 /** The address that is connected, never the password. */
-export const connectedAddress = async (): Promise<string | null> =>
-  (await outlookAddress()) ?? (await read())?.address ?? null;
+export const connectedAddress = async (
+  userId: string,
+): Promise<string | null> =>
+  (await outlookAddress(userId)) ?? (await read(userId))?.address ?? null;
 
 const open = ({ address, password }: Account) =>
   createTransport({
@@ -49,6 +41,7 @@ const explain = (error: unknown) =>
 
 /** Signs in once to see that it works, then keeps the account. */
 export async function connect(
+  userId: string,
   address: string,
   appPassword: string,
 ): Promise<void> {
@@ -65,25 +58,25 @@ export async function connect(
   } catch (error) {
     throw explain(error);
   }
-  await mkdir(folder(), { recursive: true });
-  await writeFile(file(), JSON.stringify(account), { mode: 0o600 });
+  await put(userId, "gmail", account);
 }
 
-export const disconnect = () => rm(file(), { force: true });
+export const disconnect = (userId: string) => forget(userId, "gmail");
 
 /** Sends one message to one person, through Outlook when that is connected. */
 export async function sendMail(
+  userId: string,
   to: string,
   { subject, body }: Draft,
   name: string,
 ): Promise<void> {
-  if (await outlookAddress())
-    return sendWithOutlook(to, { subject, body }).catch((error) => {
+  if (await outlookAddress(userId))
+    return sendWithOutlook(userId, to, { subject, body }).catch((error) => {
       throw error instanceof OutlookError
         ? new MailError(error.message)
         : error;
     });
-  const account = await read();
+  const account = await read(userId);
   if (!account) throw new MailError("No email account is connected.");
   try {
     await open(account).sendMail({

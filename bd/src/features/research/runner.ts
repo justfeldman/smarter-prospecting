@@ -51,7 +51,11 @@ type Work<T> = {
   fail: (store: Store, id: string, reason: string) => Promise<void>;
 };
 
+/** The websites being read at this moment. */
+export const readingNow = (): string[] => [...(shared.reading?.values() ?? [])];
+
 const shared = globalThis as {
+  reading?: Map<string, string>;
   runs?: Map<Method, { again: boolean; done: Promise<void> }>;
 };
 
@@ -109,6 +113,8 @@ async function run<T>(
   const worker = async () => {
     for (let company = await next(); company; company = await next()) {
       const { id } = company;
+      const reading = (shared.reading ??= new Map());
+      reading.set(`${method} ${id}`, company.name);
       let found: { result: T } | { reason: string };
       try {
         found = { result: await read(company) };
@@ -120,6 +126,8 @@ async function run<T>(
               ? error.message
               : "The site could not be understood",
         };
+      } finally {
+        reading.delete(`${method} ${id}`);
       }
       if ("result" in found)
         try {

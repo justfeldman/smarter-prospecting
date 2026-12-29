@@ -98,8 +98,14 @@ export class Web {
   private readonly dispatcher: Dispatcher = usesProxy
     ? new EnvHttpProxyAgent()
     : new Agent({ connect: { lookup: publicLookup, timeout: TIMEOUT } });
+  private readonly onRead?: (url: string, outcome: string) => void;
   private readonly nextTurn = new Map<string, number>();
   private readonly robots = new Map<string, Promise<Robot>>();
+
+  /** `onRead` is told about every request, for somebody who wants to see how it goes. */
+  constructor(onRead?: (url: string, outcome: string) => void) {
+    this.onRead = onRead;
+  }
 
   /** Reads a page if the site's robots.txt allows it. */
   async read(address: string): Promise<Page> {
@@ -120,8 +126,10 @@ export class Web {
       checkUrl(url);
       // Undefined when the rules say nothing about this address.
       const rules = await this.robotsFor(url);
-      if (rules.isAllowed(url.href, USER_AGENT) === false)
+      if (rules.isAllowed(url.href, USER_AGENT) === false) {
+        this.onRead?.(url.href, "Not read: robots.txt asks us not to");
         throw new Unavailable("The site asks robots not to read it");
+      }
       const page = await this.fetch(url);
       if (!page.location) return page;
       url = new URL(page.location, url);
@@ -161,6 +169,22 @@ export class Web {
   }
 
   private async fetch(url: URL): Promise<Page & { location?: string }> {
+    try {
+      const page = await this.connect(url);
+      this.onRead?.(
+        url.href,
+        page.location
+          ? `Sent on to ${page.location}`
+          : `HTTP ${page.status}, ${Math.ceil(page.body.length / 1000)} KB`,
+      );
+      return page;
+    } catch (error) {
+      this.onRead?.(url.href, (error as Error).message);
+      throw error;
+    }
+  }
+
+  private async connect(url: URL): Promise<Page & { location?: string }> {
     await this.waitFor(url.host);
     try {
       if (usesProxy) {

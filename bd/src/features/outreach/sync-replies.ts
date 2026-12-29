@@ -33,7 +33,7 @@ export async function saveReplies(
 
 /** Looks in the connected Outlook inbox. Null when there is none. */
 export async function checkOutlook(store: Store) {
-  const inbox = await newMessages();
+  const inbox = await newMessages(store.userId);
   if (!inbox) return null;
   const result = await saveReplies(store, inbox.messages);
   await inbox.done();

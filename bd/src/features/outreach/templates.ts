@@ -10,7 +10,7 @@ export type Template = {
   body: string;
 };
 
-const SIGN_OFF = `{sender}
+export const SIGN_OFF = `{sender}
 {business}
 {address}
 

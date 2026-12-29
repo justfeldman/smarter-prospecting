@@ -1,8 +1,8 @@
 /**
- * Who is asking, and for which organization. There is no sign-in yet, so this answers only
- * requests made on this computer, as one user. Replace `localUser` with a real sign-in before the
- * app runs anywhere else.
+ * Who is asking, and for which organization. Without accounts this answers only requests made on
+ * this computer, as one user. With accounts it wants a sign-in, and APP_URL opens it to others.
  */
+import { hasAccounts, sessionFor } from "./accounts.ts";
 import type { Db } from "./db.ts";
 import { ApiError } from "./errors.ts";
 
@@ -33,23 +33,51 @@ export async function memberships(db: Db, email: string): Promise<Session[]> {
   return rows;
 }
 
-export async function sessionOf(
-  db: Db,
-  headers: Pick<Headers, "get">,
-): Promise<Session> {
-  const email = localUser();
+/** The address people open the app at, when it runs for more than its own computer. */
+export function appUrl(): URL | null {
+  const address = process.env.APP_URL;
+  return address ? new URL(address) : null;
+}
+
+export function checkAddress(headers: Pick<Headers, "get">): void {
+  const home = appUrl()?.host;
+  const known = (host: string) => LOCAL.test(host) || host === home;
   const origin = headers.get("origin");
   if (
-    !LOCAL.test(headers.get("host") ?? "") ||
-    (origin && !LOCAL.test(origin.replace(/^https?:\/\//, "")))
+    !known(headers.get("host") ?? "") ||
+    (origin && !known(origin.replace(/^https?:\/\//, "")))
   )
     throw new ApiError(
       403,
       "local_only",
       "This app answers only on the computer it runs on",
     );
+}
+
+export const COOKIE = "prospect-map";
+export function tokenIn(headers: Pick<Headers, "get">): string | null {
+  const found = new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]+)`).exec(
+    headers.get("cookie") ?? "",
+  );
+  return found?.[1] ?? null;
+}
+
+const nobody = () => new ApiError(401, "not_signed_in", "Nobody is signed in");
+
+export async function sessionOf(
+  db: Db,
+  headers: Pick<Headers, "get">,
+): Promise<Session> {
+  checkAddress(headers);
+  // Open to others, or once somebody has an account, everybody signs in.
+  if (appUrl() || (await hasAccounts(db))) {
+    const token = tokenIn(headers);
+    const session = token && (await sessionFor(db, token));
+    if (!session) throw nobody();
+    return session;
+  }
   const wanted = headers.get("x-organization-id");
-  const all = await memberships(db, email);
+  const all = await memberships(db, localUser());
   const session = wanted
     ? all.find(({ organizationId }) => organizationId === wanted)
     : all[0];

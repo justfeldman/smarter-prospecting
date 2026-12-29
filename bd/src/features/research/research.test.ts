@@ -102,6 +102,8 @@ test("sees ad tags, accounts and words, and says where", () => {
 test("reads refusals of marketing email", () => {
   assert.ok(refusesEmail(["We do not accept unsolicited commercial email."]));
   assert.equal(refusesEmail(["No unsolicited resumes from agencies."]), null);
+  assert.ok(refusesEmail(["No spam please."]));
+  assert.equal(refusesEmail(["No spam. Unsubscribe anytime."]), null);
 });
 
 test("knows the company by its name", () => {

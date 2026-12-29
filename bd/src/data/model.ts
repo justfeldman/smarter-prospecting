@@ -58,7 +58,13 @@ export type Contact = {
 };
 
 /** One thing that happened to a company's record. */
-export type HistoryItem = { at: string; text: string; byUser: boolean };
+export type HistoryItem = {
+  at: string;
+  text: string;
+  byUser: boolean;
+  /** Who, when it was somebody else on the team. */
+  by: string | null;
+};
 
 /** The source's own words, and where they are. */
 export type Quote = { text: string; url: string };

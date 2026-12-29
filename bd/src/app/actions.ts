@@ -31,6 +31,8 @@ import {
   OutlookError,
   type SignIn,
 } from "@/features/outreach/outlook";
+import { READS_WEB } from "@/lib/environment";
+import { acceptsMail } from "@/features/outreach/mail-domain";
 import { readExport } from "@/features/outreach/replies";
 import { checkOutlook, saveReplies } from "@/features/outreach/sync-replies";
 import { openRegion, runRound } from "@/features/learning/engine";
@@ -211,8 +213,10 @@ export async function saveNotes(companyId: string, text: string) {
 export async function connectEmail(
   form: FormData,
 ): Promise<{ error?: string }> {
+  const { userId } = await store();
   try {
     await connect(
+      userId,
       String(form.get("address") ?? "").trim(),
       String(form.get("password") ?? ""),
     );
@@ -224,18 +228,23 @@ export async function connectEmail(
 }
 
 export async function disconnectEmail() {
-  await disconnect();
-  await disconnectOutlook();
+  const { userId } = await store();
+  await disconnect(userId);
+  await disconnectOutlook(userId);
   refresh();
 }
 
 /** Sends a draft to the user's own address, and nowhere else. */
 export async function sendTestEmail(draft: Draft): Promise<{ error?: string }> {
   // Checked first: an action can be called by anybody who can open the app.
-  const sender = await (await store()).sender();
+  const saved = await store();
+  const sender = await saved.sender();
   if (!sender) return { error: "Fill in “About you” first." };
-  return deliver(sender.email, draft, sender.name);
+  return deliver(saved.userId, sender.email, draft, sender.name);
 }
+
+/** Companies that an email is on its way to, so that two people cannot send at the same moment. */
+const sending = new Set<string>();
 
 /** Sends one email that the user has read to one person, and logs it. */
 export async function sendCompanyEmail(
@@ -244,9 +253,35 @@ export async function sendCompanyEmail(
   draft: Draft,
   reason: Reason,
   followUp: string | null,
-): Promise<{ error?: string }> {
+): Promise<{
+  error?: string;
+  /** Only this company is left out: the next one can go. */
+  isOnlyThis?: boolean;
+}> {
+  const id = String(companyId);
+  if (sending.has(id))
+    return { error: "Somebody is writing to them right now." };
+  sending.add(id);
+  try {
+    return await sendOne(id, String(to), draft, reason, followUp);
+  } finally {
+    sending.delete(id);
+  }
+}
+
+async function sendOne(
+  companyId: string,
+  to: string,
+  draft: Draft,
+  reason: Reason,
+  followUp: string | null,
+): Promise<{
+  error?: string;
+  /** Only this company is left out: the next one can go. */
+  isOnlyThis?: boolean;
+}> {
   const saved = await store();
-  const record = await saved.record(String(companyId));
+  const record = await saved.record(companyId);
   const sender = record?.sender;
   if (!record || !sender) return { error: "Fill in “About you” first." };
   if (!Object.hasOwn(REASONS, reason))
@@ -260,12 +295,32 @@ export async function sendCompanyEmail(
     return { error: "This company is not to be emailed." };
   if (![company.email, ...contacts.map(({ email }) => email)].includes(to))
     return { error: "That address does not belong to this company." };
+  // Only a full reading shows whether they refuse marketing email.
+  if (
+    READS_WEB &&
+    reason === "role" &&
+    company.website &&
+    (!research || research.status === "queued")
+  ) {
+    await saved.queueResearch([company.id]);
+    void startResearch();
+    return {
+      isOnlyThis: true,
+      error:
+        "We are reading their website first, to see whether they refuse marketing email. Try again in a few minutes.",
+    };
+  }
   const today = await saved.emailedSince(startOfDay());
   if (today.includes(company.id))
     return { error: "They already got an email today." };
   if (today.length >= EMAILS_PER_DAY)
     return { error: `Today’s limit of ${EMAILS_PER_DAY} emails is reached.` };
-  const sent = await deliver(to, draft, sender.name);
+  if ((await acceptsMail(to)) === "no")
+    return {
+      isOnlyThis: true,
+      error: `${to.split("@")[1]} does not take email. Remove that address.`,
+    };
+  const sent = await deliver(saved.userId, to, draft, sender.name);
   if (sent.error) return sent;
   try {
     await logOutreach(
@@ -286,6 +341,7 @@ export async function sendCompanyEmail(
 }
 
 async function deliver(
+  userId: string,
   to: string,
   draft: Draft,
   name: string,
@@ -294,7 +350,7 @@ async function deliver(
   const body = String(draft.body).trim();
   if (!subject || !body) return { error: "It needs a subject and a message." };
   try {
-    await sendMail(to, { subject, body }, name);
+    await sendMail(userId, to, { subject, body }, name);
     return {};
   } catch (error) {
     return { error: said(error) };
@@ -312,6 +368,7 @@ function said(error: unknown): string {
 export async function connectOutlook(
   clientId: string,
 ): Promise<SignIn | { error: string }> {
+  await store();
   try {
     return await beginSignIn(String(clientId).trim());
   } catch (error) {
@@ -324,9 +381,15 @@ export async function finishOutlook(
   clientId: string,
   device: string,
 ): Promise<{ done?: boolean; error?: string }> {
+  const saved = await store();
+  const id = String(clientId).trim();
   try {
-    const done = await finishSignIn(String(clientId).trim(), String(device));
-    if (done) refresh();
+    const done = await finishSignIn(saved.userId, id, String(device));
+    if (done) {
+      // The next person on the team does not have to look it up.
+      await saved.saveOutlookClient(id);
+      refresh();
+    }
     return { done };
   } catch (error) {
     return { error: said(error) };
@@ -374,12 +437,14 @@ export async function saveGrowth(isOn: boolean, roundsPerDay: number) {
 export async function startRegion(country: string, region: string) {
   if (!isCountry(country) || !openOrder(country).includes(region))
     throw new Error("Unknown region");
+  await store();
   void openRegion(country, region).catch(console.error);
   refresh();
 }
 
 /** Starts a round in the background. */
 export async function startRound() {
+  await store();
   void runRound().catch(console.error);
   refresh();
 }
@@ -405,9 +470,9 @@ export async function buildCampaign(): Promise<number> {
     );
   // Mixed, so that every day reaches both countries.
   picked.sort((a, b) => a.place - b.place);
-  return add(
-    CAMPAIGN,
-    false,
-    picked.map(({ id }) => id),
-  );
+  const ids = picked.map(({ id }) => id);
+  const added = await add(CAMPAIGN, false, ids);
+  // Their sites are read before anybody writes to them.
+  if (READS_WEB) await research(ids);
+  return added;
 }

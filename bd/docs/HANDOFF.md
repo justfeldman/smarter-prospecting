@@ -19,6 +19,9 @@ Read this first, then `README.md`. Update this file at the end of every session.
   list, prepares each day's emails and sends them one by one after one approval.
 - **Clients:** `/clients` shows clients, meetings, replies and everyone who has not answered, with the
   person and the next step.
+- **Accounts:** optional. `/team` makes them, invites people and shows progress. See "Accounts".
+- **Connections:** `/connections`: Outlook with calendar and OneDrive, Gmail, Calendly, Hunter and Apollo, for each user.
+- **Web reader:** `/reader`: news about our companies, suggested emails, live readings, and a test of one website.
 - **AI:** `/ai` shows what works in our outreach and which companies fit, and runs the engine. See "The engine".
 - **Replies:** read from a connected Outlook inbox, or from a CSV file that Outlook exported.
 - **Status:** nine statuses and a follow-up date for each company.
@@ -32,8 +35,8 @@ Read this first, then `README.md`. Update this file at the end of every session.
 
 ## Not built yet
 
-Reading replies from a Gmail inbox, an owner for each relationship, the industry map (`INDUSTRY-MAP.md`), reading ads or posts by machine,
-sign-in and hosting. In the platform: opportunities, engagements, projects, automation systems and
+Reading replies from a Gmail inbox, an owner for each relationship, the industry map (`INDUSTRY-MAP.md`), reading ads or posts by machine
+and hosting. In the platform: opportunities, engagements, projects, automation systems and
 campaigns are tables only.
 
 ## Data model
@@ -61,6 +64,25 @@ The United States is too large to read at once. It has `openFirst` in `countries
 one by one by the engine or on the AI tab, and each has its own reading. The whole country is still
 downloaded each time, so that a chain's locations are counted in every state.
 
+## Accounts
+
+- Nobody has a password: one local user, on this computer only. Somebody has, or `APP_URL` is set: everybody signs in.
+  `platform/session.ts` decides, `platform/accounts.ts` does the rest.
+- `store()` sends a stranger to `/sign-in`. **Every server action must call `store()` or `workspace()` first.**
+- Background work uses `localStore()`, which is the first owner, or `memberStores()` for each mailbox.
+- What a user connects is in `data/connections/<user>/`, through `features/connections/vault.ts` only.
+- Hunter, Apollo, Calendly, the calendar and OneDrive were tested against stand-in servers, never the real ones.
+- A bought address is kept in Australia and Canada only when a public page shows it (`connections/rules.ts`).
+- The Meta Ad Library's API has only some kinds of ads, and LinkedIn forbids reading Sales Navigator, so both are links.
+
+## News
+
+- `features/news/`: `sources.ts` reads feeds and GDELT, `match.ts` finds our companies, `topics.ts` sorts, `suggest.ts`
+  decides about emails, `refresh.ts` runs it. It is read when somebody presses the button, not by itself.
+- A wrong match is worse than a missed one. The first real reading, 109,000 articles against 21,656 companies, gave 9 matches.
+- Only a company in the headline can get an email. Trouble, such as a closure, never does.
+- GDELT gives the day that it saw an article. That is shown as "seen", never as the date of publication.
+
 ## The engine
 
 `src/features/learning/` closes the loop between outreach and research.
@@ -82,7 +104,7 @@ downloaded each time, so that a chain's locations are counted in every state.
 ## Sending email
 
 - The app signs in to Gmail with an app password (`features/outreach/mail-account.ts`). It is kept in
-  `data/email-account.json`, readable by its user only, never in the database, a log or the browser.
+  the user's folder in `data/connections`, readable by its user only, never in the database, a log or the browser.
 - The preview has no password. `preview/shims/mail-account.ts` sends through the Gmail connection of
   whoever looks at it, and the artifact declares only `send_message`.
 - `sendCompanyEmail` in `app/actions.ts` checks again on the server: no refusal, not marked as not a
@@ -91,6 +113,10 @@ downloaded each time, so that a chain's locations are counted in every state.
 - The campaign's rules are in `features/outreach/campaign.ts`: who is picked, which address, what counts
   as a name, and at most 50 emails a day. The server checks the limit, and that nobody gets two in a day.
 - The page sends, so it has to stay open. Leaving it stops the batch. An error stops it too.
+- Before a first email the company's website must have been read, because only that shows a refusal, and the domain must
+  have a mail server (`mail-domain.ts`). A batch leaves such a company out and goes on.
+- Until 2026-12-29 "No spam" beside a newsletter form was read as a refusal. All 66 recorded refusals were that. They
+  stay blocked until a person decides.
 - A client is an open `client` relationship; the prospect one ends as `won`.
 - Outlook sends too when it is connected, through Microsoft's sign-in (`outlook.ts`). Tested against a
   stand-in server only, never against Microsoft. `replies.ts` decides what is an answer and what is a no.
@@ -125,6 +151,9 @@ src/features/fit/       evidence, score, the five questions
 src/features/pipeline/  statuses
 src/features/outreach/  log, follow-ups, pin colours, templates, sending
 src/features/dashboard/ counts
+src/features/connections/ keys, services, background sync
+src/features/news/      news and suggested emails
+src/features/team/      accounts and progress
 src/features/research/  reading websites; `Researcher` in runner.ts is where an AI plugs in
 platform/               the database: migrations, API code, seed, import
 src/app/                routes and server actions only
@@ -144,6 +173,7 @@ Nothing to install: it is in `data/platform`. Close the app before using a comma
 |---|---|
 | `npm run platform -- status` | Which migrations are applied |
 | `npm run platform -- up` | Adds what is missing. The app does this by itself |
+| `npm run platform -- link` | A link for the owner: the first account on a server, or a new password |
 | `npm run platform -- growth` | Counts for each organization |
 | `npm run platform -- import <prospects.db>` | Adds an earlier Prospect Map. Safe to repeat |
 | `npm run platform -- seed` | A made-up "Sample organization". Safe to repeat |
@@ -189,9 +219,8 @@ organizations picks one with the header `x-organization-id`.
 
 - The API gives no research, facts, score, answers or notes, and no overview of all lists. The pages
   do not need them, because they use the store. Another application would.
-- There is no sign-in, so it cannot be hosted yet.
 - The reason for an email is in the log only. It is not yet written to the contact's CASL evidence.
-- Nothing reads the mailbox, so a reply or a "no thanks" has to be logged by hand.
+- A Gmail mailbox is not read, so a reply or a "no thanks" there has to be logged by hand.
 
 ## Known limits
 
@@ -202,7 +231,7 @@ organizations picks one with the header `x-organization-id`.
 - One business is one website. A franchise that shares a site counts as one, and a brand with two
   sites counts as two.
 - Many sites name nobody with a job title. Some of the people found are not staff. Confirm a name.
-- News comes only from the company's own site.
+- The website reader ignores `crawl-delay`, does not run JavaScript, and its words for titles and refusals are English.
 - `npm audit` reports `cheerio`, which reads websites: a page built for it could make reading slow or
   stop it. No fixed release exists yet as of 2026-12-28. It exposes no data. Check again.
 

@@ -104,6 +104,11 @@ export class Store {
     this.session = session;
   }
 
+  /** Whose work this is. Mailboxes and keys belong to a user. */
+  get userId(): string {
+    return this.session.userId;
+  }
+
   private get organization() {
     return this.session.organizationId;
   }
@@ -294,16 +299,19 @@ export class Store {
       HistoryItem & { type: string; to: string | null }
     >(
       `SELECT occurred_at AS at, type, summary AS text, details ->> 'to' AS to,
-         user_id IS NOT NULL AS "byUser"
+         user_id IS NOT NULL AS "byUser",
+         (SELECT name FROM users WHERE id = user_id AND user_id <> $3) AS "by"
        FROM activities WHERE organization_id = $1 AND company_id = $2
        ORDER BY occurred_at DESC, created_at DESC LIMIT ${HISTORY}`,
       companyId,
+      this.userId,
     );
-    return rows.map(({ at, type, text, to, byUser }) => {
+    return rows.map(({ at, type, text, to, byUser, by }) => {
       const stage = to && stageOf(to);
       return {
         at,
         byUser,
+        by,
         text:
           type !== "status_change" || !to
             ? text
@@ -783,21 +791,39 @@ export class Store {
 
   async sender(): Promise<Sender | null> {
     const [row] = await this.rows<Sender>(
-      "SELECT name, email, business, address FROM sender_profiles WHERE organization_id = $1",
+      `SELECT name, email, business, address FROM sender_profiles
+       WHERE organization_id = $1 AND user_id = $2`,
+      this.userId,
     );
     return row ?? null;
   }
 
   async saveSender({ name, email, business, address }: Sender): Promise<void> {
     await this.rows(
-      `INSERT INTO sender_profiles (organization_id, name, business, address, email)
-       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (organization_id) DO UPDATE SET
+      `INSERT INTO sender_profiles (organization_id, user_id, name, business, address, email)
+       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (organization_id, user_id) DO UPDATE SET
          name = excluded.name, business = excluded.business, address = excluded.address,
          email = excluded.email, updated_at = now()`,
+      this.userId,
       name,
       business,
       address,
       email,
+    );
+  }
+
+  /** Microsoft's id for this app, once somebody here has registered it. */
+  async outlookClient(): Promise<string | null> {
+    const [row] = await this.rows<{ id: string | null }>(
+      "SELECT outlook_client_id AS id FROM organizations WHERE id = $1",
+    );
+    return row.id;
+  }
+
+  async saveOutlookClient(id: string): Promise<void> {
+    await this.rows(
+      "UPDATE organizations SET outlook_client_id = $2 WHERE id = $1",
+      id,
     );
   }
 
@@ -942,13 +968,14 @@ export class Store {
       phone,
     }: Record<"name", string> &
       Record<"title" | "email" | "phone", string | null>,
+    source = "Added by hand",
   ): Promise<void> {
     return this.change(id, async (db, companyId) => {
       // Another address needs its own proof, so what we knew about the old one goes.
       const { rows } = await db.query<{ id: string }>(
         `INSERT INTO contacts AS c
            (organization_id, company_id, name, title, email, phone, source, is_edited)
-         VALUES ($1, $2, $3, $4, lower($5), $6, 'Added by hand', true)
+         VALUES ($1, $2, $3, $4, lower($5), $6, $7, true)
          ON CONFLICT (company_id, lower(name)) DO UPDATE SET
            title = excluded.title, email = excluded.email, phone = excluded.phone,
            is_edited = true, deleted_at = NULL,
@@ -957,7 +984,7 @@ export class Store {
            casl_evidence_note = CASE WHEN c.email = excluded.email THEN c.casl_evidence_note END,
            casl_evidence_url = CASE WHEN c.email = excluded.email THEN c.casl_evidence_url END
          RETURNING id`,
-        [this.organization, companyId, name, title, email, phone],
+        [this.organization, companyId, name, title, email, phone, source],
       );
       await record(
         db,

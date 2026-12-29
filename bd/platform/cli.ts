@@ -1,7 +1,7 @@
 /**
  * The platform's commands. Close the app first when its database is inside it.
  *
- *   up | down [--delete-data] | status | seed | growth | import <prospects.db>
+ *   up | down [--delete-data] | status | seed | growth | import <prospects.db> | link
  */
 import { connect } from "./db.ts";
 import { growth } from "./growth.ts";
@@ -9,6 +9,7 @@ import { bring } from "./import.ts";
 import { down, status, up } from "./migrate.ts";
 import { readProspectMapFile } from "./prospect-map-file.ts";
 import { seed } from "./seed.ts";
+import { invite } from "./accounts.ts";
 import { ensureSession } from "./setup.ts";
 
 const [command, argument] = process.argv.slice(2);
@@ -18,7 +19,8 @@ const database = await connect().catch((error: Error) => {
   process.exit(1);
 });
 try {
-  if (["seed", "growth", "import"].includes(command)) await up(database);
+  if (["seed", "growth", "import", "link"].includes(command))
+    await up(database);
   switch (command) {
     case "up":
       console.log("Applied:", list(await up(database)));
@@ -51,8 +53,17 @@ try {
       console.log(`${added} new companies`);
       break;
     }
+    case "link": {
+      // For the first owner on a server, and for an owner who forgot the password.
+      const session = await ensureSession(database);
+      const token = await invite(database, session, session);
+      const home = process.env.APP_URL ?? "http://localhost:3100";
+      console.log(`${home.replace(/\/$/, "")}/join/${token}`);
+      console.log("It works once, for seven days. Give it to nobody else.");
+      break;
+    }
     default:
-      throw new Error("Use up, down, status, seed, growth or import");
+      throw new Error("Use up, down, status, seed, growth, import or link");
   }
 } catch (error) {
   console.error((error as Error).message);

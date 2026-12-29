@@ -6,12 +6,18 @@ import {
   Handshake,
   Mail,
   Map,
+  Menu,
+  Newspaper,
+  Plug,
   Send,
   Sparkles,
+  UserRound,
   Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { READS_WEB } from "@/lib/environment";
 
 const ITEMS = [
   { href: "/", label: "Map", icon: Map },
@@ -22,41 +28,102 @@ const ITEMS = [
   { href: "/email", label: "Email", icon: Mail },
   { href: "/clients", label: "Clients", icon: Handshake },
   { href: "/ai", label: "AI", icon: Sparkles },
+  // These need the app itself: the preview cannot read the web or keep a key.
+  ...(READS_WEB
+    ? [
+        { href: "/reader", label: "Web reader", icon: Newspaper },
+        { href: "/connections", label: "Connections", icon: Plug },
+        { href: "/team", label: "Team", icon: UserRound },
+      ]
+    : []),
 ];
+/** What a phone shows without opening the menu. */
+const FIRST = ["/", "/companies", "/outbound", "/email"];
 
-/** Sidebar on desktop, tabs along the bottom on phones. */
+const tab =
+  "flex h-14 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium -outline-offset-2";
+const colour = (active: boolean) =>
+  active ? "bg-nav-active text-white" : "text-nav-text hover:text-white";
+
+/** Sidebar on desktop. On phones, tabs along the bottom and a menu for the rest. */
 export function MainNav() {
   const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  if (pathname === "/sign-in" || pathname.startsWith("/join/")) return null;
+  const isActive = (href: string) =>
+    pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+  const rest = ITEMS.filter(({ href }) => !FIRST.includes(href));
   return (
     <nav
       aria-label="Main"
-      className="shrink-0 bg-nav pb-[env(safe-area-inset-bottom)] lg:w-48 lg:px-3"
+      className="relative shrink-0 bg-nav pb-[env(safe-area-inset-bottom)] lg:w-48 lg:overflow-y-auto lg:px-3"
+      onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
     >
       <p className="hidden h-16 items-center px-3 text-[15px] font-semibold text-white lg:flex">
         Prospect Map
       </p>
-      <ul className="grid grid-cols-8 lg:flex lg:flex-col lg:gap-1">
-        {ITEMS.map(({ href, label, icon: Icon }) => {
-          const active =
-            pathname === href ||
-            (href !== "/" && pathname.startsWith(`${href}/`));
-          return (
+      <ul className="hidden flex-col gap-1 lg:flex">
+        {ITEMS.map(({ href, label, icon: Icon }) => (
+          <li key={href}>
+            <Link
+              href={href}
+              aria-current={isActive(href) ? "page" : undefined}
+              className={`flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium -outline-offset-2 ${colour(isActive(href))}`}
+            >
+              <Icon aria-hidden className="size-[18px] shrink-0" />
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {open && (
+        <ul
+          id="more"
+          className="absolute inset-x-0 bottom-full z-30 grid grid-cols-2 border-b border-nav-active bg-nav p-2 lg:hidden"
+        >
+          {rest.map(({ href, label, icon: Icon }) => (
             <li key={href}>
               <Link
                 href={href}
-                aria-current={active ? "page" : undefined}
-                className={`flex h-14 flex-col items-center justify-center gap-1 text-[9px] font-medium tracking-tight -outline-offset-2 lg:h-10 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-md lg:px-3 lg:text-sm lg:tracking-normal ${
-                  active
-                    ? "bg-nav-active text-white"
-                    : "text-nav-text hover:text-white"
-                }`}
+                aria-current={isActive(href) ? "page" : undefined}
+                onClick={() => setOpen(false)}
+                className={`flex h-12 items-center gap-3 rounded-md px-3 font-medium -outline-offset-2 ${colour(isActive(href))}`}
               >
                 <Icon aria-hidden className="size-[18px] shrink-0" />
                 {label}
               </Link>
             </li>
-          );
-        })}
+          ))}
+        </ul>
+      )}
+      <ul className="grid grid-cols-5 lg:hidden">
+        {ITEMS.filter(({ href }) => FIRST.includes(href)).map(
+          ({ href, label, icon: Icon }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={isActive(href) ? "page" : undefined}
+                onClick={() => setOpen(false)}
+                className={`${tab} ${colour(isActive(href))}`}
+              >
+                <Icon aria-hidden className="size-[18px] shrink-0" />
+                {label}
+              </Link>
+            </li>
+          ),
+        )}
+        <li>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="more"
+            onClick={() => setOpen(!open)}
+            className={`${tab} ${colour(open || rest.some(({ href }) => isActive(href)))}`}
+          >
+            <Menu aria-hidden className="size-[18px] shrink-0" />
+            More
+          </button>
+        </li>
       </ul>
     </nav>
   );

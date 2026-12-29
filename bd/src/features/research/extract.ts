@@ -322,8 +322,9 @@ function around(line: string, pattern: RegExp): string {
 
 /** A site that says this must not be sent marketing email, whatever address it lists. */
 export function refusesEmail(lines: string[]): string | null {
+  // "No spam" alone is what a newsletter promises its readers.
   const pattern =
-    /\b(no (unsolicited|solicitation|spam)|(do|does) not (send|accept|wish to receive|want).{0,25}(unsolicited|solicitation|commercial (e-?mail|electronic))|unsolicited (commercial )?(e-?mails?|messages) (is|are|will) not)\b/i;
+    /\b(no (unsolicited|solicitation|spam (please|allowed))|(do|does) not (send|accept|wish to receive|want).{0,25}(unsolicited|solicitation|commercial (e-?mail|electronic))|unsolicited (commercial )?(e-?mails?|messages) (is|are|will) not)\b/i;
   const line = lines.find(
     (text) => pattern.test(text) && !/r[eé]sum[eé]|agenc|recruit/i.test(text),
   );

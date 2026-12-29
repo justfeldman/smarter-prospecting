@@ -5,13 +5,13 @@
  */
 import { fetchDirectory } from "@/data/directory";
 import type { Round } from "@/data/model";
-import { localStore } from "@/data/store";
+import { localStore, memberStores } from "@/data/store";
+import { syncUser } from "@/features/connections/sync";
 import {
   AI_PICKS,
   byCompany,
   pickAudience,
 } from "@/features/outreach/campaign";
-import { checkOutlook } from "@/features/outreach/sync-replies";
 import { startChecks, startResearch } from "@/features/research/runner";
 import { COUNTRIES, type Country, regionName } from "@/lib/countries";
 import { areaName, decide, likeliestFirst, pickUnread } from "./learn";
@@ -139,7 +139,7 @@ export function isRoundDue(
 async function look(): Promise<void> {
   // Answers first, so that the next round learns from them.
   const store = await localStore();
-  await checkOutlook(store).catch(console.error);
+  for (const member of await memberStores()) await syncUser(member);
   const { isOn, roundsPerDay } = await store.growth();
   if (!isOn) return;
   const [latest] = await store.rounds();

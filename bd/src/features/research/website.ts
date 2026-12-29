@@ -24,6 +24,7 @@ export async function researchWebsite(
   website: string,
   company: string,
   now = new Date(),
+  onEmails?: (judged: JudgedEmail[]) => void,
 ): Promise<Findings> {
   const home = await readHome(web, website);
   const pages = new Map<string, Document>([[home.url, home.page]]);
@@ -79,6 +80,8 @@ export async function researchWebsite(
     }
   }
 
+  const emails = judgeEmails(read, company);
+  onEmails?.(emails);
   const named = read.some((page) => mentions(page, page.url, company));
   const refusal = read.flatMap((page) => {
     const text = refusesEmail(page.lines);
@@ -92,7 +95,9 @@ export async function researchWebsite(
     people: [...people.values()]
       .sort((a, b) => seniority(a.title) - seniority(b.title))
       .slice(0, 20),
-    emails: usefulEmails(read, company),
+    emails: emails
+      .filter(({ problem }) => !problem)
+      .map(({ address, url }) => ({ address, url })),
     evidence: withName(mergeEvidence(evidence), named, home.url),
     news: findNews(read, daysBefore(now, 540)),
     refusesEmail: refusal[0] ?? null,
@@ -208,38 +213,53 @@ function siteLinks(page: Document, base: string, pattern: RegExp): string[] {
     .sort((a, b) => a.length - b.length);
 }
 
-/** Addresses worth writing to: the company's own, without the ones for job seekers. */
-function usefulEmails(
+/** An address on the site, and why it is not kept, or null when it is. */
+export type JudgedEmail = {
+  address: string;
+  url: string;
+  problem: string | null;
+};
+const MOST_EMAILS = 8;
+
+/** Which addresses are worth writing to: the company's own, without the ones for job seekers. */
+function judgeEmails(
   pages: ({ url: string } & Document)[],
   company: string,
-): Findings["emails"] {
+): JudgedEmail[] {
   const found = new Map<string, string>();
   for (const page of pages)
     for (const address of page.emails)
-      if (
-        !found.has(address) &&
-        !/^(careers?|jobs?|hr|human|recruit\w*|resumes?|privacy|press|media|updates|webmaster|admin@test)/.test(
-          address,
-        )
-      )
-        found.set(address, page.url);
-  const all = [...found]
-    .map(([address, url]) => ({ address, url }))
-    // Words run together with an address: "Mailinfo@" beside "info@".
-    .filter(
-      ({ address }) =>
-        ![...found.keys()].some((k) => k !== address && address.endsWith(k)),
-    );
+      if (!found.has(address)) found.set(address, page.url);
   const domain = site(pages[0].url);
-  const own = all.filter(({ address }) => address.endsWith(`@${domain}`));
-  if (own.length) return own.slice(0, 8);
-  // Some use another domain for mail. It counts when it starts like the site or the name.
   const names = [domain, coreName(company).replaceAll(" ", "")];
-  return all
-    .filter(({ address }) =>
-      names.some((n) => n.startsWith(address.split("@")[1].slice(0, 4))),
-    )
-    .slice(0, 8);
+  const isOther = (address: string) =>
+    /^(careers?|jobs?|hr|human|recruit\w*|resumes?|privacy|press|media|updates|webmaster|admin@test)/.test(
+      address,
+    );
+  const useful = [...found.keys()].filter((address) => !isOther(address));
+  const judged = [...found].map(([address, url]) => {
+    const problem = isOther(address)
+      ? "For job seekers, the press or the website itself"
+      : // Words run together with an address: "Mailinfo@" beside "info@".
+        useful.some((k) => k !== address && address.endsWith(k))
+        ? "Another address with words stuck to it"
+        : null;
+    return { address, url, problem };
+  });
+  const isOwn = ({ address }: JudgedEmail) => address.endsWith(`@${domain}`);
+  const hasOwn = judged.some((email) => !email.problem && isOwn(email));
+  // Some use another domain for mail. It counts when it starts like the site or the name.
+  const isLike = ({ address }: JudgedEmail) =>
+    names.some((n) => n.startsWith(address.split("@")[1].slice(0, 4)));
+  let kept = 0;
+  return judged.map((email) => {
+    if (email.problem) return email;
+    if (hasOwn ? !isOwn(email) : !isLike(email))
+      return { ...email, problem: "Not at the company’s own domain" };
+    return ++kept > MOST_EMAILS
+      ? { ...email, problem: `We keep ${MOST_EMAILS} at most` }
+      : email;
+  });
 }
 
 /** The company in its own words. */

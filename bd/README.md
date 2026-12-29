@@ -17,6 +17,9 @@ Picking up the work? Start with `docs/HANDOFF.md`. The database behind every pag
 | Outbound | What are we doing about it? Today's 100, in six stages | Built |
 | Email | Four templates, a test to yourself, and the campaign to the first 1,000 | Built |
 | Clients | Who are we in touch with, and what comes next? | Built |
+| Web reader | What is in the news about our companies, who is that a reason to write to, and what do we read? | Built |
+| Connections | Which of my own tools are signed in? Outlook, Gmail, Calendly, Hunter, Apollo | Built |
+| Team | Who works here, and how is it going? | Built |
 | AI | What works, where does the engine look next, and what did it find? | Built |
 
 ## How fit is scored
@@ -57,7 +60,7 @@ Then, each time:
 npm start
 ```
 
-Open http://localhost:3100. It answers only on this computer, because it has no sign-in.
+Open http://localhost:3100. Without accounts it answers only on this computer, and there is nothing to sign in to.
 
 The map shows one country at a time: Canada or Australia. The first time you pick one, it downloads
 the 40,000 to 50,000 businesses there that have their own website from Overture Maps, a free and open map of the world's places, and reads it again monthly. Free webmail addresses
@@ -72,13 +75,42 @@ Coming from an earlier version? Put your `data/prospects.db` in the new app's `d
 the first start. Its businesses, lists, statuses, contacts and notes are brought over once, and the
 file is left as it was.
 
-To send email, open Email and connect a Gmail account. Google makes an app password for that at
+To send email, open Connections and connect Outlook or a Gmail account. Google makes an app password for that at
 https://myaccount.google.com/apppasswords (it needs 2-Step Verification). It opens the whole mailbox,
-so it stays in `data/email-account.json` on this computer; a backup of `data` contains it too.
+so it stays in a file under `data/connections` on this computer; a backup of `data` contains it too.
 
 `npm run check` runs lint, types and tests, which use fictional companies.
 
 `preview/` builds the same app as a page to click through without installing anything.
+
+## Accounts
+
+Accounts are optional. On Team, the owner makes the first one; what was done before stays theirs. From then on everybody
+signs in. The owner makes an invitation link there for each person and passes it on. It works once, for seven days.
+Members have their own mailbox, keys and sender details, and see their own progress. The owner sees everybody's.
+
+Forgot the password? Close the app, and this prints a new link for the owner:
+
+```bash
+npm run platform -- link
+```
+
+### For somebody on another computer
+
+The app has to run on a server that is always on, with a disk that stays and HTTPS in front that passes on the `Host`
+header. Tell the app its address, and make the first account with the command above:
+
+```bash
+export APP_URL=https://app.example.com
+```
+
+With `APP_URL` set nobody gets in without signing in. Put `data` in a backup: it holds the database and the keys.
+
+## Web reader
+
+"Get the latest news" reads fourteen trade publications and GDELT, a free index of the world's online news. No key is
+needed. Rules match the articles to our companies: a web address, or the name with a place. An article with good news in
+its headline gets a suggested email. A person reads and sends it. "Check how we read a website" shows every request and every decision for one site.
 
 ## The engine
 
@@ -90,13 +122,16 @@ Canada and Australia are read whole. The United States is opened state by state,
 
 ## Outlook
 
-Replies log themselves when Outlook is connected on the Email page. Microsoft wants the app registered once:
+Replies and meetings log themselves when Outlook is connected on the Connections page, and a file for Excel is kept
+up to date in OneDrive. Microsoft wants the app registered once:
 
 1. Go to [entra.microsoft.com](https://entra.microsoft.com), App registrations, New registration.
 2. Name it, and allow accounts in any organization and personal Microsoft accounts.
 3. Under Authentication, turn on "Allow public client flows".
-4. Under API permissions, add the delegated Microsoft Graph permissions `User.Read`, `Mail.Read` and `Mail.Send`.
-5. Copy the application (client) ID to the Email page. It is not a password.
+4. Under API permissions, add the delegated Microsoft Graph permissions `User.Read`, `Mail.Read`, `Mail.Send`,
+   `Calendars.ReadBasic` and `Files.ReadWrite.AppFolder`.
+5. Copy the application (client) ID to the Connections page. It is not a password, and the rest of
+   the team does not need to do this again.
 
 Use the mailbox of your own business, not one that an employer owns. Without a registration, export the inbox from
-Outlook as a CSV file and choose it on the same page.
+Outlook as a CSV file and choose it on the Email page.

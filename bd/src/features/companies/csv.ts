@@ -1,12 +1,20 @@
-import type { Company, FitSummary, RecordSummary } from "../../data/model.ts";
+import type {
+  Company,
+  FitSummary,
+  Pipeline,
+  RecordSummary,
+} from "../../data/model.ts";
 import { SEGMENTS } from "../../lib/segments.ts";
 import { compareFit, PRIORITIES } from "../fit/score.ts";
+import { PINS, pinOf } from "../outreach/plan.ts";
 
 /** A call list with the column names NextCall imports. */
 export function callListCsv(
   companies: readonly Company[],
   summaries: Record<string, RecordSummary>,
   fits: Record<string, FitSummary>,
+  /** Adds where each company stands with us. */
+  pipelines?: Record<string, Pipeline>,
 ): string {
   const rows = [
     [
@@ -18,6 +26,7 @@ export function callListCsv(
       "Type",
       "Location",
       "Notes",
+      ...(pipelines ? ["Status", "Follow up"] : []),
     ],
     ...companies
       .toSorted((a, b) => compareFit(fits[a.id], fits[b.id]))
@@ -35,12 +44,18 @@ export function callListCsv(
         ]
           .filter(Boolean)
           .join(", "),
+        ...(pipelines ? standing(pipelines[company.id]) : []),
       ]),
   ];
   return (
     "\uFEFF" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n"
   );
 }
+
+const standing = (pipeline?: Pipeline) => [
+  pipeline ? PINS[pinOf(pipeline)].label : PINS.none.label,
+  pipeline?.followUp,
+];
 
 const priorityNote = (fit?: FitSummary) =>
   fit?.priority && `${PRIORITIES[fit.priority].label} priority (${fit.score})`;

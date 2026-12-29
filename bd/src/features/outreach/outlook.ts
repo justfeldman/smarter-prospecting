@@ -1,9 +1,9 @@
 /**
- * An Outlook mailbox, through Microsoft's own sign-in. The app never sees the password. The permission it gets is
- * kept in one file on this computer that only its user can read, never in the database, a log or the browser.
+ * A user's Microsoft account, through Microsoft's own sign-in: mail, meetings, and one folder in OneDrive. The app
+ * never sees the password. The permission it gets stays in the vault of `connections`.
  */
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { forget, get, put } from "../connections/vault.ts";
+import type { Meeting } from "./meetings.ts";
 import type { Message } from "./replies.ts";
 import type { Draft } from "./templates.ts";
 
@@ -12,7 +12,9 @@ const LOGIN = () =>
   "https://login.microsoftonline.com/common/oauth2/v2.0";
 const GRAPH = () =>
   process.env.OUTLOOK_TEST_URL ?? "https://graph.microsoft.com/v1.0";
-const SCOPE = "offline_access User.Read Mail.Read Mail.Send";
+// The calendar without the text of meetings, and OneDrive only in the app's own folder.
+const SCOPE =
+  "offline_access User.Read Mail.Read Mail.Send Calendars.ReadBasic Files.ReadWrite.AppFolder";
 const PAGES = 20;
 
 type Account = {
@@ -21,29 +23,19 @@ type Account = {
   refresh: string;
   /** Messages up to here were read. */
   readTo: string;
+  /** When the copy in OneDrive was last written. */
+  copiedAt?: string;
 };
 
 export class OutlookError extends Error {}
 
-const folder = () => process.env.MAIL_DATA ?? join(process.cwd(), "data");
-const file = () => join(folder(), "outlook-account.json");
+const read = (userId: string) => get<Account>(userId, "outlook");
+const write = (userId: string, account: Account) =>
+  put(userId, "outlook", account);
 
-async function read(): Promise<Account | null> {
-  try {
-    return JSON.parse(await readFile(file(), "utf8")) as Account;
-  } catch {
-    return null;
-  }
-}
-
-async function write(account: Account): Promise<void> {
-  await mkdir(folder(), { recursive: true });
-  await writeFile(file(), JSON.stringify(account), { mode: 0o600 });
-}
-
-export const outlookAddress = async (): Promise<string | null> =>
-  (await read())?.address ?? null;
-export const disconnectOutlook = () => rm(file(), { force: true });
+export const outlookAddress = async (userId: string): Promise<string | null> =>
+  (await read(userId))?.address ?? null;
+export const disconnectOutlook = (userId: string) => forget(userId, "outlook");
 
 const unreachable = () =>
   new OutlookError(
@@ -90,6 +82,7 @@ export async function beginSignIn(clientId: string): Promise<SignIn> {
 
 /** False while the user has not finished on Microsoft's page. */
 export async function finishSignIn(
+  userId: string,
   clientId: string,
   device: string,
 ): Promise<boolean> {
@@ -108,7 +101,7 @@ export async function finishSignIn(
     );
   }
   const me = await graph(String(json.access_token), "/me");
-  await write({
+  await write(userId, {
     clientId,
     address: String(me.mail ?? me.userPrincipalName),
     refresh: String(json.refresh_token),
@@ -118,7 +111,7 @@ export async function finishSignIn(
   return true;
 }
 
-async function access(account: Account): Promise<string> {
+async function access(userId: string, account: Account): Promise<string> {
   const { ok, json } = await post("token", {
     grant_type: "refresh_token",
     client_id: account.clientId,
@@ -130,7 +123,9 @@ async function access(account: Account): Promise<string> {
   // Microsoft hands out a new one each time.
   if (json.refresh_token) {
     account.refresh = String(json.refresh_token);
-    await write(account);
+    // Read again: something else may have changed meanwhile.
+    const now = await read(userId);
+    if (now) await write(userId, { ...now, refresh: account.refresh });
   }
   return String(json.access_token);
 }
@@ -138,17 +133,21 @@ async function access(account: Account): Promise<string> {
 async function graph(
   token: string,
   path: string,
-  body?: object,
+  body?: object | string,
 ): Promise<Json> {
   const response = await fetch(
     path.startsWith("http") ? path : GRAPH() + path,
     {
-      method: body ? "POST" : "GET",
+      // Text is the content of a file. Everything else is a question or an order.
+      method: !body ? "GET" : typeof body === "string" ? "PUT" : "POST",
       headers: {
         Authorization: `Bearer ${token}`,
-        ...(body && { "Content-Type": "application/json" }),
+        ...(body && {
+          "Content-Type":
+            typeof body === "string" ? "text/csv" : "application/json",
+        }),
       },
-      body: body && JSON.stringify(body),
+      body: typeof body === "object" ? JSON.stringify(body) : body,
       signal: AbortSignal.timeout(30_000),
     },
   ).catch(() => {
@@ -164,12 +163,13 @@ async function graph(
 }
 
 export async function sendWithOutlook(
+  userId: string,
   to: string,
   { subject, body }: Draft,
 ): Promise<void> {
-  const account = await read();
+  const account = await read(userId);
   if (!account) throw new OutlookError("Outlook is not connected.");
-  await graph(await access(account), "/me/sendMail", {
+  await graph(await access(userId, account), "/me/sendMail", {
     message: {
       subject,
       body: { contentType: "Text", content: body },
@@ -179,13 +179,13 @@ export async function sendWithOutlook(
 }
 
 /** Messages in the inbox since the last time, and a way to say that they were dealt with. */
-export async function newMessages(): Promise<{
+export async function newMessages(userId: string): Promise<{
   messages: Message[];
   done: () => Promise<void>;
 } | null> {
-  const account = await read();
+  const account = await read(userId);
   if (!account) return null;
-  const token = await access(account);
+  const token = await access(userId, account);
   const query = new URLSearchParams({
     $filter: `receivedDateTime gt ${account.readTo}`,
     $orderby: "receivedDateTime",
@@ -217,8 +217,64 @@ export async function newMessages(): Promise<{
     messages,
     done: async () => {
       const last = messages.at(-1)?.at;
-      const now = await read();
-      if (last && now) await write({ ...now, readTo: last });
+      const now = await read(userId);
+      if (last && now) await write(userId, { ...now, readTo: last });
     },
   };
 }
+
+/** Meetings of the next weeks and who is invited, or null when Outlook is not connected. */
+export async function outlookMeetings(
+  userId: string,
+  from: Date,
+  to: Date,
+): Promise<Meeting[] | null> {
+  const account = await read(userId);
+  if (!account) return null;
+  const query = new URLSearchParams({
+    startDateTime: from.toISOString(),
+    endDateTime: to.toISOString(),
+    $select: "id,start,attendees,isCancelled",
+    $top: "100",
+  });
+  const { value } = await graph(
+    await access(userId, account),
+    `/me/calendarView?${query}`,
+  );
+  return (
+    value as {
+      id: string;
+      isCancelled?: boolean;
+      start: { dateTime: string };
+      attendees?: { emailAddress?: { address?: string } }[];
+    }[]
+  )
+    .filter(({ isCancelled }) => !isCancelled)
+    .map(({ id, start, attendees }) => ({
+      id,
+      // Microsoft answers in UTC, without saying so in the text.
+      at: `${start.dateTime.slice(0, 19)}Z`,
+      emails: (attendees ?? []).flatMap((a) => a.emailAddress?.address ?? []),
+    }));
+}
+
+export const FILE = "Prospect Map pipeline.csv";
+
+/** Replaces our file in the app's own folder in OneDrive, which Excel opens. */
+export async function saveToOneDrive(
+  userId: string,
+  csv: string,
+): Promise<void> {
+  const account = await read(userId);
+  if (!account) throw new OutlookError("Outlook is not connected.");
+  await graph(
+    await access(userId, account),
+    `/me/drive/special/approot:/${encodeURIComponent(FILE)}:/content`,
+    csv,
+  );
+  const now = await read(userId);
+  if (now) await write(userId, { ...now, copiedAt: new Date().toISOString() });
+}
+
+export const copiedAt = async (userId: string): Promise<string | null> =>
+  (await read(userId))?.copiedAt ?? null;

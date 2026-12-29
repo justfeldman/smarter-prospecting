@@ -50,7 +50,9 @@ updates a company too, except where somebody changed it.
 | `contacts`, `email_suppressions` | Live |
 | `prospect_lists`, `prospect_list_entries` | Live |
 | `activities` | Live: every change writes one, and so does every email, call, reply and meeting |
-| `sender_profiles` | Live: one for each organization |
+| `sender_profiles` | Live: one for each user |
+| `sign_ins`, `invitations` | Live: who is signed in, and links that work once |
+| `news_articles`, `news_sources` | Live: articles that name our companies, and how far each source was read |
 | `growth_settings`, `growth_rounds` | Live: the engine's pace, and what each round decided and found |
 | `directory_listings`, `research_queue`, `imports` | Live, used by the app's pages |
 | `research_runs`, `facts` | Live. Each reading of a website is a run, and the latest one counts. Answers are facts with origin `user`. No API yet. They replace the planned `research_notes`, which could not hold a source, a quote or a failed reading |
@@ -82,8 +84,11 @@ email at a time, and has to name the reason. It is stored with the activity.
 
 ## Sign-in
 
-There is none yet. `platform/session.ts` answers only requests made on the same computer, as the
-one user of the database inside the app, or as `PLATFORM_LOCAL_USER` on a server. **Do not host the app before that is replaced.** On a service that
+Optional. While nobody has a password and `APP_URL` is not set, `platform/session.ts` answers only requests made on the
+same computer, as the one user. Otherwise a request needs the cookie of a sign-in. `platform/accounts.ts` keeps
+passwords as scrypt hashes, and the secrets of sign-ins and invitations only as SHA-256. A sign-in lasts 60 days after
+its last use. Five wrong passwords for an address make it wait 15 minutes; that count is in memory, so it assumes one
+running copy of the app. Requests that change something are refused when they come from another site. On a service that
 shows tables to browsers, such as Supabase, also turn on row level security for every table.
 
 ## Code
@@ -96,6 +101,8 @@ platform/directory.ts   listings, and how one becomes a company
 platform/research.ts    saves readings of websites
 platform/schemas.ts     every request and answer; types come from here, and pages may import it
 platform/companies.ts, contacts.ts, prospect-lists.ts   the SQL and rules of the three live parts
+platform/accounts.ts    passwords, sign-ins, invitations; progress.ts counts what each user did
+platform/news.ts        articles, sources and the latest readings
 platform/session.ts, http.ts, errors.ts                 who is asking, checks, refusals
 platform/seed.ts        made-up sample organization
 platform/import.ts      brings over an earlier Prospect Map; prospect-map-file.ts reads its file

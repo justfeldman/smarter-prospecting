@@ -55,7 +55,7 @@ export default async function CampaignPage() {
     ),
   );
   const sender = await saved.sender();
-  const connected = await connectedAddress();
+  const connected = await connectedAddress(saved.userId);
   const sentToday = (await saved.emailedSince(startOfDay())).length;
   const count = (...stages: Stage[]) =>
     companies.filter(({ id }) => stages.includes(pipelines[id]?.stage)).length;

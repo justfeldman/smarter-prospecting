@@ -29,6 +29,28 @@ const QUOTED =
 
 const own = (text: string) => text.slice(0, QUOTED.exec(text)?.index);
 
+/** Finds the company an email address belongs to: one we know, or any at its own website. */
+export function addressBook(
+  companies: readonly Company[],
+  contacts: ReadonlyMap<string, Contact[]>,
+): (address: string) => string | undefined {
+  const byAddress = new Map<string, string>();
+  const bySite = new Map<string, string>();
+  for (const { id, email, website } of companies) {
+    for (const address of [
+      email,
+      ...(contacts.get(id) ?? []).map((c) => c.email),
+    ])
+      if (address) byAddress.set(address.toLowerCase(), id);
+    const site = siteOf(website);
+    if (site) bySite.set(site, id);
+  }
+  return (text) => {
+    const address = text.trim().toLowerCase();
+    return byAddress.get(address) ?? bySite.get(address.split("@")[1]);
+  };
+}
+
 export function findReplies(
   messages: readonly Message[],
   companies: readonly Company[],
@@ -39,25 +61,17 @@ export function findReplies(
   const first = new Map<string, string>();
   for (const { companyId, kind, at } of touches)
     if (kind === "email" && !first.has(companyId)) first.set(companyId, at);
-  const byAddress = new Map<string, string>();
-  const bySite = new Map<string, string>();
-  for (const { id, email, website } of companies) {
-    if (!first.has(id)) continue;
-    for (const address of [
-      email,
-      ...(contacts.get(id) ?? []).map((c) => c.email),
-    ])
-      if (address) byAddress.set(address.toLowerCase(), id);
-    const site = siteOf(website);
-    if (site) bySite.set(site, id);
-  }
+  const companyOf = addressBook(
+    companies.filter(({ id }) => first.has(id)),
+    contacts,
+  );
   const found = new Map<string, Reply>();
   for (const { from, subject, text, at } of messages) {
     const address = from.trim().toLowerCase();
     const [name, domain] = address.split("@");
     if (!domain || MACHINE.test(name) || AUTOMATIC.test(subject.trim()))
       continue;
-    const id = byAddress.get(address) ?? bySite.get(domain);
+    const id = companyOf(address);
     if (!id) continue;
     // Without a date, only an answer to something counts.
     if (at ? at < first.get(id)! : !/^\s*(re|aw|sv|ré)\s*:/i.test(subject))

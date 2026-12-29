@@ -20,6 +20,12 @@ export async function ensureSession(
   const user = localUser();
   const [known] = await memberships(database, user);
   if (known) return known;
+  // The first user may have made an account since, under an address of their own.
+  const { rows } = await database.query<{ email: string }>(
+    `SELECT u.email FROM users u JOIN organization_members m ON m.user_id = u.id
+     WHERE u.password_hash IS NOT NULL AND m.role = 'owner' ORDER BY m.created_at, u.id LIMIT 1`,
+  );
+  if (rows[0]) return (await memberships(database, rows[0].email))[0];
   if (!mayJoin)
     throw new ApiError(
       403,

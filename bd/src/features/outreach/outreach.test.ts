@@ -105,18 +105,21 @@ test("an account is kept only when it works, and sends to one person", async (t)
   );
   process.env.MAIL_DATA = mkdtempSync(join(tmpdir(), "mail-"));
 
-  await assert.rejects(connect(sender.email, "b".repeat(16)), MailError);
-  await assert.rejects(connect(sender.email, "my password"), /16 letters/);
-  assert.equal(await connectedAddress(), null);
+  await assert.rejects(connect("me", sender.email, "b".repeat(16)), MailError);
+  await assert.rejects(
+    connect("me", sender.email, "my password"),
+    /16 letters/,
+  );
+  assert.equal(await connectedAddress("me"), null);
 
-  await connect(sender.email, "aaaa aaaa aaaa aaaa");
-  assert.equal(await connectedAddress(), sender.email);
-  const file = join(process.env.MAIL_DATA, "email-account.json");
+  await connect("me", sender.email, "aaaa aaaa aaaa aaaa");
+  assert.equal(await connectedAddress("me"), sender.email);
+  const file = join(process.env.MAIL_DATA, "connections/me/gmail.json");
   assert.equal(statSync(file).mode & 0o777, 0o600);
 
   got.length = 0;
   const draft = { subject: "Hello", body: "Hi Dana" };
-  await sendMail("dana@quillmont.example", draft, sender.name);
+  await sendMail("me", "dana@quillmont.example", draft, sender.name);
   assert.deepEqual(
     got.filter((line) => /^RCPT/.test(line)),
     ["RCPT TO:<dana@quillmont.example>"],
@@ -124,9 +127,9 @@ test("an account is kept only when it works, and sends to one person", async (t)
   assert.ok(got.includes("Subject: Hello"));
   assert.ok(got.includes("From: Kit Sample <kit@harrowgate.example>"));
 
-  await disconnect();
+  await disconnect("me");
   await assert.rejects(
-    sendMail("dana@quillmont.example", draft, sender.name),
+    sendMail("me", "dana@quillmont.example", draft, sender.name),
     /No email account/,
   );
 });

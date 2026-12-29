@@ -5,6 +5,8 @@ import { removeContact, saveContact } from "@/app/actions";
 import { Button, control, Source, textLink } from "@/components/ui";
 import type { Contact } from "@/data/model";
 import { linkedInUrl } from "@/features/fit/links";
+import { READS_WEB } from "@/lib/environment";
+import { FindPeople } from "./find-people";
 
 const SHOWN = 5;
 
@@ -194,6 +196,7 @@ export function CompanyContacts({
           Add a contact
         </button>
       )}
+      {READS_WEB && <FindPeople companyId={companyId} onChange={onChange} />}
       {failed && (
         <p role="alert" className="text-negative">
           That was not saved. Try again.

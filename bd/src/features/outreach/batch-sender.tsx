@@ -52,6 +52,7 @@ export function BatchSender({
   /** The batch as it was approved. New data must not change it halfway. */
   const [run, setRun] = useState<BatchItem[] | null>(null);
   const [sent, setSent] = useState(0);
+  const [left, setLeft] = useState<string[]>([]);
   const [ended, setEnded] = useState<string | null>(null);
   const stop = useRef(false);
   useEffect(
@@ -68,6 +69,7 @@ export function BatchSender({
     stop.current = false;
     setRun(chosen);
     setSent(0);
+    setLeft([]);
     setEnded(null);
     for (const [index, item] of chosen.entries()) {
       if (index) {
@@ -77,22 +79,25 @@ export function BatchSender({
       }
       if (stop.current) return setEnded("Stopped. The rest were not sent.");
       let error: string | undefined;
+      let isOnlyThis: boolean | undefined;
       try {
-        ({ error } = await sendCompanyEmail(
+        ({ error, isOnlyThis } = await sendCompanyEmail(
           item.companyId,
           item.email,
           item.draft,
-          "role",
+          item.reason ?? "role",
           nextFollowUp("email", item.tries, todayName),
         ));
       } catch {
         error =
           "The app did not answer. Look in your Sent folder before you go on.";
       }
-      if (error) return setEnded(`Stopped at ${item.company}. ${error}`);
-      setSent(index + 1);
+      if (error && !isOnlyThis)
+        return setEnded(`Stopped at ${item.company}. ${error}`);
+      if (error) setLeft((left) => [...left, `${item.company}: ${error}`]);
+      else setSent((sent) => sent + 1);
     }
-    setEnded("All sent.");
+    setEnded("Finished.");
   };
 
   if (run)
@@ -103,9 +108,16 @@ export function BatchSender({
         </p>
         <progress
           className="h-2 w-full accent-accent"
-          value={sent}
+          value={sent + left.length}
           max={run.length}
         />
+        {left.length > 0 && (
+          <ul className="text-notice">
+            {left.map((text) => (
+              <li key={text}>Not sent. {text}</li>
+            ))}
+          </ul>
+        )}
         {ended ? (
           <>
             <p>{ended}</p>
@@ -189,7 +201,7 @@ export function BatchSender({
                   {[item.person, item.email, item.city, item.country]
                     .filter(Boolean)
                     .join(", ")}
-                  . Template {item.tries + 1}
+                  . {item.label ?? `Template ${item.tries + 1}`}
                 </span>
               </summary>
               <p className="mt-2 font-medium">{item.draft.subject}</p>

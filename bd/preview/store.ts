@@ -415,6 +415,11 @@ export class Store implements Like<AppStore> {
       .map((row) => ({ ...row }) as OutreachItem);
   }
 
+  /** There is only one user. */
+  readonly userId = "preview";
+  outlookClient = (): string | null => null;
+  saveOutlookClient = (): void => {};
+
   sender(): Sender | null {
     const row = this.db
       .prepare("SELECT name, email, business, address FROM sender")

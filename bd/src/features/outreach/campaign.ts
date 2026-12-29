@@ -11,7 +11,7 @@ import type { Country } from "../../lib/countries.ts";
 import { CHAIN } from "../../lib/segments.ts";
 import type { Fits } from "../map/filters.ts";
 import { isDue, MAX_TRIES } from "./plan.ts";
-import { type Draft, TEMPLATES, writeDraft } from "./templates.ts";
+import { type Draft, type Reason, TEMPLATES, writeDraft } from "./templates.ts";
 
 export const CAMPAIGN = "First 1,000";
 /** Companies that the engine finds later join the campaign through this list. */
@@ -159,6 +159,10 @@ export type BatchItem = {
   email: string;
   /** Tries before this one, which is also the template. */
   tries: number;
+  /** Why we may write, unless it is their job at a published address. */
+  reason?: Reason;
+  /** What it is about, instead of the number of the template. */
+  label?: string;
   draft: Draft;
 };
 

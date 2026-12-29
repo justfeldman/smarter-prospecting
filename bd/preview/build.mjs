@@ -74,6 +74,8 @@ const ALIASES = {
   "@/features/outreach/outlook": shim("outlook.ts"),
   "./outlook": shim("outlook.ts"),
   "./outlook.ts": shim("outlook.ts"),
+  "@/features/outreach/mail-domain": shim("mail-domain.ts"),
+  "@/app/connection-actions": shim("connection-actions.ts"),
   "@/lib/environment": shim("environment.ts"),
 };
 const MAP_FILES = [

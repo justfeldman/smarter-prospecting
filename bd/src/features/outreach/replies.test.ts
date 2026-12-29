@@ -146,14 +146,14 @@ test("signs in to Outlook, reads new messages and keeps its place", async (t) =>
   const id = "1234abcd-12ab-34cd-56ef-1234567890ab";
   await assert.rejects(outlook.beginSignIn("nonsense"), outlook.OutlookError);
   assert.equal((await outlook.beginSignIn(id)).code, "ABCD");
-  assert.equal(await outlook.finishSignIn(id, "device"), false);
+  assert.equal(await outlook.finishSignIn("me", id, "device"), false);
   pending = false;
-  assert.equal(await outlook.finishSignIn(id, "device"), true);
-  assert.equal(await outlook.outlookAddress(), "me@us.example");
-  const file = join(process.env.MAIL_DATA, "outlook-account.json");
+  assert.equal(await outlook.finishSignIn("me", id, "device"), true);
+  assert.equal(await outlook.outlookAddress("me"), "me@us.example");
+  const file = join(process.env.MAIL_DATA, "connections/me/outlook.json");
   assert.equal((await stat(file)).mode & 0o777, 0o600);
 
-  const inbox = (await outlook.newMessages())!;
+  const inbox = (await outlook.newMessages("me"))!;
   assert.deepEqual(inbox.messages, [
     {
       from: "hello@quillmont.example",
@@ -164,13 +164,13 @@ test("signs in to Outlook, reads new messages and keeps its place", async (t) =>
   ]);
   await inbox.done();
   assert.match(await readFile(file, "utf8"), /2027-01-05T10:00:00.000Z/);
-  await outlook.newMessages();
+  await outlook.newMessages("me");
   assert.match(asked.at(-1)!, /receivedDateTime gt 2027-01-05T10:00:00.000Z/);
-  await outlook.sendWithOutlook("hello@quillmont.example", {
+  await outlook.sendWithOutlook("me", "hello@quillmont.example", {
     subject: "Hi",
     body: "There",
   });
   assert.equal(sent.length, 1);
-  await outlook.disconnectOutlook();
-  assert.equal(await outlook.newMessages(), null);
+  await outlook.disconnectOutlook("me");
+  assert.equal(await outlook.newMessages("me"), null);
 });
