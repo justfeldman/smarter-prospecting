@@ -25,6 +25,14 @@ import {
 import type { Session } from "../../platform/session.ts";
 import { stageOf, statusOf } from "../../platform/stages.ts";
 import { compareFit, QUESTIONS, scoreFit } from "../features/fit/score.ts";
+import {
+  countTouch,
+  NO_TOUCHES,
+  OUTREACH,
+  stageAfter,
+  type Touches,
+} from "../features/outreach/plan.ts";
+import type { Reason } from "../features/outreach/templates.ts";
 import { STAGES } from "../features/pipeline/stages.ts";
 import type { Country } from "../lib/countries.ts";
 import { SEGMENTS } from "../lib/segments.ts";
@@ -41,11 +49,14 @@ import {
   type Findings,
   type FitSummary,
   type HistoryItem,
+  type OutreachItem,
+  type OutreachKind,
   type Pipeline,
   type Question,
   type RecordSummary,
   type Research,
   type SavedList,
+  type Sender,
   type Stage,
   TOP_TARGET,
 } from "./model.ts";
@@ -221,6 +232,8 @@ export class Store {
         pipeline: null,
         contacts: [],
         notes: "",
+        outreach: [],
+        sender: await this.sender(),
         lists,
         memberOf: [],
         history: [],
@@ -249,7 +262,15 @@ export class Store {
       research: await this.research(companyId),
       check: await this.check(companyId),
       answers: own.answers ?? {},
-      pipeline: stage ? { stage, followUp: own.next } : null,
+      pipeline: stage
+        ? {
+            stage,
+            followUp: own.next,
+            ...((await this.touches(companyId)).get(companyId) ?? NO_TOUCHES),
+          }
+        : null,
+      outreach: await this.outreach(companyId),
+      sender: await this.sender(),
       contacts: await this.contactsOf(companyId),
       notes: own.notes ?? "",
       lists,
@@ -592,17 +613,97 @@ export class Store {
       id: string;
       status: string;
       next: string | null;
+      companyId: string;
     }>(
-      `SELECT c.map_id AS id, r.status, r.next_step_on AS next
+      `SELECT c.map_id AS id, c.id AS "companyId", r.status, r.next_step_on AS next
        FROM company_relationships r JOIN ${COMPANIES} c ON c.id = r.company_id
        WHERE r.organization_id = $1 AND r.kind = 'prospect' AND r.ended_on IS NULL
          AND r.status <> 'new'`,
     );
+    const touches = await this.touches();
     return Object.fromEntries(
-      rows.flatMap(({ id, status, next }) => {
+      rows.flatMap(({ id, companyId, status, next }) => {
         const stage = stageOf(status);
-        return stage ? [[id, { stage, followUp: next }]] : [];
+        const touch = touches.get(companyId) ?? NO_TOUCHES;
+        return stage ? [[id, { stage, followUp: next, ...touch }]] : [];
       }),
+    );
+  }
+
+  /** Our tries by company, or only those of one. */
+  private async touches(companyId?: string): Promise<Map<string, Touches>> {
+    const rows = await this.rows<{ company: string; kind: OutreachKind }>(
+      `SELECT company_id AS company, type AS kind FROM activities
+       WHERE organization_id = $1 AND type IN ('email', 'call', 'reply', 'meeting')
+         AND ($2::uuid IS NULL OR company_id = $2)
+       ORDER BY occurred_at, created_at`,
+      companyId ?? null,
+    );
+    const result = new Map<string, Touches>();
+    for (const { company, kind } of rows)
+      result.set(company, countTouch(result.get(company) ?? NO_TOUCHES, kind));
+    return result;
+  }
+
+  /** Writes down an email, a call or an answer, and when to come back to them. */
+  logOutreach(
+    id: string,
+    kind: OutreachKind,
+    text: string,
+    followUp: string | null,
+    reason: Reason | null = null,
+  ): Promise<void> {
+    return this.change(id, async (db, companyId) => {
+      const { rows } = await db.query<{ status: string }>(
+        `SELECT status FROM company_relationships WHERE organization_id = $1
+           AND company_id = $2 AND kind = 'prospect' AND ended_on IS NULL`,
+        [this.organization, companyId],
+      );
+      await setRelationship(db, this.session, companyId, {
+        kind: "prospect",
+        status: stageAfter(
+          kind,
+          rows[0] && stageOf(rows[0].status),
+        ) as "contacted",
+        nextStepOn: followUp,
+      });
+      await record(
+        db,
+        this.session,
+        companyId,
+        kind,
+        [OUTREACH[kind].done, text].filter(Boolean).join(": "),
+        { details: { text, ...(reason && { reason }) } },
+      );
+    });
+  }
+
+  private async outreach(companyId: string): Promise<OutreachItem[]> {
+    return this.rows<OutreachItem>(
+      `SELECT occurred_at AS at, type AS kind, coalesce(details ->> 'text', summary) AS text
+       FROM activities WHERE organization_id = $1 AND company_id = $2
+         AND type IN ('email', 'call', 'reply', 'meeting')
+       ORDER BY occurred_at DESC, created_at DESC`,
+      companyId,
+    );
+  }
+
+  async sender(): Promise<Sender | null> {
+    const [row] = await this.rows<Sender>(
+      "SELECT name, business, address FROM sender_profiles WHERE organization_id = $1",
+    );
+    return row ?? null;
+  }
+
+  async saveSender({ name, business, address }: Sender): Promise<void> {
+    await this.rows(
+      `INSERT INTO sender_profiles (organization_id, name, business, address)
+       VALUES ($1, $2, $3, $4) ON CONFLICT (organization_id) DO UPDATE SET
+         name = excluded.name, business = excluded.business, address = excluded.address,
+         updated_at = now()`,
+      name,
+      business,
+      address,
     );
   }
 
@@ -779,12 +880,14 @@ export class Store {
     });
   }
 
-  /** Every company in at least one list. */
+  /** Every company in at least one list, or with a status. */
   async savedCompanies(): Promise<Company[]> {
     const rows = await this.rows<Company>(
       `SELECT c.map_id AS id, ${COMPANY} FROM ${COMPANIES} c
        WHERE EXISTS (SELECT 1 FROM prospect_list_entries e
          WHERE e.company_id = c.id AND e.deleted_at IS NULL)
+         OR EXISTS (SELECT 1 FROM company_relationships r WHERE r.company_id = c.id
+           AND r.kind = 'prospect' AND r.ended_on IS NULL AND r.status <> 'new')
        ORDER BY lower(c.name), c.id`,
     );
     return rows.map(toCompany);

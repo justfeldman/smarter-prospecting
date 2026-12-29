@@ -80,4 +80,22 @@ export const MIGRATIONS = [
   `,
   // 4: more than one country.
   "ALTER TABLE companies ADD COLUMN country TEXT NOT NULL DEFAULT 'CA'",
+  // 5: outreach. The list of statuses grew, which SQLite can only do with a new table.
+  `
+      ALTER TABLE pipeline RENAME TO old_pipeline;
+      CREATE TABLE pipeline (
+        company_id TEXT PRIMARY KEY REFERENCES companies,
+        stage TEXT NOT NULL, follow_up TEXT, changed_at TEXT NOT NULL
+      ) STRICT;
+      INSERT INTO pipeline SELECT * FROM old_pipeline;
+      DROP TABLE old_pipeline;
+      CREATE TABLE outreach (
+        company_id TEXT NOT NULL REFERENCES companies, at TEXT NOT NULL,
+        kind TEXT NOT NULL, text TEXT NOT NULL, reason TEXT, PRIMARY KEY (company_id, at)
+      ) STRICT;
+      CREATE TABLE sender (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        name TEXT NOT NULL, business TEXT NOT NULL, address TEXT NOT NULL
+      ) STRICT;
+  `,
 ];

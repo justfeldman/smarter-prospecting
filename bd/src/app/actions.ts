@@ -3,7 +3,9 @@
 import { refresh } from "next/cache";
 import { store } from "@/data/store";
 import { today } from "@/data/today";
-import type { Question, Stage } from "@/data/model";
+import type { OutreachKind, Question, Stage } from "@/data/model";
+import { OUTREACH } from "@/features/outreach/plan";
+import { type Reason, REASONS } from "@/features/outreach/templates";
 import { startChecks, startResearch } from "@/features/research/runner";
 
 /** Adds companies to the daily list that Outbound works from. Returns how many were added. */
@@ -82,6 +84,46 @@ export async function saveFollowUp(companyId: string, date: string | null) {
   if (date !== null && !/^\d{4}-\d\d-\d\d$/.test(date))
     throw new Error("That is not a date");
   await (await store()).saveFollowUp(String(companyId), date);
+  refresh();
+}
+
+export async function logOutreach(
+  companyId: string,
+  kind: OutreachKind,
+  text: string,
+  followUp: string | null,
+  reason: Reason | null = null,
+) {
+  if (!Object.hasOwn(OUTREACH, kind)) throw new Error("Unknown outreach");
+  if (reason !== null && !Object.hasOwn(REASONS, reason))
+    throw new Error("Unknown reason");
+  if (followUp !== null && !/^\d{4}-\d\d-\d\d$/.test(followUp))
+    throw new Error("That is not a date");
+  await (
+    await store()
+  ).logOutreach(
+    String(companyId),
+    kind,
+    String(text).trim().slice(0, 500),
+    followUp,
+    reason,
+  );
+  refresh();
+}
+
+export async function saveSender(form: FormData) {
+  const field = (name: string) =>
+    String(form.get(name) ?? "")
+      .trim()
+      .slice(0, 200);
+  const sender = {
+    name: field("name"),
+    business: field("business"),
+    address: field("address"),
+  };
+  if (!sender.name || !sender.business || !sender.address)
+    throw new Error("All three are needed");
+  await (await store()).saveSender(sender);
   refresh();
 }
 

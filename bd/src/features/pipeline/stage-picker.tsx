@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { saveFollowUp, saveStage } from "@/app/actions";
 import { control } from "@/components/ui";
 import type { Pipeline, Stage } from "@/data/model";
-import { STAGE_KEYS, STAGES } from "./stages";
+import { LOGGED, STAGE_KEYS, STAGES } from "./stages";
 
 /** One status per company, with a date to come back to it. */
 export function StagePicker({
@@ -31,7 +31,9 @@ export function StagePicker({
     <section className="grid gap-2">
       <h3 className="font-semibold">Status</h3>
       <div role="group" aria-label="Status" className="flex flex-wrap gap-2">
-        {STAGE_KEYS.map((key) => {
+        {STAGE_KEYS.filter(
+          (key) => !LOGGED.includes(key) || pipeline?.stage === key,
+        ).map((key) => {
           const active = pipeline?.stage === key;
           return (
             <button
@@ -56,6 +58,7 @@ export function StagePicker({
         <label className="flex flex-wrap items-center gap-2">
           Follow up on
           <input
+            key={pipeline.followUp}
             type="date"
             className={control}
             defaultValue={pipeline.followUp ?? ""}

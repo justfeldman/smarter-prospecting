@@ -17,15 +17,25 @@ import {
   type Evidence,
   type Findings,
   type FitSummary,
+  type OutreachItem,
+  type OutreachKind,
   type Pipeline,
   type Question,
   type RecordSummary,
   type Research,
   type SavedList,
+  type Sender,
   type Stage,
   TOP_TARGET,
 } from "../src/data/model.ts";
 import { canDecide, seniority } from "../src/data/seniority.ts";
+import {
+  countTouch,
+  NO_TOUCHES,
+  stageAfter,
+  type Touches,
+} from "../src/features/outreach/plan.ts";
+import type { Reason } from "../src/features/outreach/templates.ts";
 import { compareFit, scoreFit } from "../src/features/fit/score.ts";
 
 /** The same methods, which may answer at once. */
@@ -183,6 +193,8 @@ export class Store implements Like<AppStore> {
       pipeline: this.pipelines()[id] ?? null,
       contacts: this.contacts(id),
       notes: (notes?.text as string) ?? "",
+      outreach: this.outreach(id),
+      sender: this.sender(),
       lists: this.lists(),
       memberOf: this.memberships()[id] ?? [],
       // The page keeps what the user decided, not when.
@@ -324,6 +336,16 @@ export class Store implements Like<AppStore> {
   }
 
   pipelines(): Record<string, Pipeline> {
+    const touches = new Map<string, Touches>();
+    for (const row of this.db
+      .prepare("SELECT company_id, kind FROM outreach ORDER BY at")
+      .all()) {
+      const id = row.company_id as string;
+      touches.set(
+        id,
+        countTouch(touches.get(id) ?? NO_TOUCHES, row.kind as OutreachKind),
+      );
+    }
     return Object.fromEntries(
       this.db
         .prepare("SELECT company_id, stage, follow_up FROM pipeline")
@@ -333,6 +355,7 @@ export class Store implements Like<AppStore> {
           {
             stage: row.stage as Stage,
             followUp: row.follow_up as string | null,
+            ...(touches.get(row.company_id as string) ?? NO_TOUCHES),
           },
         ]),
     );
@@ -351,6 +374,51 @@ export class Store implements Like<AppStore> {
       this.db
         .prepare("DELETE FROM pipeline WHERE company_id = ?")
         .run(companyId);
+  }
+
+  /** Writes down an email, a call or an answer, and when to come back to them. */
+  logOutreach(
+    companyId: string,
+    kind: OutreachKind,
+    text: string,
+    followUp: string | null,
+    reason: Reason | null = null,
+  ): void {
+    const before = this.pipelines()[companyId]?.stage;
+    this.transaction(() => {
+      // Two in the same millisecond keep their order.
+      const last = this.db
+        .prepare("SELECT max(at) AS at FROM outreach WHERE company_id = ?")
+        .get(companyId)?.at as string | null;
+      const at = Math.max(Date.now(), last ? Date.parse(last) + 1 : 0);
+      this.db
+        .prepare("INSERT INTO outreach VALUES (?, ?, ?, ?, ?)")
+        .run(companyId, new Date(at).toISOString(), kind, text, reason);
+      this.saveStage(companyId, stageAfter(kind, before));
+      this.saveFollowUp(companyId, followUp);
+    });
+  }
+
+  private outreach(companyId: string): OutreachItem[] {
+    return this.db
+      .prepare(
+        "SELECT at, kind, text FROM outreach WHERE company_id = ? ORDER BY at DESC",
+      )
+      .all(companyId)
+      .map((row) => ({ ...row }) as OutreachItem);
+  }
+
+  sender(): Sender | null {
+    const row = this.db
+      .prepare("SELECT name, business, address FROM sender")
+      .get();
+    return row ? ({ ...row } as Sender) : null;
+  }
+
+  saveSender({ name, business, address }: Sender): void {
+    this.db
+      .prepare("INSERT OR REPLACE INTO sender VALUES (1, ?, ?, ?)")
+      .run(name, business, address);
   }
 
   saveFollowUp(companyId: string, date: string | null): void {
@@ -484,7 +552,8 @@ export class Store implements Like<AppStore> {
     return this.db
       .prepare(
         `
-        SELECT * FROM companies WHERE id IN (SELECT company_id FROM list_companies)
+        SELECT * FROM companies WHERE id IN (SELECT company_id FROM list_companies
+          UNION SELECT company_id FROM pipeline)
         ORDER BY name COLLATE NOCASE`,
       )
       .all()

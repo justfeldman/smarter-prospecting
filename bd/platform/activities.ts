@@ -1,3 +1,4 @@
+import type { OutreachKind } from "../src/data/model.ts";
 import type { Db } from "./db.ts";
 import type { Session } from "./session.ts";
 
@@ -6,7 +7,7 @@ export async function record(
   db: Db,
   session: Session,
   companyId: string,
-  type: "change" | "status_change" | "note" | "research_run",
+  type: "change" | "status_change" | "note" | "research_run" | OutreachKind,
   summary: string,
   extra: { contactId?: string; details?: Record<string, unknown> } = {},
 ): Promise<void> {

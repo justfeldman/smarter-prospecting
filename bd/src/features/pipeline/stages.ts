@@ -7,6 +7,10 @@ export const STAGES: Record<Stage, { label: string; next: string }> = {
   contact: { label: "Contact identified", next: "You know who decides" },
   ready: { label: "Ready for outreach", next: "The pitch can go out" },
   contacted: { label: "Contacted", next: "You have reached out" },
+  replied: { label: "Replied", next: "They got back to you" },
+  meeting: { label: "Meeting booked", next: "A time is agreed" },
   notFit: { label: "Not a fit", next: "Ruled out" },
 };
+/** Set by logging outreach, so that the card also knows when and how. */
+export const LOGGED: Stage[] = ["contacted", "replied", "meeting"];
 export const STAGE_KEYS = Object.keys(STAGES) as Stage[];

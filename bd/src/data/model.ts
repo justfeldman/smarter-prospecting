@@ -96,8 +96,28 @@ export type Check =
 
 /** Where the company stands with us. It is not a client: that is a later relationship. */
 export type Stage =
-  "research" | "qualified" | "contact" | "ready" | "contacted" | "notFit";
-export type Pipeline = { stage: Stage; followUp: string | null };
+  | "research"
+  | "qualified"
+  | "contact"
+  | "ready"
+  | "contacted"
+  | "replied"
+  | "meeting"
+  | "notFit";
+export type Pipeline = {
+  stage: Stage;
+  followUp: string | null;
+  /** Emails and calls since they last answered. */
+  tries: number;
+  /** The latest thing between us, or null when nothing was logged. */
+  last: OutreachKind | null;
+};
+
+/** What passes between a company and us. We log it; nothing here is sent by the app. */
+export type OutreachKind = "email" | "call" | "reply" | "meeting";
+export type OutreachItem = { at: string; kind: OutreachKind; text: string };
+/** Who our emails come from. */
+export type Sender = { name: string; business: string; address: string };
 
 export type Priority = "high" | "medium" | "low";
 /** The score is null until the company has been checked. */
@@ -145,6 +165,9 @@ export type CompanyRecord = {
   pipeline: Pipeline | null;
   contacts: Contact[];
   notes: string;
+  /** Newest first. */
+  outreach: OutreachItem[];
+  sender: Sender | null;
   lists: SavedList[];
   /** Ids of the lists it is in. */
   memberOf: string[];

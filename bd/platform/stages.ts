@@ -1,4 +1,4 @@
-/** The six statuses on a company card, and what the database calls them. */
+/** The statuses on a company card, and what the database calls them. */
 import type { Stage } from "../src/data/model.ts";
 
 export const statusOf = (stage: Stage): string =>
@@ -11,9 +11,8 @@ const STAGES: Record<string, Stage> = {
   ready: "ready",
   contacted: "contacted",
   not_a_fit: "notFit",
-  // The card has no button for these two yet. Both mean that you have been in touch.
-  replied: "contacted",
-  meeting: "contacted",
+  replied: "replied",
+  meeting: "meeting",
 };
 
 /** Null for a prospect that nobody has judged. */
