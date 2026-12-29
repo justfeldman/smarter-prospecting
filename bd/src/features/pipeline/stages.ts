@@ -9,6 +9,7 @@ export const STAGES: Record<Stage, { label: string; next: string }> = {
   contacted: { label: "Contacted", next: "You have reached out" },
   replied: { label: "Replied", next: "They got back to you" },
   meeting: { label: "Meeting booked", next: "A time is agreed" },
+  client: { label: "Client", next: "They buy from us" },
   notFit: { label: "Not a fit", next: "Ruled out" },
 };
 /** Set by logging outreach, so that the card also knows when and how. */

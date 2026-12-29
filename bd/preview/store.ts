@@ -548,6 +548,16 @@ export class Store implements Like<AppStore> {
   }
 
   /** Every company in at least one list. */
+  /** Which companies were emailed since then, once for each email. */
+  emailedSince(moment: string): string[] {
+    return this.db
+      .prepare(
+        "SELECT company_id FROM outreach WHERE kind = 'email' AND at >= ?",
+      )
+      .all(moment)
+      .map((row) => row.company_id as string);
+  }
+
   savedCompanies(): Company[] {
     return this.db
       .prepare(

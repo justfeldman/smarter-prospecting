@@ -3,7 +3,7 @@
 import {
   BarChart3,
   Building2,
-  FolderOpen,
+  Handshake,
   Mail,
   Map,
   Send,
@@ -19,7 +19,7 @@ const ITEMS = [
   { href: "/contacts", label: "Contacts", icon: Users },
   { href: "/outbound", label: "Outbound", icon: Send },
   { href: "/email", label: "Email", icon: Mail },
-  { href: "/resources", label: "Resources", icon: FolderOpen },
+  { href: "/clients", label: "Clients", icon: Handshake },
 ];
 
 /** Sidebar on desktop, tabs along the bottom on phones. */

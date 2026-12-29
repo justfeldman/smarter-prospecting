@@ -12,7 +12,8 @@ import ListPage from "@/app/lists/[id]/page";
 import MapPage from "@/app/page";
 import NotFoundPage from "@/app/not-found";
 import OutboundPage from "@/app/outbound/page";
-import PlannedPage from "@/app/[planned]/page";
+import CampaignPage from "@/app/email/campaign/page";
+import ClientsPage from "@/app/clients/page";
 import { MainNav } from "@/components/main-nav";
 import type { Listing } from "@/data/directory";
 import { type Country, isCountry } from "@/lib/countries";
@@ -144,7 +145,8 @@ const PAGES: [RegExp, PageFunction][] = [
   [/^\/email$/, EmailPage as PageFunction],
   [/^\/outbound$/, OutboundPage as PageFunction],
   [/^\/lists\/(?<id>\d+)$/, ListPage as unknown as PageFunction],
-  [/^\/(?<planned>resources)$/, PlannedPage as unknown as PageFunction],
+  [/^\/email\/campaign$/, CampaignPage as PageFunction],
+  [/^\/clients$/, ClientsPage as PageFunction],
 ];
 
 async function draw() {

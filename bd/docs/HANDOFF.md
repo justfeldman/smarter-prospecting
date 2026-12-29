@@ -15,7 +15,11 @@ Read this first, then `README.md`. Update this file at the end of every session.
   until they answer, four at most.
 - **Email:** four templates that fill themselves in, a test to yourself, and one email at a time to a
   company from its Outreach tab. See "Sending email".
-- **Status:** eight statuses and a follow-up date for each company.
+- **Campaign:** `/email/campaign` picks the first 1,000 (600 in Australia, 400 in Canada) into a normal
+  list, prepares each day's emails and sends them one by one after one approval.
+- **Clients:** `/clients` shows clients, meetings, replies and everyone who has not answered, with the
+  person and the next step.
+- **Status:** nine statuses and a follow-up date for each company.
 - **Dashboard:** for each country, counts by type, priority and status, and follow-ups due.
 - **Research:** reads up to 6 pages of a company's website for contacts, news and refusals of email.
 - **Outbound:** all six stages, with the follow-ups that are due.
@@ -26,7 +30,7 @@ Read this first, then `README.md`. Update this file at the end of every session.
 
 ## Not built yet
 
-Sending to many companies at once, reading replies from the mailbox, Resources, reading ads or posts by machine,
+Reading replies from the mailbox, an owner for each relationship, the industry map (`INDUSTRY-MAP.md`), reading ads or posts by machine,
 sign-in and hosting. In the platform: opportunities, engagements, projects, automation systems and
 campaigns are tables only.
 
@@ -60,8 +64,12 @@ is two companies. The column `province` also holds states.
 - `sendCompanyEmail` in `app/actions.ts` checks again on the server: no refusal, not marked as not a
   fit, an address that belongs to the company, and a reason why we may write (`REASONS`), which is
   stored with the log. Keep every new way of sending behind it.
-- Before sending to many: a daily limit, one approval for each batch, a list of people who said no
-  that applies everywhere, stopping at a reply, and a business domain instead of a personal Gmail.
+- The campaign's rules are in `features/outreach/campaign.ts`: who is picked, which address, what counts
+  as a name, and at most 50 emails a day. The server checks the limit, and that nobody gets two in a day.
+- The page sends, so it has to stay open. Leaving it stops the batch. An error stops it too.
+- A client is an open `client` relationship; the prospect one ends as `won`.
+- Still wanted: reading replies and "no thanks" by machine, and a business domain instead of a
+  personal Gmail.
 - The Australian line in the first template says that a co-founder is moving there. Change it in
   `templates.ts` when that has happened.
 
@@ -174,8 +182,8 @@ organizations picks one with the header `x-organization-id`.
 
 ## Next session
 
-The user wants to send to many companies from here; "Sending email" lists what that needs first. The
-aim is their co-founder's move to Australia, to sell the product there.
+The user's direction is `INDUSTRY-MAP.md`; its first stage waits for their go-ahead. The aim is their
+co-founder's move to Australia, to sell the product there.
 
 Still worth doing before any email is written: check 20 high-priority companies in the Meta Ad
 Library, answer the first question on each card, and change the weights if fewer than half run ads.

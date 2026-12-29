@@ -15,8 +15,8 @@ Picking up the work? Start with `docs/HANDOFF.md`. The database behind every pag
 | Dashboard | Where should we spend our time? | Built |
 | Companies, Contacts | Everything picked, and who decides | Built |
 | Outbound | What are we doing about it? Today's 100, in six stages | Built |
-| Email | Four templates, a test to yourself, follow-ups due | Built |
-| Resources | Material | Not built |
+| Email | Four templates, a test to yourself, and the campaign to the first 1,000 | Built |
+| Clients | Who are we in touch with, and what comes next? | Built |
 
 ## How fit is scored
 

@@ -32,11 +32,13 @@ export function nextFollowUp(
 
 /** The status after something happened. A booked meeting is not undone by another email. */
 export const stageAfter = (kind: OutreachKind, before?: Stage | null): Stage =>
-  kind === "reply"
-    ? "replied"
-    : kind === "meeting" || before === "meeting"
-      ? "meeting"
-      : "contacted";
+  before === "client"
+    ? "client"
+    : kind === "reply"
+      ? "replied"
+      : kind === "meeting" || before === "meeting"
+        ? "meeting"
+        : "contacted";
 
 export type Touches = { tries: number; last: OutreachKind | null };
 export const NO_TOUCHES: Touches = { tries: 0, last: null };
@@ -52,13 +54,14 @@ export const countTouch = (
 
 /** What a pin on the map says: the latest step with this company. */
 export type PinKind =
-  "none" | "emailed" | "called" | "replied" | "meeting" | "closed";
+  "none" | "emailed" | "called" | "replied" | "meeting" | "client" | "closed";
 export const PINS: Record<PinKind, { label: string; color: string }> = {
   none: { label: "Not contacted", color: "#8a9a96" },
   emailed: { label: "Emailed", color: "#1f6fd1" },
   called: { label: "Called", color: "#c25a00" },
   replied: { label: "They replied", color: "#7b3fc4" },
   meeting: { label: "Meeting booked", color: "#1c7a3e" },
+  client: { label: "Client", color: "#8a6500" },
   closed: { label: "Not a fit", color: "#2b3533" },
 };
 export const PIN_KEYS = Object.keys(PINS) as PinKind[];
@@ -71,6 +74,8 @@ export function pinOf(pipeline?: Pipeline | null): PinKind {
       return "replied";
     case "meeting":
       return "meeting";
+    case "client":
+      return "client";
     case "notFit":
       return "closed";
     default:

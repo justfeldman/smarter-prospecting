@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Page, Panel } from "@/components/ui";
+import { Page, Panel, quietButton } from "@/components/ui";
 import { store } from "@/data/store";
 import { today } from "@/data/today";
 import { EmailAccount, SenderForm } from "@/features/outreach/account-form";
@@ -21,6 +21,11 @@ export default async function EmailPage() {
       title="Email"
       intro="Pick a template, read it, send it. Nothing goes out until you press Send."
     >
+      <p className="mb-6">
+        <Link href="/email/campaign" className={quietButton}>
+          Open the campaign: the first 1,000
+        </Link>
+      </p>
       <div className="grid gap-6">
         <Section title="Your email account">
           <EmailAccount connected={connected} />

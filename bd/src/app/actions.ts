@@ -2,9 +2,17 @@
 
 import { refresh } from "next/cache";
 import { store } from "@/data/store";
-import { today } from "@/data/today";
+import { startOfDay, today } from "@/data/today";
 import type { OutreachKind, Question, Stage } from "@/data/model";
 import { OUTREACH } from "@/features/outreach/plan";
+import { COUNTRY_KEYS } from "@/lib/countries";
+import {
+  byCompany,
+  CAMPAIGN,
+  EMAILS_PER_DAY,
+  MIX,
+  pickAudience,
+} from "@/features/outreach/campaign";
 import {
   connect,
   disconnect,
@@ -241,6 +249,11 @@ export async function sendCompanyEmail(
     return { error: "This company is not to be emailed." };
   if (![company.email, ...contacts.map(({ email }) => email)].includes(to))
     return { error: "That address does not belong to this company." };
+  const today = await saved.emailedSince(startOfDay());
+  if (today.includes(company.id))
+    return { error: "They already got an email today." };
+  if (today.length >= EMAILS_PER_DAY)
+    return { error: `Today’s limit of ${EMAILS_PER_DAY} emails is reached.` };
   const sent = await deliver(to, draft, sender.name);
   if (sent.error) return sent;
   try {
@@ -281,4 +294,32 @@ function said(error: unknown): string {
   if (error instanceof MailError) return error.message;
   console.error(error);
   return "That did not work. Try again.";
+}
+
+/** Fills the campaign's list with the best companies of each country. Sends nothing. */
+export async function buildCampaign(): Promise<number> {
+  const saved = await store();
+  const fits = await saved.fits();
+  const contacts = byCompany(await saved.contacts());
+  const summaries = await saved.summaries();
+  const pipelines = await saved.pipelines();
+  const picked = [];
+  for (const country of COUNTRY_KEYS)
+    picked.push(
+      ...pickAudience(
+        await saved.companies(country),
+        fits,
+        contacts,
+        summaries,
+        pipelines,
+        MIX[country],
+      ).map(({ id }, index) => ({ id, place: index / MIX[country] })),
+    );
+  // Mixed, so that every day reaches both countries.
+  picked.sort((a, b) => a.place - b.place);
+  return add(
+    CAMPAIGN,
+    false,
+    picked.map(({ id }) => id),
+  );
 }

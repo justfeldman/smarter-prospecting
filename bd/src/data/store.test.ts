@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { startOfDay } from "./today.ts";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -314,6 +315,22 @@ for (const [name, open] of STORES) {
     await store.logOutreach(ids[3], "email", "", null, "role");
     assert.equal((await pipeline()).stage, "meeting");
     assert.equal((await store.record(ids[3]))!.outreach.length, 5);
+    assert.deepEqual(await store.emailedSince(startOfDay()), [ids[3], ids[3]]);
+    assert.deepEqual(await store.emailedSince("2999-01-01T00:00:00Z"), []);
+
+    // A client stays one through an email, keeps a next step, and can go back.
+    await store.saveStage(ids[3], "client");
+    await store.logOutreach(ids[3], "email", "", "2027-02-01", "known");
+    assert.equal((await pipeline()).stage, "client");
+    assert.equal((await pipeline()).followUp, "2027-02-01");
+    await store.saveFollowUp(ids[3], "2027-02-08");
+    assert.equal(
+      (await store.record(ids[3]))!.pipeline!.followUp,
+      "2027-02-08",
+    );
+    assert.ok((await store.savedCompanies()).some(({ id }) => id === ids[3]));
+    await store.saveStage(ids[3], "meeting");
+    assert.equal((await pipeline()).stage, "meeting");
     assert.equal(await store.sender(), null);
     const sender = {
       name: "Kit Sample",

@@ -11,6 +11,14 @@ import {
   MailError,
   sendMail,
 } from "./mail-account.ts";
+import { batchFor, isName, pickAudience, recipientOf } from "./campaign.ts";
+import type {
+  Company,
+  Contact,
+  FitSummary,
+  Pipeline,
+  Stage,
+} from "../../data/model.ts";
 import { nextFollowUp, pinOf } from "./plan.ts";
 import { TEMPLATES, writeDraft } from "./templates.ts";
 
@@ -121,4 +129,139 @@ test("an account is kept only when it works, and sends to one person", async (t)
     sendMail("dana@quillmont.example", draft, sender.name),
     /No email account/,
   );
+});
+
+const company = (id: string, more: object = {}): Company => ({
+  id,
+  name: `Shop ${id}`,
+  country: "AU",
+  segment: "store",
+  activity: null,
+  locations: 1,
+  phone: null,
+  website: `https://www.shop-${id}.example/`,
+  email: `hello@shop-${id}.example`,
+  address: "1 Sample Street",
+  city: "Brindle",
+  province: "QLD",
+  lng: 150,
+  lat: -27,
+  ...more,
+});
+const person = (companyId: string, more: object = {}): Contact => ({
+  id: companyId,
+  companyId,
+  name: "Dana Sample",
+  title: "Founder",
+  email: null,
+  phone: null,
+  sourceUrl: "https://shop.example/team",
+  isEdited: false,
+  doNotEmail: false,
+  ...more,
+});
+
+test("only what looks like a name is used as one", () => {
+  for (const name of ["Dana Sample", "Jo-Ann O’Hara", "Élise De La"])
+    assert.ok(isName(name), name);
+  for (const name of [
+    "Google Tag Manager",
+    "I’m Dana Sample",
+    "Gift Cards",
+    "Master Injector",
+    "Book Appointment",
+    "Jane Doe",
+    "OUR TEAM",
+    "Dana",
+  ])
+    assert.ok(!isName(name), name);
+});
+
+test("the address is their own, and not the help desk", () => {
+  const to = (more: object, contacts: Contact[] = []) =>
+    recipientOf(company("a1234", more), contacts)?.email;
+  assert.equal(to({}), "hello@shop-a1234.example");
+  assert.equal(to({ email: "support@shop-a1234.example" }), undefined);
+  assert.equal(to({ email: "info@theirdesigner.example" }), undefined);
+  assert.equal(to({}, [person("a1234", { doNotEmail: true })]), undefined);
+  assert.equal(
+    to({}, [person("a1234", { email: "dana@shop-a1234.example" })]),
+    "dana@shop-a1234.example",
+  );
+});
+
+test("the audience leaves out refusals, agencies, chains and earlier contacts", () => {
+  const all = [
+    company("plain"),
+    company("named"),
+    company("refuses"),
+    company("agency", { segment: "agency" }),
+    company("chain", { locations: 90 }),
+    company("known"),
+    company("medium"),
+    company("shared", { email: "hello@shop-named.example" }),
+  ];
+  const fit = {
+    status: "done",
+    score: 70,
+    priority: "high",
+    adTag: true,
+  } as const;
+  const fits = Object.fromEntries(all.map(({ id }) => [id, fit as FitSummary]));
+  fits.medium = { ...fit, priority: "medium" };
+  const refuses = {
+    status: "done",
+    lead: null,
+    hasDecisionMaker: false,
+    refusesEmail: true,
+  } as const;
+  const contacts = new Map([["named", [person("named")]]]);
+  const known: Pipeline = {
+    stage: "contacted",
+    followUp: null,
+    tries: 1,
+    last: "call",
+  };
+  const names = (count: number) =>
+    pickAudience(all, fits, contacts, { refuses }, { known }, count).map(
+      ({ id }) => id,
+    );
+  assert.deepEqual(names(10), ["named", "plain"]);
+  assert.deepEqual(names(1), ["named"]);
+});
+
+test("a batch has the follow-ups that are due and stops at an answer", () => {
+  const all = ["fresh", "due", "later", "replied", "client", "four"].map((id) =>
+    company(id),
+  );
+  const at = (stage: Stage, tries: number, followUp: string | null) => ({
+    stage,
+    tries,
+    followUp,
+    last: "email" as const,
+  });
+  const batch = batchFor(
+    all,
+    new Map([["due", [person("due")]]]),
+    {},
+    {
+      due: at("contacted", 1, "2026-12-29"),
+      later: at("contacted", 1, "2026-12-30"),
+      replied: at("replied", 0, "2026-12-29"),
+      client: at("client", 0, "2026-12-29"),
+      four: at("contacted", 4, null),
+    },
+    sender,
+    "2026-12-29",
+    10,
+  );
+  assert.deepEqual(
+    batch.map(({ companyId, tries, person }) => [companyId, tries, person]),
+    [
+      ["due", 1, "Dana Sample"],
+      ["fresh", 0, null],
+    ],
+  );
+  assert.match(batch[0].draft.body, /^Hi Dana,/);
+  assert.match(batch[1].draft.body, /^Hi Shop fresh team,/);
 });

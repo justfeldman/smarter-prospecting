@@ -103,6 +103,7 @@ export type Stage =
   | "contacted"
   | "replied"
   | "meeting"
+  | "client"
   | "notFit";
 export type Pipeline = {
   stage: Stage;

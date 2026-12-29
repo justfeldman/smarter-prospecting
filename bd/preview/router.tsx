@@ -24,7 +24,7 @@ export function navigate(href: string) {
   location.hash = toHash(href);
 }
 
-const NESTED = /^(companies|lists)-(.+)$/;
+const NESTED = /^(companies|lists|email)-(.+)$/;
 const COUNTRY = /^dashboard-([A-Z]{2})$/;
 export function readHash() {
   const name = location.hash.slice(1);

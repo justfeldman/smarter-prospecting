@@ -124,6 +124,8 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-28 | Prospect Map's pages use the platform database, which runs inside the app (PGlite) unless a server is named |
 | 2026-12-29 | Prospect Map covers Canada and Australia, one at a time on the map; rules per country are in `bd/src/lib/countries.ts` |
 | 2026-12-29 | Prospect Map logs outreach, colours pins by it, and sends one approved email at a time from the user's own Gmail |
+| 2026-12-29 | Prospect Map's campaign sends at most 50 emails a day, after one approval for each batch |
+| 2026-12-29 | Prospect Map grows into an industry map: plan and decisions in `bd/docs/INDUSTRY-MAP.md` |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
 @frontend/AGENTS.md

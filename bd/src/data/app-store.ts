@@ -66,6 +66,9 @@ const HISTORY = 20;
 const AD_TAGS: EvidenceKind[] = ["metaTag", "tiktokTag", "googleAds"];
 
 /** Our companies with the id that the map knows them by. $1 is the organization. */
+/** A company we do something with. A prospect that became a client has no open prospect status. */
+const IN_PLAY = `r.ended_on IS NULL
+  AND (r.kind = 'client' OR r.kind = 'prospect' AND r.status <> 'new')`;
 const COMPANIES = `(SELECT c.*, coalesce(i.external_id, c.id::text) AS map_id
   FROM companies c LEFT JOIN LATERAL (
     SELECT external_id FROM company_identifiers
@@ -251,8 +254,7 @@ export class Store {
          r.status, r.next_step_on AS next,
          ARRAY(SELECT prospect_list_id::text FROM prospect_list_entries
           WHERE company_id = c.id AND deleted_at IS NULL) AS lists
-       FROM companies c LEFT JOIN company_relationships r
-         ON r.company_id = c.id AND r.kind = 'prospect' AND r.ended_on IS NULL
+       FROM companies c LEFT JOIN company_relationships r ON r.company_id = c.id AND ${IN_PLAY}
        WHERE c.organization_id = $1 AND c.id = $2`,
       companyId,
     );
@@ -617,8 +619,7 @@ export class Store {
     }>(
       `SELECT c.map_id AS id, c.id AS "companyId", r.status, r.next_step_on AS next
        FROM company_relationships r JOIN ${COMPANIES} c ON c.id = r.company_id
-       WHERE r.organization_id = $1 AND r.kind = 'prospect' AND r.ended_on IS NULL
-         AND r.status <> 'new'`,
+       WHERE r.organization_id = $1 AND ${IN_PLAY}`,
     );
     const touches = await this.touches();
     return Object.fromEntries(
@@ -654,19 +655,27 @@ export class Store {
     reason: Reason | null = null,
   ): Promise<void> {
     return this.change(id, async (db, companyId) => {
-      const { rows } = await db.query<{ status: string }>(
-        `SELECT status FROM company_relationships WHERE organization_id = $1
+      if (await this.isClient(db, companyId))
+        await setRelationship(db, this.session, companyId, {
+          kind: "client",
+          status: "active",
+          nextStepOn: followUp,
+        });
+      else {
+        const { rows } = await db.query<{ status: string }>(
+          `SELECT status FROM company_relationships WHERE organization_id = $1
            AND company_id = $2 AND kind = 'prospect' AND ended_on IS NULL`,
-        [this.organization, companyId],
-      );
-      await setRelationship(db, this.session, companyId, {
-        kind: "prospect",
-        status: stageAfter(
-          kind,
-          rows[0] && stageOf(rows[0].status),
-        ) as "contacted",
-        nextStepOn: followUp,
-      });
+          [this.organization, companyId],
+        );
+        await setRelationship(db, this.session, companyId, {
+          kind: "prospect",
+          status: stageAfter(
+            kind,
+            rows[0] && stageOf(rows[0].status),
+          ) as "contacted",
+          nextStepOn: followUp,
+        });
+      }
       await record(
         db,
         this.session,
@@ -686,6 +695,16 @@ export class Store {
        ORDER BY occurred_at DESC, created_at DESC`,
       companyId,
     );
+  }
+
+  /** Which companies were emailed since then, once for each email. */
+  async emailedSince(moment: string): Promise<string[]> {
+    const rows = await this.rows<{ id: string }>(
+      `SELECT c.map_id AS id FROM activities a JOIN ${COMPANIES} c ON c.id = a.company_id
+       WHERE a.organization_id = $1 AND a.type = 'email' AND a.occurred_at >= $2`,
+      moment,
+    );
+    return rows.map(({ id }) => id);
   }
 
   async sender(): Promise<Sender | null> {
@@ -710,21 +729,47 @@ export class Store {
 
   /** Null clears the status and its follow-up. */
   saveStage(id: string, stage: Stage | null): Promise<void> {
-    return this.change(id, (db, companyId) =>
-      setRelationship(db, this.session, companyId, {
+    return this.change(id, async (db, companyId) => {
+      if (stage === "client") {
+        // The sale is won, and the relationship with a client begins.
+        const won = { status: "won", nextStepOn: null } as const;
+        await setRelationship(db, this.session, companyId, {
+          kind: "prospect",
+          ...won,
+        });
+        return setRelationship(db, this.session, companyId, {
+          kind: "client",
+          status: "active",
+        });
+      }
+      if (await this.isClient(db, companyId))
+        await setRelationship(db, this.session, companyId, {
+          kind: "client",
+          status: "ended",
+        });
+      await setRelationship(db, this.session, companyId, {
         kind: "prospect",
         ...(stage
           ? { status: statusOf(stage) as "qualified" }
           : { status: "new", nextStepOn: null }),
-      }),
+      });
+    });
+  }
+
+  private async isClient(db: Db, companyId: string): Promise<boolean> {
+    const { rowCount } = await db.query(
+      `SELECT 1 FROM company_relationships WHERE organization_id = $1
+         AND company_id = $2 AND kind = 'client' AND ended_on IS NULL`,
+      [this.organization, companyId],
     );
+    return !!rowCount;
   }
 
   saveFollowUp(id: string, date: string | null): Promise<void> {
     return this.change(id, async (db, companyId) => {
       const { rowCount } = await db.query(
         `UPDATE company_relationships SET next_step_on = $3 WHERE organization_id = $1
-           AND company_id = $2 AND kind = 'prospect' AND ended_on IS NULL`,
+           AND company_id = $2 AND kind IN ('prospect', 'client') AND ended_on IS NULL`,
         [this.organization, companyId, date],
       );
       if (rowCount)
@@ -888,7 +933,7 @@ export class Store {
        WHERE EXISTS (SELECT 1 FROM prospect_list_entries e
          WHERE e.company_id = c.id AND e.deleted_at IS NULL)
          OR EXISTS (SELECT 1 FROM company_relationships r WHERE r.company_id = c.id
-           AND r.kind = 'prospect' AND r.ended_on IS NULL AND r.status <> 'new')
+           AND ${IN_PLAY})
        ORDER BY lower(c.name), c.id`,
     );
     return rows.map(toCompany);

@@ -2,7 +2,7 @@
 import type { Stage } from "../src/data/model.ts";
 
 export const statusOf = (stage: Stage): string =>
-  stage === "notFit" ? "not_a_fit" : stage;
+  stage === "notFit" ? "not_a_fit" : stage === "client" ? "won" : stage;
 
 const STAGES: Record<string, Stage> = {
   research: "research",
@@ -13,6 +13,8 @@ const STAGES: Record<string, Stage> = {
   not_a_fit: "notFit",
   replied: "replied",
   meeting: "meeting",
+  // The status of an open client relationship.
+  active: "client",
 };
 
 /** Null for a prospect that nobody has judged. */
