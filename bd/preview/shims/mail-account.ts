@@ -1,4 +1,5 @@
 /** Sends through the Gmail connection of whoever is looking at the page. It holds no password. */
+import { demo, PERSON } from "../demo-data";
 import type { Draft } from "@/features/outreach/templates";
 
 export class MailError extends Error {}
@@ -39,9 +40,15 @@ const HELP: Record<string, string> = {
 };
 
 export async function sendMail(
+  _userId: string,
   to: string,
   { subject, body }: Draft,
 ): Promise<void> {
+  if (demo.isOn) {
+    if (to !== PERSON.email)
+      throw new MailError("Not sent. Press Clear demo first.");
+    return;
+  }
   const mcp = await gmail();
   if (!mcp) throw new MailError("Gmail is not available on this page.");
   try {

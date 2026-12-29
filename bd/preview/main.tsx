@@ -10,6 +10,7 @@ import DashboardPage from "@/app/dashboard/page";
 import EmailPage from "@/app/email/page";
 import ListPage from "@/app/lists/[id]/page";
 import MapPage from "@/app/page";
+import NewsPage from "@/app/news/page";
 import NotFoundPage from "@/app/not-found";
 import OutboundPage from "@/app/outbound/page";
 import CampaignPage from "@/app/email/campaign/page";
@@ -25,6 +26,8 @@ import {
 } from "@/lib/countries";
 import { AI_PICKS } from "@/features/outreach/campaign";
 import { callListCsv } from "@/features/companies/csv";
+import { demo, directory } from "./demo-data";
+import { Terminal } from "./demo";
 import { onRender, type PageFunction, path, readHash, search } from "./router";
 import { load, save, type SaveState } from "./saved";
 import { local as store } from "./store";
@@ -108,7 +111,9 @@ async function start() {
     store().addToList(store().createList(AI_PICKS), snapshot.picks);
 
   answerRequests();
-  onRender(draw, save);
+  onRender(draw, () => {
+    if (!demo.isOn) save();
+  });
   addEventListener("hashchange", () => {
     readHash();
     draw();
@@ -117,18 +122,18 @@ async function start() {
   readHash();
   await draw();
   loading.remove();
+  createRoot(document.getElementById("demo")!).render(<Terminal />);
 }
 
 /** The two addresses the app's own components ask for. */
 function answerRequests() {
   const { fetch } = window;
-  const all: Partial<Record<Country, string>> = {};
   window.fetch = async (input, init) => {
     const url = String(input);
     const country = /^\/api\/companies\?country=(\w+)$/.exec(url)?.[1];
     if (isCountry(country))
       return new Response(
-        (all[country] ??= JSON.stringify({
+        (directory[country] ??= JSON.stringify({
           companies: store().companies(country),
           readAt: store().readAt(country),
         })),
@@ -180,6 +185,7 @@ const PAGES: [RegExp, PageFunction][] = [
   [/^\/email\/campaign$/, CampaignPage as PageFunction],
   [/^\/clients$/, ClientsPage as PageFunction],
   [/^\/ai$/, AiPage as PageFunction],
+  [/^\/news$/, NewsPage as PageFunction],
 ];
 
 async function draw() {

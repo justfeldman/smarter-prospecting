@@ -29,10 +29,10 @@ const ITEMS = [
   { href: "/email", label: "Email", icon: Mail },
   { href: "/clients", label: "Clients", icon: Handshake },
   { href: "/ai", label: "AI", icon: Sparkles },
+  { href: "/news", label: "News", icon: Newspaper },
   // These need the app itself: the preview cannot read the web or keep a key.
   ...(READS_WEB
     ? [
-        { href: "/news", label: "News", icon: Newspaper },
         { href: "/reader", label: "Web reader", icon: Globe },
         { href: "/connections", label: "Connections", icon: Plug },
         { href: "/team", label: "Team", icon: UserRound },

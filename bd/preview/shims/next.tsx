@@ -28,7 +28,7 @@ export default function Link({
 
 /** Addresses may only be plain names: /companies/ab12 is #companies-ab12, ?show=all is -all. */
 export const toHash = (href: string) =>
-  `#${href.slice(1).replace(/\/|\?\w+=/g, "-") || "map"}`;
+  `#${href.slice(1).replace(/\/|[?&]\w+=/g, "-") || "map"}`;
 
 export function dynamic<P extends object>(
   load: () => Promise<{ default: ComponentType<P> }>,

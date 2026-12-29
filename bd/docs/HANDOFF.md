@@ -22,6 +22,7 @@ Read this first, then `README.md`. Update this file at the end of every session.
 - **Accounts:** optional. `/team` makes them, invites people and shows progress. See "Accounts".
 - **Connections:** `/connections`: Outlook with calendar and OneDrive, Gmail, Calendly, Hunter and Apollo, for each user.
 - **News:** `/news`, a newspaper about our outreach on one sheet. See "News".
+- **Demo:** the preview has a terminal with Run demo, which plays the whole flow. See `preview/README.md`.
 - **Web reader:** `/reader`: news about our companies, suggested emails, live readings, and a test of one website.
 - **AI:** `/ai` shows what works in our outreach and which companies fit, and runs the engine. See "The engine".
 - **Replies:** read from a connected Outlook inbox, or from a CSV file that Outlook exported.

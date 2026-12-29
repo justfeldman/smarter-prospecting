@@ -3,7 +3,7 @@ import { Source_Serif_4 } from "next/font/google";
 import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
-import { store, workspaceOf } from "@/data/store";
+import { store } from "@/data/store";
 import { today } from "@/data/today";
 import {
   COUNTS,
@@ -13,45 +13,44 @@ import {
   PERIODS,
   type Story,
 } from "@/features/news/edition";
+import { readLog } from "@/features/news/log";
 import { GetNews } from "@/features/news/news-forms";
 import { PrintButton } from "@/features/news/print-button";
 import { newsStep } from "@/features/news/refresh";
-import { isTopic, TOPICS } from "@/features/news/topics";
-import { latestArticles } from "@platform/news.ts";
-import { outreachEvents } from "@platform/progress.ts";
+import { sampleLog } from "@/features/news/sample";
+import { TOPICS } from "@/features/news/topics";
+import { READS_WEB } from "@/lib/environment";
 
 export const metadata: Metadata = { title: "News" };
 
 const serif = Source_Serif_4({ subsets: ["latin"], weight: ["400", "700"] });
-const ARTICLES = 500;
 const NAMES = 10;
 const NEXT = 6;
 const number = (value: number) => value.toLocaleString("en-CA");
 
 export default async function NewsPage({ searchParams }: PageProps<"/news">) {
   await connection();
-  const wanted = String((await searchParams).period ?? "week");
+  const query = await searchParams;
+  const wanted = String(query.period ?? "week");
   const period = (Object.hasOwn(PERIODS, wanted) ? wanted : "week") as Period;
+  const isSample = query.sample === "1";
   const saved = await store();
-  const { database, session } = workspaceOf(saved);
   const now = today();
-  const articles = (await latestArticles(database, session, ARTICLES)).map(
-    ({ topic, ...item }) => ({
-      ...item,
-      topic: isTopic(topic) ? topic : ("other" as const),
-    }),
-  );
+  const log = isSample
+    ? sampleLog(now)
+    : { ...(await readLog(saved)), pipelines: await saved.pipelines() };
   const paper = makeEdition(
-    await outreachEvents(database, session),
-    await saved.pipelines(),
-    articles,
+    log.events,
+    log.pipelines,
+    log.articles,
     period,
     now,
   );
-  const business = (await saved.sender())?.business;
+  const business = isSample
+    ? "Sample Studio"
+    : (await saved.sender())?.business;
   const step = newsStep();
   const { lead, stories, waiting, next, news } = paper;
-  const link = "underline-offset-4 hover:underline";
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0">
@@ -60,7 +59,7 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
           {Object.entries(PERIODS).map(([key, { label }]) => (
             <Link
               key={key}
-              href={`/news?period=${key}`}
+              href={`/news?period=${key}${isSample ? "&sample=1" : ""}`}
               aria-current={key === period ? "page" : undefined}
               className={`flex min-h-10 items-center ${key === period ? "font-semibold" : "text-muted underline underline-offset-4"}`}
             >
@@ -69,10 +68,28 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
           ))}
         </nav>
         <div className="flex flex-wrap items-center gap-3">
-          <GetNews step={step} busy={!!step} />
-          <PrintButton />
+          {READS_WEB && (
+            <>
+              <GetNews step={step} busy={!!step} />
+              <PrintButton />
+            </>
+          )}
         </div>
       </div>
+
+      {(isSample || !log.events.length) && (
+        <p className="mb-4 rounded-md bg-notice-soft px-4 py-3 text-notice print:hidden">
+          {isSample
+            ? "This is a sample. Every company and number in it is made up. "
+            : "You have not logged any outreach yet. "}
+          <Link
+            href={isSample ? "/news" : "/news?sample=1"}
+            className="font-medium underline underline-offset-4"
+          >
+            {isSample ? "Go to your own newspaper" : "See a sample newspaper"}
+          </Link>
+        </p>
+      )}
 
       <article
         className={`${serif.className} border border-line bg-surface p-4 text-[15px] leading-snug sm:p-8 print:border-0 print:p-0 print:text-[8.5pt]`}
@@ -116,9 +133,9 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
           <section className="min-w-0 lg:col-span-2 print:col-span-2">
             <h2 className="break-words text-3xl font-bold leading-tight sm:text-4xl print:text-3xl">
               {lead ? (
-                <Link className={link} href={`/companies/${lead.companyId}`}>
+                <Name isSample={isSample} id={lead.companyId}>
                   {paper.headline}
-                </Link>
+                </Name>
               ) : (
                 paper.headline
               )}
@@ -152,14 +169,18 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
                 <ul className="mt-2 grid gap-x-6 gap-y-3 sm:grid-cols-2 print:grid-cols-2">
                   {news.map((item) => (
                     <li key={item.id} className="min-w-0 break-words">
-                      <a
-                        className="font-bold underline underline-offset-4 print:line-clamp-2"
-                        href={item.url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {item.title}
-                      </a>
+                      {isSample ? (
+                        <strong className="block">{item.title}</strong>
+                      ) : (
+                        <a
+                          className="font-bold underline underline-offset-4 print:line-clamp-2"
+                          href={item.url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {item.title}
+                        </a>
+                      )}
                       <span className="block text-muted">
                         {item.company}. {TOPICS[item.topic]}. {item.publisher},{" "}
                         {item.publishedOn
@@ -185,12 +206,11 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
                       key={companyId}
                       className="flex justify-between gap-3 py-0.5"
                     >
-                      <Link
-                        className={`min-w-0 break-words ${link}`}
-                        href={`/companies/${companyId}`}
-                      >
-                        {company}
-                      </Link>
+                      <span className="min-w-0 break-words">
+                        <Name isSample={isSample} id={companyId}>
+                          {company}
+                        </Name>
+                      </span>
                       <span className="shrink-0">
                         {day < now
                           ? "Overdue"
@@ -229,12 +249,9 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
               {stories.map((story) => (
                 <div key={story.companyId} className="min-w-0">
                   <h3 className="break-words text-xl font-bold leading-tight print:text-[12pt]">
-                    <Link
-                      className={link}
-                      href={`/companies/${story.companyId}`}
-                    >
+                    <Name isSample={isSample} id={story.companyId}>
                       {story.headline}
-                    </Link>
+                    </Name>
                   </h3>
                   <div className="mt-1">
                     <Text story={story} />
@@ -259,6 +276,27 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
     </div>
   );
 }
+
+/** A made-up company has no page to open. */
+const Name = ({
+  id,
+  isSample,
+  children,
+}: {
+  id: string;
+  isSample: boolean;
+  children: string;
+}) =>
+  isSample ? (
+    children
+  ) : (
+    <Link
+      className="underline-offset-4 hover:underline"
+      href={`/companies/${id}`}
+    >
+      {children}
+    </Link>
+  );
 
 const Text = ({ story }: { story: Story }) => (
   <p className="break-words print:line-clamp-8">

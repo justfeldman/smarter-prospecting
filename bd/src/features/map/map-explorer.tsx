@@ -43,11 +43,14 @@ const ROWS = 100;
 
 // Kept while the app is open, so a visit to Outbound does not lose your place.
 type Loaded = Partial<Record<Country, CompaniesResponse>>;
-const memory: { data: Loaded; country: Country; filters: Filters } = {
+const fresh = (): { data: Loaded; country: Country; filters: Filters } => ({
   data: {},
   country: "CA",
   filters: NO_FILTERS,
-};
+});
+const memory = fresh();
+/** The next visit reads the businesses again. */
+export const forgetMap = () => Object.assign(memory, fresh());
 
 export function MapExplorer({
   lists,
