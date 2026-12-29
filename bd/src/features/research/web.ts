@@ -20,6 +20,8 @@ type Robot = ReturnType<typeof robotsParser>;
 
 /** The source could not be read. The message is shown to the user. */
 export class Unavailable extends Error {}
+/** Nobody answered at this address. */
+class NoAnswer extends Unavailable {}
 
 const PRIVATE = new BlockList();
 for (const [address, prefix] of [
@@ -101,7 +103,19 @@ export class Web {
 
   /** Reads a page if the site's robots.txt allows it. */
   async read(address: string): Promise<Page> {
-    let url = new URL(address);
+    const url = new URL(address);
+    try {
+      return await this.follow(url);
+    } catch (error) {
+      if (!(error instanceof NoAnswer) || url.protocol !== "http:") throw error;
+      // Some sites answer only on their secure address.
+      url.protocol = "https:";
+      return this.follow(url);
+    }
+  }
+
+  private async follow(address: URL): Promise<Page> {
+    let url = address;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       checkUrl(url);
       // Undefined when the rules say nothing about this address.
@@ -184,14 +198,14 @@ export class Web {
       if (error instanceof Unavailable) throw error;
       const cause = error as { code?: string; name?: string; cause?: unknown };
       if (cause.cause instanceof Unavailable) throw cause.cause;
-      throw new Unavailable(
-        cause.code === "ENOTFOUND"
-          ? "The website address no longer exists"
-          : cause.name === "TimeoutError"
-            ? "The site took too long to answer"
-            : /CERT|SSL|TLS|ALTNAME/.test(cause.code ?? "")
-              ? "The site’s security certificate is not valid"
-              : "The site could not be reached",
+      if (cause.code === "ENOTFOUND")
+        throw new Unavailable("The website address no longer exists");
+      if (/CERT|SSL|TLS|ALTNAME/.test(cause.code ?? ""))
+        throw new Unavailable("The site’s security certificate is not valid");
+      throw new NoAnswer(
+        cause.name === "TimeoutError"
+          ? "The site took too long to answer"
+          : "The site could not be reached",
       );
     }
   }
