@@ -11,6 +11,7 @@ import EmailPage from "@/app/email/page";
 import ListPage from "@/app/lists/[id]/page";
 import MapPage from "@/app/page";
 import NewsPage from "@/app/news/page";
+import CheckInPage from "@/app/check-in/page";
 import InstagramPage from "@/app/instagram/page";
 import NotFoundPage from "@/app/not-found";
 import OutboundPage from "@/app/outbound/page";
@@ -29,6 +30,7 @@ import { AI_PICKS } from "@/features/outreach/campaign";
 import { callListCsv } from "@/features/companies/csv";
 import { demo, directory } from "./demo-data";
 import { Terminal } from "./demo";
+import { Bell } from "@/features/notices/bell";
 import { onRender, type PageFunction, path, readHash, search } from "./router";
 import { load, save, type SaveState } from "./saved";
 import { local as store } from "./store";
@@ -186,6 +188,7 @@ const PAGES: [RegExp, PageFunction][] = [
   [/^\/email\/campaign$/, CampaignPage as PageFunction],
   [/^\/clients$/, ClientsPage as PageFunction],
   [/^\/ai$/, AiPage as PageFunction],
+  [/^\/check-in$/, CheckInPage as unknown as PageFunction],
   [/^\/instagram$/, InstagramPage as unknown as PageFunction],
   [/^\/news$/, NewsPage as PageFunction],
 ];
@@ -218,6 +221,7 @@ async function draw() {
           >
             {page}
           </main>
+          <Bell />
         </div>
       </Boundary>
     </StrictMode>,

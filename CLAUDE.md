@@ -131,6 +131,8 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-29 | Prospect Map accounts are optional; each user's connections are files on the app's computer, never in the database |
 | 2026-12-29 | Prospect Map news comes from trade feeds and GDELT, matched by rules; it suggests emails and a person sends them |
 | 2026-12-29 | Prospect Map queues Instagram accounts for a person to look at; it never reads Instagram itself |
+| 2026-12-29 | Prospect Map's check-in reads a sentence by fixed rules, and a person confirms before it is saved |
+| 2026-12-29 | Prospect Map writes Instagram messages; a person sends each one by hand |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
 @frontend/AGENTS.md

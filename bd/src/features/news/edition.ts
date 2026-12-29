@@ -2,6 +2,7 @@
  * One page about our outreach, laid out like a newspaper. Every line is counted or copied from the log. Nothing is
  * written by a model, so nothing in it can be made up.
  */
+import { isTry } from "../outreach/plan.ts";
 import type { OutreachKind, Pipeline } from "../../data/model.ts";
 import type { NewsItem } from "./suggest.ts";
 
@@ -12,6 +13,8 @@ export type OutreachEvent = {
   at: string;
   kind: OutreachKind | "client" | "no";
   text: string;
+  /** Who on the team logged it. */
+  by?: string | null;
 };
 
 export const PERIODS = {
@@ -25,6 +28,7 @@ export const COUNTS = {
   contacted: "Businesses contacted",
   emails: "Emails",
   calls: "Calls",
+  messages: "Instagram messages",
   replies: "Replies",
   meetings: "Meetings",
   clients: "New clients",
@@ -93,9 +97,10 @@ function count(events: readonly OutreachEvent[]): Counts {
   const companies = (list: OutreachEvent[]) =>
     new Set(list.map(({ companyId }) => companyId)).size;
   return {
-    contacted: companies(of("email", "call")),
+    contacted: companies(of("email", "call", "dm")),
     emails: of("email").length,
     calls: of("call").length,
+    messages: of("dm").length,
     replies: of("reply").length,
     meetings: of("meeting").length,
     clients: companies(of("client")),
@@ -111,14 +116,17 @@ function tell(
   const { companyId, company, city } = history[0];
   const last = (wanted: OutreachEvent["kind"]) =>
     history.findLast((event) => event.kind === wanted);
-  const tries = history.filter((e) => e.kind === "email" || e.kind === "call");
+  const tries = history.filter(({ kind }) => isTry(kind));
   const sentences: string[] = [];
   if (tries.length) {
     const emails = tries.filter((e) => e.kind === "email").length;
-    const calls = tries.length - emails;
+    const calls = tries.filter((e) => e.kind === "call").length;
+    const messages = tries.length - emails - calls;
     const how = [
       emails && `sent ${some(emails, "email", "emails")}`,
       calls && `made ${some(calls, "call", "calls")}`,
+      messages &&
+        `sent ${some(messages, "Instagram message", "Instagram messages")}`,
     ]
       .filter(Boolean)
       .join(" and ");

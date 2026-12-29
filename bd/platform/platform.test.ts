@@ -75,7 +75,7 @@ for (const [name, open] of DATABASES)
     before(async () => {
       pool = await empty(open);
       const all = await down(pool);
-      assert.equal(all.length, 11);
+      assert.equal(all.length, 12);
       assert.deepEqual(await up(pool), all.toReversed());
       ours = await member("ours");
       theirs = await member("theirs");

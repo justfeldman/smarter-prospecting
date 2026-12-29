@@ -123,7 +123,7 @@ export type Pipeline = {
 };
 
 /** What passes between a company and us. We log it; nothing here is sent by the app. */
-export type OutreachKind = "email" | "call" | "reply" | "meeting";
+export type OutreachKind = "email" | "call" | "dm" | "reply" | "meeting";
 export type OutreachItem = { at: string; kind: OutreachKind; text: string };
 /** Who our emails come from. */
 export type Sender = {

@@ -2,6 +2,7 @@
  * The demo: a script that presses the app's own buttons, with a terminal that says what it does.
  * The business is made up. Nothing is sent or saved while it is on.
  */
+import { InstallButton } from "./install";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { today } from "@/data/today";
 import { forgetMap } from "@/features/map/map-explorer";
@@ -427,9 +428,10 @@ export function Terminal() {
         <p className="order-last w-full min-w-0 text-[13px] sm:order-none sm:w-auto sm:flex-1">
           Made-up business. No email is sent and nothing is saved.
         </p>
+        <InstallButton className={`${key} ml-auto`} />
         <button
           type="button"
-          className={`${key} ml-auto`}
+          className={`${key} max-sm:ml-auto`}
           aria-expanded={open}
           onClick={() => show({ open: !open })}
         >

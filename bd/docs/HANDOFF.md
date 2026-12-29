@@ -21,6 +21,15 @@ Read this first, then `README.md`. Update this file at the end of every session.
   person and the next step.
 - **Accounts:** optional. `/team` makes them, invites people and shows progress. See "Accounts".
 - **Connections:** `/connections`: Outlook with calendar and OneDrive, Gmail, Calendly, Hunter and Apollo, for each user.
+- **Check in:** `/check-in`, for somebody with no time. Fixed rules in `src/features/checkin/understand.ts` turn a
+  sentence into company, what happened and follow-up; the person confirms before anything is saved. Listening is the
+  browser's own; the preview uses claude.ai's dictation. `themes.ts` counts what companies tell us.
+- **Notification Centre:** the bell in the corner, `src/features/notices`. It is made from the outreach log and looks
+  every 30 seconds; what is new is kept for each member (`organization_members.notices_seen_at`). Outlook replies
+  reach it through the engine. It sends nothing outside the app.
+- **Instagram messages:** the card over the map, `src/features/instagram/{messages,messenger}`. A person copies and
+  sends each one, at most 20 a day, one reminder. The step is logged as `dm`. Instagram's API cannot write to somebody
+  who has not written first, so do not try to automate the first message.
 - **Instagram:** `/instagram`, a queue of accounts to look at. The rules are in `src/features/instagram/queue.ts`.
   Instagram refuses programs, so a person looks; do not read it by machine. Reviews are facts of kind `review.instagram`.
 - **News:** `/news`, a newspaper about our outreach on one sheet. See "News".
@@ -175,15 +184,15 @@ src/components/, lib/   shared interface parts, industries
 
 Nothing to install: it is in `data/platform`. Close the app before using a command on it.
 
-| Command | Does |
-|---|---|
-| `npm run platform -- status` | Which migrations are applied |
-| `npm run platform -- up` | Adds what is missing. The app does this by itself |
-| `npm run platform -- link` | A link for the owner: the first account on a server, or a new password |
-| `npm run platform -- growth` | Counts for each organization |
-| `npm run platform -- import <prospects.db>` | Adds an earlier Prospect Map. Safe to repeat |
-| `npm run platform -- seed` | A made-up "Sample organization". Safe to repeat |
-| `npm run platform -- down` | Takes everything back. Refuses while there is data, unless `--delete-data` |
+| Command                                     | Does                                                                       |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| `npm run platform -- status`                | Which migrations are applied                                               |
+| `npm run platform -- up`                    | Adds what is missing. The app does this by itself                          |
+| `npm run platform -- link`                  | A link for the owner: the first account on a server, or a new password     |
+| `npm run platform -- growth`                | Counts for each organization                                               |
+| `npm run platform -- import <prospects.db>` | Adds an earlier Prospect Map. Safe to repeat                               |
+| `npm run platform -- seed`                  | A made-up "Sample organization". Safe to repeat                            |
+| `npm run platform -- down`                  | Takes everything back. Refuses while there is data, unless `--delete-data` |
 
 To use a server instead, `docker compose up -d` in this folder starts PostgreSQL 16 on this computer.
 Then put these in `.env.local`, and give the commands the same settings:
@@ -208,18 +217,18 @@ JSON in and out, defined in `platform/schemas.ts`. Refusals are
 `{ "error": { "code", "message", ... } }` with 401, 403, 404, 409, 415 or 422. Somebody in several
 organizations picks one with the header `x-organization-id`.
 
-| Route under `/api/platform` | Takes | Gives |
-|---|---|---|
-| `GET companies` | `search`, `segment`, `country`, `province`, `relationship`, `status`, `limit`, `offset` | `{ items: Company[], total, limit, offset }` |
-| `POST companies` | `CompanyCreate` | `CompanyDetail`. 409 `company_exists` with `companyId` for a known website |
-| `GET companies/:id` | | `CompanyDetail`: company, `relationships`, `contacts`, `lists` |
-| `PATCH companies/:id` | `CompanyUpdate`, with `relationship` or `deleted` | `CompanyDetail` |
-| `GET companies/:id/contacts` | | `{ items: Contact[] }` |
-| `POST companies/:id/contacts`, `PATCH contacts/:id` | `ContactCreate`, `ContactUpdate` | `Contact`, with all CASL evidence |
-| `GET prospect-lists?date=` | | `ProspectList` with `entries` |
-| `POST prospect-lists` | `{ type: "daily", listDate }` or `{ type: "custom", name }` | `ProspectList`, the existing one if there is one |
-| `POST prospect-lists/:id/entries` | `{ companyId, isTop10Selected?, rank? }` | `ProspectList`. 409 `list_full`, `top_full`, `already_in_list` |
-| `PATCH`, `DELETE prospect-lists/:id/entries/:companyId` | `{ isTop10Selected, rank? }` | `ProspectList` |
+| Route under `/api/platform`                             | Takes                                                                                   | Gives                                                                      |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `GET companies`                                         | `search`, `segment`, `country`, `province`, `relationship`, `status`, `limit`, `offset` | `{ items: Company[], total, limit, offset }`                               |
+| `POST companies`                                        | `CompanyCreate`                                                                         | `CompanyDetail`. 409 `company_exists` with `companyId` for a known website |
+| `GET companies/:id`                                     |                                                                                         | `CompanyDetail`: company, `relationships`, `contacts`, `lists`             |
+| `PATCH companies/:id`                                   | `CompanyUpdate`, with `relationship` or `deleted`                                       | `CompanyDetail`                                                            |
+| `GET companies/:id/contacts`                            |                                                                                         | `{ items: Contact[] }`                                                     |
+| `POST companies/:id/contacts`, `PATCH contacts/:id`     | `ContactCreate`, `ContactUpdate`                                                        | `Contact`, with all CASL evidence                                          |
+| `GET prospect-lists?date=`                              |                                                                                         | `ProspectList` with `entries`                                              |
+| `POST prospect-lists`                                   | `{ type: "daily", listDate }` or `{ type: "custom", name }`                             | `ProspectList`, the existing one if there is one                           |
+| `POST prospect-lists/:id/entries`                       | `{ companyId, isTop10Selected?, rank? }`                                                | `ProspectList`. 409 `list_full`, `top_full`, `already_in_list`             |
+| `PATCH`, `DELETE prospect-lists/:id/entries/:companyId` | `{ isTop10Selected, rank? }`                                                            | `ProspectList`                                                             |
 
 ### Gaps
 

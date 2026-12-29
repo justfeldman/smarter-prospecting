@@ -1,0 +1,142 @@
+"use server";
+
+import { refresh } from "next/cache";
+import type { Store } from "@/data/app-store";
+import type { Company } from "@/data/model";
+import { store } from "@/data/store";
+import {
+  findByName,
+  understand,
+  WHAT,
+  type What,
+} from "@/features/checkin/understand";
+import { COUNTRY_KEYS } from "@/lib/countries";
+
+const LONGEST = 4000;
+const MOST = 20;
+
+export type Choice = { id: string; name: string; place: string };
+export type Draft = {
+  text: string;
+  what: What;
+  byPhone: boolean;
+  companyId: string | null;
+  choices: Choice[];
+};
+
+const toChoice = ({ id, name, city, province }: Company): Choice => ({
+  id,
+  name,
+  place: [city, province].filter(Boolean).join(", "),
+});
+
+async function directory(saved: Store): Promise<Company[]> {
+  const all: Company[] = [];
+  for (const country of COUNTRY_KEYS)
+    // Not push(...): there are too many for one call.
+    for (const company of await saved.companies(country)) all.push(company);
+  return all;
+}
+
+/** Reads what somebody said. It saves nothing. */
+export async function readCheckIn(said: string): Promise<Draft[]> {
+  const text = String(said).trim().slice(0, LONGEST);
+  if (!text) return [];
+  const saved = await store();
+  return understand(text, await saved.savedCompanies(), await directory(saved))
+    .slice(0, MOST)
+    .map(({ company, choices, ...entry }) => ({
+      ...entry,
+      companyId: company?.id ?? null,
+      choices: choices.map(toChoice),
+    }));
+}
+
+export async function findCompanies(name: string): Promise<Choice[]> {
+  const saved = await store();
+  return findByName(
+    String(name).slice(0, 200),
+    await saved.savedCompanies(),
+    await directory(saved),
+  ).map(toChoice);
+}
+
+export type Confirmed = {
+  companyId: string;
+  text: string;
+  what: What;
+  byPhone: boolean;
+  followUp: string | null;
+};
+
+/** Records what the person confirmed. The map, the follow-ups and the learning all read from this. */
+export async function saveCheckIn(
+  entry: Confirmed,
+): Promise<{ error?: string }> {
+  const saved = await store();
+  const id = String(entry.companyId);
+  const { what, followUp } = entry;
+  const text = String(entry.text).trim().slice(0, 500);
+  const record = await saved.record(id);
+  if (!record) return { error: "That business is not known." };
+  if (!Object.hasOwn(WHAT, what)) return { error: "Choose what happened." };
+  if (followUp !== null && !/^\d{4}-\d\d-\d\d$/.test(followUp))
+    return { error: "That is not a date." };
+  // A call that led to something is two steps: that is how the learning knows what a call brings.
+  const called = async () => {
+    if (entry.byPhone) await saved.logOutreach(id, "call", "", null);
+  };
+  switch (what) {
+    case "noAnswer":
+    case "call":
+    case "email":
+    case "dm":
+      await saved.logOutreach(
+        id,
+        what === "noAnswer" ? "call" : what,
+        text,
+        followUp,
+      );
+      break;
+    case "later":
+      // On the phone it stays a call: "not now" is not interest.
+      await saved.logOutreach(
+        id,
+        entry.byPhone ? "call" : "reply",
+        text,
+        followUp,
+      );
+      break;
+    case "interested":
+    case "meeting":
+      await called();
+      await saved.logOutreach(
+        id,
+        what === "meeting" ? "meeting" : "reply",
+        text,
+        followUp,
+      );
+      break;
+    case "client":
+      await called();
+      await saved.logOutreach(id, "reply", text, null);
+      await saved.saveStage(id, "client");
+      if (followUp) await saved.saveFollowUp(id, followUp);
+      break;
+    case "no":
+      await called();
+      await saved.logOutreach(id, "reply", text, null);
+      await saved.saveStage(id, "notFit");
+      break;
+    case "note": {
+      const day = new Date().toLocaleDateString("en-CA");
+      await saved.saveNotes(
+        id,
+        [record.notes, `${day}: ${text}`].filter(Boolean).join("\n"),
+      );
+      if (followUp && record.pipeline) await saved.saveFollowUp(id, followUp);
+    }
+  }
+  refresh();
+  return {};
+}

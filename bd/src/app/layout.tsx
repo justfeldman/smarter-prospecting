@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans } from "next/font/google";
 import { MainNav } from "@/components/main-nav";
+import { Bell } from "@/features/notices/bell";
 import "./globals.css";
 
 const plex = IBM_Plex_Sans({
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <main className="min-h-0 min-w-0 flex-1 overflow-y-auto print:overflow-visible">
             {children}
           </main>
+          <Bell />
         </div>
       </body>
     </html>

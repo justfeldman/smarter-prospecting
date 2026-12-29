@@ -9,10 +9,13 @@ export function DueList({
   companies,
   pipelines,
   today,
+  limit = Infinity,
 }: {
   companies: Company[];
   pipelines: Record<string, Pipeline>;
   today: string;
+  /** Show only the first of them, with a link to the rest. */
+  limit?: number;
 }) {
   const due = companies
     .filter(({ id }) => isDue(pipelines[id], today))
@@ -23,7 +26,7 @@ export function DueList({
   return (
     <Panel>
       <ul className="divide-y divide-line">
-        {due.map((company) => {
+        {due.slice(0, limit).map((company) => {
           const pipeline = pipelines[company.id];
           const pin = PINS[pinOf(pipeline)];
           return (
@@ -59,6 +62,16 @@ export function DueList({
             </li>
           );
         })}
+        {due.length > limit && (
+          <li>
+            <Link
+              href="/outbound"
+              className="block px-4 py-2.5 text-muted hover:underline"
+            >
+              {due.length - limit} more
+            </Link>
+          </li>
+        )}
       </ul>
     </Panel>
   );

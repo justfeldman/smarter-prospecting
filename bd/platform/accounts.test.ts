@@ -14,7 +14,8 @@ import {
 import type { Database } from "./db.ts";
 import type { ApiError } from "./errors.ts";
 import { ensureOrganization } from "./organizations.ts";
-import { latestSteps, progress } from "./progress.ts";
+import { noticesSeenAt, saveNoticesSeen } from "./notices.ts";
+import { latestSteps, outreachEvents, progress } from "./progress.ts";
 import { COOKIE, memberships, type Session, sessionOf } from "./session.ts";
 import { ensureSession } from "./setup.ts";
 import { DATABASES, empty } from "./test-stores.ts";
@@ -169,6 +170,19 @@ for (const [name, open] of DATABASES)
           ["Dana Sample", "email", "Quillmont"],
         ],
       );
+      // What companies answer is news to each member until they have seen it.
+      await theirs.logOutreach(rows[0].id, "reply", "Tell me more", null);
+      const answer = (await outreachEvents(db, owner)).at(-1)!;
+      assert.deepEqual(
+        [answer.kind, answer.text, answer.by],
+        ["reply", "Tell me more", "Dana Sample"],
+      );
+      await saveNoticesSeen(db, owner, answer.at);
+      assert.equal(await noticesSeenAt(db, owner), answer.at);
+      assert.ok((await noticesSeenAt(db, session)) < answer.at);
+      await saveNoticesSeen(db, owner, "2020-01-01T00:00:00Z");
+      assert.equal(await noticesSeenAt(db, owner), answer.at);
+
       // Each writes under their own name.
       const sender = {
         name: "Dana",
@@ -211,6 +225,6 @@ for (const [name, open] of DATABASES)
         code("wrong"),
       );
       // What they did stays.
-      assert.equal((await latestSteps(db, owner, 10)).length, 2);
+      assert.equal((await latestSteps(db, owner, 10)).length, 3);
     });
   });

@@ -21,6 +21,7 @@ const COUNTS = [
   ["companies", "Companies contacted"],
   ["emails", "Emails"],
   ["calls", "Calls"],
+  ["messages", "Instagram messages"],
   ["replies", "Replies"],
   ["meetings", "Meetings"],
   ["clients", "New clients"],
@@ -172,7 +173,8 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
             </Panel>
           ) : (
             <p className="text-muted">
-              Nothing yet. Emails, calls, replies and meetings appear here.
+              Nothing yet. Emails, calls, messages, replies and meetings appear
+              here.
             </p>
           )}
         </section>

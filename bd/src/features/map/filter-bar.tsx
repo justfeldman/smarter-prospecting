@@ -55,7 +55,7 @@ export function FilterBar({
   return (
     <div
       ref={bar}
-      className="relative z-10 flex flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-2.5"
+      className="relative z-10 flex flex-wrap items-center gap-2 border-b border-line bg-surface py-2.5 pl-3 pr-16"
     >
       <select
         aria-label="Country"

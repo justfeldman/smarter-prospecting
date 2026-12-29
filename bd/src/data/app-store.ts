@@ -707,7 +707,7 @@ export class Store {
   private async touches(companyId?: string): Promise<Map<string, Touches>> {
     const rows = await this.rows<{ company: string; kind: OutreachKind }>(
       `SELECT company_id AS company, type AS kind FROM activities
-       WHERE organization_id = $1 AND type IN ('email', 'call', 'reply', 'meeting')
+       WHERE organization_id = $1 AND type IN ('email', 'call', 'dm', 'reply', 'meeting')
          AND ($2::uuid IS NULL OR company_id = $2)
        ORDER BY occurred_at, created_at`,
       companyId ?? null,
@@ -763,7 +763,7 @@ export class Store {
     return this.rows<OutreachItem>(
       `SELECT occurred_at AS at, type AS kind, coalesce(details ->> 'text', summary) AS text
        FROM activities WHERE organization_id = $1 AND company_id = $2
-         AND type IN ('email', 'call', 'reply', 'meeting')
+         AND type IN ('email', 'call', 'dm', 'reply', 'meeting')
        ORDER BY occurred_at DESC, created_at DESC`,
       companyId,
     );
@@ -784,7 +784,7 @@ export class Store {
     return this.rows<Touch>(
       `SELECT c.map_id AS "companyId", a.occurred_at AS at, a.type AS kind
        FROM activities a JOIN ${COMPANIES} c ON c.id = a.company_id
-       WHERE a.organization_id = $1 AND a.type IN ('email', 'call', 'reply', 'meeting')
+       WHERE a.organization_id = $1 AND a.type IN ('email', 'call', 'dm', 'reply', 'meeting')
        ORDER BY a.occurred_at, a.created_at`,
     );
   }

@@ -4,10 +4,15 @@ export const OUTREACH: Record<OutreachKind, { button: string; done: string }> =
   {
     email: { button: "Emailed", done: "Emailed" },
     call: { button: "Called", done: "Called" },
+    dm: { button: "Sent a DM", done: "Messaged on Instagram" },
     reply: { button: "They replied", done: "They replied" },
     meeting: { button: "Meeting booked", done: "Meeting booked" },
   };
 export const OUTREACH_KEYS = Object.keys(OUTREACH) as OutreachKind[];
+
+/** Whether we did this, and not they. */
+export const isTry = (kind: OutreachKind | "client" | "no"): boolean =>
+  kind === "email" || kind === "call" || kind === "dm";
 
 /** Days to wait after the first, second and third try without an answer. */
 const WAITS = [3, 4, 7];
@@ -48,17 +53,25 @@ export const countTouch = (
   { tries }: Touches,
   kind: OutreachKind,
 ): Touches => ({
-  tries: kind === "email" || kind === "call" ? tries + 1 : 0,
+  tries: isTry(kind) ? tries + 1 : 0,
   last: kind,
 });
 
 /** What a pin on the map says: the latest step with this company. */
 export type PinKind =
-  "none" | "emailed" | "called" | "replied" | "meeting" | "client" | "closed";
+  | "none"
+  | "emailed"
+  | "called"
+  | "messaged"
+  | "replied"
+  | "meeting"
+  | "client"
+  | "closed";
 export const PINS: Record<PinKind, { label: string; color: string }> = {
   none: { label: "Not contacted", color: "#8a9a96" },
   emailed: { label: "Emailed", color: "#1f6fd1" },
   called: { label: "Called", color: "#c25a00" },
+  messaged: { label: "Sent a DM", color: "#b3246b" },
   replied: { label: "They replied", color: "#7b3fc4" },
   meeting: { label: "Meeting booked", color: "#1c7a3e" },
   client: { label: "Client", color: "#8a6500" },
@@ -69,7 +82,11 @@ export const PIN_KEYS = Object.keys(PINS) as PinKind[];
 export function pinOf(pipeline?: Pipeline | null): PinKind {
   switch (pipeline?.stage) {
     case "contacted":
-      return pipeline.last === "call" ? "called" : "emailed";
+      return pipeline.last === "call"
+        ? "called"
+        : pipeline.last === "dm"
+          ? "messaged"
+          : "emailed";
     case "replied":
       return "replied";
     case "meeting":

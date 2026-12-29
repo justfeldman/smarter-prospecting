@@ -33,6 +33,7 @@ import { describe } from "@/features/companies/company-table";
 import type { Bounds } from "./business-map";
 import { CompanyProfile } from "@/features/companies/company-profile";
 import { COUNTRIES, type Country } from "@/lib/countries";
+import { Messenger } from "@/features/instagram/messenger";
 import { MapLegend } from "./map-legend";
 import { pinLooks } from "./pin-looks";
 import { FilterBar } from "./filter-bar";
@@ -210,6 +211,7 @@ export function MapExplorer({
             chosen={filters.pins}
             onChange={(pins) => changeFilters({ ...filters, pins })}
           />
+          <Messenger key={country} country={country} />
           {!data && (
             <div
               role="status"

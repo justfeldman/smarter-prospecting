@@ -339,13 +339,18 @@ for (const [name, open] of STORES) {
       tries: 2,
       last: "email",
     });
+    await store.logOutreach(ids[3], "dm", "Hi", "2027-01-05", null);
+    assert.deepEqual(
+      [(await pipeline()).tries, (await pipeline()).last],
+      [3, "dm"],
+    );
     await store.logOutreach(ids[3], "reply", "", "2027-01-05", null);
     assert.equal((await pipeline()).tries, 0);
     assert.equal((await pipeline()).stage, "replied");
     await store.logOutreach(ids[3], "meeting", "", null, null);
     await store.logOutreach(ids[3], "email", "", null, "role");
     assert.equal((await pipeline()).stage, "meeting");
-    assert.equal((await store.record(ids[3]))!.outreach.length, 5);
+    assert.equal((await store.record(ids[3]))!.outreach.length, 6);
     assert.deepEqual(await store.emailedSince(startOfDay()), [ids[3], ids[3]]);
     assert.deepEqual(await store.emailedSince("2999-01-01T00:00:00Z"), []);
 

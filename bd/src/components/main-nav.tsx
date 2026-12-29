@@ -8,6 +8,7 @@ import {
   Mail,
   Map,
   Menu,
+  MessageSquareText,
   Newspaper,
   Camera,
   Plug,
@@ -23,6 +24,7 @@ import { READS_WEB } from "@/lib/environment";
 
 const ITEMS = [
   { href: "/", label: "Map", icon: Map },
+  { href: "/check-in", label: "Check in", icon: MessageSquareText },
   { href: "/dashboard", label: "Dashboard", icon: BarChart3 },
   { href: "/companies", label: "Companies", icon: Building2 },
   { href: "/contacts", label: "Contacts", icon: Users },
@@ -42,7 +44,7 @@ const ITEMS = [
     : []),
 ];
 /** What a phone shows without opening the menu. */
-const FIRST = ["/", "/companies", "/outbound", "/email"];
+const FIRST = ["/", "/check-in", "/outbound", "/email"];
 
 const tab =
   "flex h-14 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium -outline-offset-2";

@@ -76,6 +76,8 @@ const ALIASES = {
   "./outlook.ts": shim("outlook.ts"),
   "@/features/outreach/mail-domain": shim("mail-domain.ts"),
   "@/app/connection-actions": shim("connection-actions.ts"),
+  "@/features/notices/seen": shim("notices-seen.ts"),
+  "./speech": shim("speech.ts"),
   "@/features/news/log": shim("news-log.ts"),
   "@/features/news/refresh": shim("news-refresh.ts"),
   "@/app/reader-actions": shim("reader-actions.ts"),

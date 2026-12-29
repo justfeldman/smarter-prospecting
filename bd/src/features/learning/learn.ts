@@ -24,6 +24,7 @@ import {
   type Segment,
   SEGMENTS,
 } from "../../lib/segments.ts";
+import { isTry } from "../outreach/plan.ts";
 import type { Fits } from "../map/filters.ts";
 
 /** Days without an answer before we count it as none. */
@@ -139,9 +140,7 @@ export function outcomes(
   const byCompany = Map.groupBy(touches, ({ companyId }) => companyId);
   return companies.flatMap((company) => {
     const all = byCompany.get(company.id) ?? [];
-    const from = all.findIndex(
-      ({ kind }) => kind === "email" || kind === "call",
-    );
+    const from = all.findIndex(({ kind }) => isTry(kind));
     // Somebody who came to us tells nothing about our outreach.
     if (from < 0 || all.slice(0, from).length) return [];
     const reply = all.findIndex(
@@ -187,7 +186,12 @@ export function contactTrends(
             ? "A named person is known"
             : "Nobody named",
           "Ad tag on their site": fits[company.id]?.adTag ? "Yes" : "No",
-          "First contact": first === "call" ? "Call" : "Email",
+          "First contact":
+            first === "call"
+              ? "Call"
+              : first === "dm"
+                ? "Instagram message"
+                : "Email",
         },
       })),
   );
