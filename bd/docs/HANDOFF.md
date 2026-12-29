@@ -21,6 +21,7 @@ Read this first, then `README.md`. Update this file at the end of every session.
   person and the next step.
 - **Accounts:** optional. `/team` makes them, invites people and shows progress. See "Accounts".
 - **Connections:** `/connections`: Outlook with calendar and OneDrive, Gmail, Calendly, Hunter and Apollo, for each user.
+- **News:** `/news`, a newspaper about our outreach on one sheet. See "News".
 - **Web reader:** `/reader`: news about our companies, suggested emails, live readings, and a test of one website.
 - **AI:** `/ai` shows what works in our outreach and which companies fit, and runs the engine. See "The engine".
 - **Replies:** read from a connected Outlook inbox, or from a CSV file that Outlook exported.
@@ -81,6 +82,8 @@ downloaded each time, so that a chain's locations are counted in every state.
   decides about emails, `refresh.ts` runs it. It is read when somebody presses the button, not by itself.
 - A wrong match is worse than a missed one. The first real reading, 109,000 articles against 21,656 companies, gave 9 matches.
 - Only a company in the headline can get an email. Trouble, such as a closure, never does.
+- `/news` is `edition.ts` over the log: the best event leads, each company gets one story, and every line is counted or
+  quoted. It holds what fits on one Letter page, so check the print when adding to it. The whole team sees it.
 - GDELT gives the day that it saw an article. That is shown as "seen", never as the date of publication.
 
 ## The engine

@@ -3,6 +3,7 @@
 import {
   BarChart3,
   Building2,
+  Globe,
   Handshake,
   Mail,
   Map,
@@ -31,7 +32,8 @@ const ITEMS = [
   // These need the app itself: the preview cannot read the web or keep a key.
   ...(READS_WEB
     ? [
-        { href: "/reader", label: "Web reader", icon: Newspaper },
+        { href: "/news", label: "News", icon: Newspaper },
+        { href: "/reader", label: "Web reader", icon: Globe },
         { href: "/connections", label: "Connections", icon: Plug },
         { href: "/team", label: "Team", icon: UserRound },
       ]
@@ -56,7 +58,7 @@ export function MainNav() {
   return (
     <nav
       aria-label="Main"
-      className="relative shrink-0 bg-nav pb-[env(safe-area-inset-bottom)] lg:w-48 lg:overflow-y-auto lg:px-3"
+      className="relative shrink-0 bg-nav print:hidden pb-[env(safe-area-inset-bottom)] lg:w-48 lg:overflow-y-auto lg:px-3"
       onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
     >
       <p className="hidden h-16 items-center px-3 text-[15px] font-semibold text-white lg:flex">

@@ -1,4 +1,5 @@
 /** What each member did, for the owner. A member sees only their own. */
+import type { OutreachEvent } from "../src/features/news/edition.ts";
 import type { Db } from "./db.ts";
 import { LISTING } from "./directory.ts";
 import type { Session } from "./session.ts";
@@ -72,6 +73,30 @@ export async function latestSteps(
        AND c.deleted_at IS NULL AND ($2::uuid IS NULL OR a.user_id = $2)
      ORDER BY a.occurred_at DESC, a.created_at DESC LIMIT $3`,
     [session.organizationId, only(session), limit],
+  );
+  return rows;
+}
+
+/** The whole log of outreach, oldest first, with who became a client and who is not a fit. */
+export async function outreachEvents(
+  db: Db,
+  { organizationId }: Session,
+): Promise<OutreachEvent[]> {
+  const { rows } = await db.query<OutreachEvent>(
+    `SELECT a.occurred_at AS at, c.name AS company, c.city,
+       CASE a.details ->> 'to' WHEN 'won' THEN 'client' WHEN 'not_a_fit' THEN 'no'
+         ELSE a.type END AS kind,
+       CASE WHEN a.type = 'status_change' THEN ''
+         ELSE coalesce(a.details ->> 'text', a.summary) END AS text,
+       coalesce((SELECT external_id FROM company_identifiers i
+         WHERE i.company_id = c.id AND i.source = '${LISTING}'
+         ORDER BY i.created_at DESC, external_id LIMIT 1), c.id::text) AS "companyId"
+     FROM activities a JOIN companies c ON c.id = a.company_id
+     WHERE a.organization_id = $1 AND c.deleted_at IS NULL
+       AND (a.type IN ('email', 'call', 'reply', 'meeting')
+         OR a.type = 'status_change' AND a.details ->> 'to' IN ('won', 'not_a_fit'))
+     ORDER BY a.occurred_at, a.created_at, a.id`,
+    [organizationId],
   );
   return rows;
 }

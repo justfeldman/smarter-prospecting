@@ -23,9 +23,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={plex.variable}>
       <body>
-        <div className="flex h-dvh flex-col-reverse lg:flex-row">
+        <div className="flex h-dvh flex-col-reverse lg:flex-row print:block print:h-auto">
           <MainNav />
-          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto print:overflow-visible">
             {children}
           </main>
         </div>

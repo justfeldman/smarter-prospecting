@@ -38,6 +38,16 @@
   }
 }
 
+@page {
+  margin: 12mm;
+}
+
+@media print {
+  body {
+    background: white;
+  }
+}
+
 /* The credit for the map data stays visible without covering the pins. */
 .maplibregl-map {
   font: inherit;
