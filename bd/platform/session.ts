@@ -33,9 +33,9 @@ export async function memberships(db: Db, email: string): Promise<Session[]> {
   return rows;
 }
 
-/** The address people open the app at, when it runs for more than its own computer. */
+/** The address people open the app at, when it runs for more than its own computer. Render tells its own. */
 export function appUrl(): URL | null {
-  const address = process.env.APP_URL;
+  const address = process.env.APP_URL || process.env.RENDER_EXTERNAL_URL;
   return address ? new URL(address) : null;
 }
 

@@ -30,6 +30,14 @@ Read this first, then `README.md`. Update this file at the end of every session.
 - **Instagram messages:** the card over the map, `src/features/instagram/{messages,messenger}`. A person copies and
   sends each one, at most 20 a day, one reminder. The step is logged as `dm`. Instagram's API cannot write to somebody
   who has not written first, so do not try to automate the first message.
+- **LinkedIn:** `/linkedin` drafts and approves, `/go` sends. `src/features/linkedin/write.ts` writes by fixed rules from
+  recent news or their website, at most 200 characters. One message for each company, a fact of kind `message.linkedin`:
+  draft, approved, sent, accepted, done. Steps are logged as `linkedin`. Never read LinkedIn or send there by machine.
+- **To do:** `/go`, the phone's first page: one task at a time, no map. The order is in `src/features/go/queue.ts`.
+  Phones install it from `src/app/manifest.ts`. The preview starts there on a phone, and takes over what the same
+  person did on another device (`pull` in `preview/saved.ts`).
+- **Hosting:** ready, not deployed. `Dockerfile`, `../render.yaml`, `/api/health`, the owner's link in the log, adding
+  `prospects.db` on Team, and nightly copies (`platform/backup.ts`). See "Put one shared copy online" in the README.
 - **Instagram:** `/instagram`, a queue of accounts to look at. The rules are in `src/features/instagram/queue.ts`.
   Instagram refuses programs, so a person looks; do not read it by machine. Reviews are facts of kind `review.instagram`.
 - **News:** `/news`, a newspaper about our outreach on one sheet. See "News".
@@ -48,8 +56,8 @@ Read this first, then `README.md`. Update this file at the end of every session.
 
 ## Not built yet
 
-Reading replies from a Gmail inbox, an owner for each relationship, the industry map (`INDUSTRY-MAP.md`), reading ads or posts by machine
-and hosting. In the platform: opportunities, engagements, projects, automation systems and
+Reading replies from a Gmail inbox, an owner for each relationship, the industry map (`INDUSTRY-MAP.md`), reading ads or posts by machine,
+an AI provider for messages, and typed requests such as "find 20 owners in Hamilton". In the platform: opportunities, engagements, projects, automation systems and
 campaigns are tables only.
 
 ## Data model

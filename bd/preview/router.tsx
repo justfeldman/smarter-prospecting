@@ -27,7 +27,9 @@ export function navigate(href: string) {
 const NESTED = /^(companies|lists|email)-(.+)$/;
 const NEWS = /^news(?:-(day|week|month))?(-1)?$/;
 const INSTAGRAM = /^instagram(?:-(\w+))?$/;
-const COUNTRY = /^dashboard-([A-Z]{2})$/;
+const COUNTRY = /^(?:dashboard|go)-([A-Z]{2})$/;
+/** A phone starts with what to do; the map is one tap away. */
+const START = () => (matchMedia("(max-width: 1023px)").matches ? "/go" : "/");
 export function readHash() {
   const name = location.hash.slice(1);
   const nested = NESTED.exec(name);
@@ -37,8 +39,9 @@ export function readHash() {
     period: NEWS.exec(name)?.[1],
     sample: NEWS.exec(name)?.[2] && "1",
   };
-  current =
-    !name || name === "map"
+  current = !name
+    ? START()
+    : name === "map"
       ? "/"
       : NEWS.test(name)
         ? "/news"

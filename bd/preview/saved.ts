@@ -3,6 +3,7 @@
  * page's own database, private to them. Without that, this browser remembers it.
  */
 import { local as store } from "./store";
+import { demo } from "./demo-data";
 import type { Sender } from "@/data/model";
 import type { DatabaseSync } from "node:sqlite";
 
@@ -25,6 +26,7 @@ const TABLES = {
   answers: ["question", "answer"],
   notes: ["text"],
   instagram: ["review"],
+  linkedin: ["message"],
   outreach: ["at", "kind", "text", "reason"],
   contacts: [
     "name",
@@ -141,6 +143,31 @@ export async function load(show: (state: SaveState) => void) {
   }
   restore(docs);
   stored = new Map(docs.map(([id, doc]) => [id, JSON.stringify(doc)]));
+}
+
+/** Takes over what the same person did on another device since. True when there was something. */
+export async function pull(): Promise<boolean> {
+  if (!collection || working || demo.isOn) return false;
+  try {
+    const found = await within(10_000, collection.get());
+    // Something was changed here in the meantime: that goes first.
+    if (found.metadata.fromCache || working) return false;
+    const fresh = found.docs
+      .map((doc): [string, Json] => [doc.id, doc.data()!])
+      .filter(([id, doc]) => stored.get(id) !== JSON.stringify(doc));
+    for (const [id] of fresh)
+      if (id.startsWith("company-"))
+        for (const table of Object.keys(TABLES))
+          if (table !== "contacts")
+            database()
+              .prepare(`DELETE FROM ${table} WHERE company_id = ?`)
+              .run(id.slice("company-".length));
+    restore(fresh);
+    for (const [id, doc] of fresh) stored.set(id, JSON.stringify(doc));
+    return fresh.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 export function save() {

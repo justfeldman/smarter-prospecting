@@ -91,6 +91,7 @@ export async function saveCheckIn(
     case "call":
     case "email":
     case "dm":
+    case "linkedin":
       await saved.logOutreach(
         id,
         what === "noAnswer" ? "call" : what,

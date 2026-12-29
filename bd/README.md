@@ -98,16 +98,39 @@ Forgot the password? Close the app, and this prints a new link for the owner:
 npm run platform -- link
 ```
 
-### For somebody on another computer
+### Put one shared copy online
 
-The app has to run on a server that is always on, with a disk that stays and HTTPS in front that passes on the `Host`
-header. Tell the app its address, and make the first account with the command above:
+For people on other computers and phones. `../render.yaml` describes the copy for [render.com](https://render.com): one
+server with 2 GB of memory in Oregon and a 4 GB disk, about $26 US a month in December 2026.
 
-```bash
-export APP_URL=https://app.example.com
-```
+1. On Render, make an account, choose New, then Blueprint, and connect this repository. It finds `render.yaml`. Choose
+   the branch to run and apply it. The first start takes a few minutes.
+2. Open the service's Logs and look for "Make the owner's account here". Open that link and choose a password. The link
+   works once; until there is an account, every start prints a new one.
+3. On Team, add your `prospects.db` file under "Your data". It goes straight to your server, never through GitHub.
+4. Still on Team, make an invitation link for each person and send it to them yourself.
+5. Everybody connects their own mailbox under Connections, and fills in "About you" under Email.
 
-With `APP_URL` set nobody gets in without signing in. Put `data` in a backup: it holds the database and the keys.
+A new version goes live when you press Manual Deploy; the app is away for a minute meanwhile. Run one server only: the
+database is inside it. `TZ` in `render.yaml` says whose midnight starts a new day.
+
+**On a phone:** open the address in Safari or Chrome and choose "Add to Home Screen". It opens on To do.
+
+**Copies:** every night the app makes a copy of the database and keeps three. The owner downloads the latest on Team.
+Render also keeps a daily snapshot of the disk for a week. To go back to a copy, stop the app, unpack the file and put
+its `platform` folder in place of the one in `/data`. Mailbox keys are not in it, so connect mailboxes again.
+
+Another host works too: run `Dockerfile` on one server that is always on, with a disk at `/data`, HTTPS in front that
+passes on the `Host` header, and `APP_URL` set to the address. With an address set, nobody gets in without signing in.
+
+## LinkedIn and the phone
+
+On LinkedIn, the app picks people who run a company or its marketing and drafts a short invitation from what it found:
+recent news first, with its source. You change it, add the link of their page and approve it. On the phone, To do shows
+one task at a time: copy the words, open their page, send, and say that you did. After an invitation it asks whether they
+accepted, and then has the next message ready. Replies, follow-ups and calls are in the same list.
+
+The app never reads LinkedIn or sends anything there. LinkedIn forbids both, so a person does it by hand.
 
 ## Web reader
 

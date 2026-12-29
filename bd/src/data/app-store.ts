@@ -59,6 +59,7 @@ import {
   type Pipeline,
   type InstagramAccount,
   type InstagramReview,
+  type LinkedInMessage,
   type Question,
   type RecordSummary,
   type Research,
@@ -68,10 +69,12 @@ import {
   TOP_TARGET,
 } from "./model.ts";
 import { VERDICTS } from "../features/instagram/queue.ts";
+import { LINKEDIN_STATUS } from "../features/linkedin/write.ts";
 import { canDecide, seniority } from "./seniority.ts";
 
 const HISTORY = 20;
 const INSTAGRAM = "review.instagram";
+const LINKEDIN = "message.linkedin";
 const AD_TAGS: EvidenceKind[] = ["metaTag", "tiktokTag", "googleAds"];
 
 /** Our companies with the id that the map knows them by. $1 is the organization. */
@@ -250,6 +253,7 @@ export class Store {
         check: null,
         answers: {},
         instagram: null,
+        linkedin: null,
         pipeline: null,
         contacts: [],
         notes: "",
@@ -283,6 +287,7 @@ export class Store {
       check: await this.check(companyId),
       answers: own.answers ?? {},
       instagram: (await this.instagramReviews(companyId))[company.id] ?? null,
+      linkedin: (await this.linkedIn(companyId))[company.id] ?? null,
       pipeline: stage
         ? {
             stage,
@@ -616,14 +621,16 @@ export class Store {
     );
   }
 
-  /** What people saw on the accounts, by company, or only for one. */
-  async instagramReviews(
+  /** What a person wrote down about companies under one name, by company, or only for one. */
+  private async written<T>(
+    kind: string,
     companyId?: string,
-  ): Promise<Record<string, InstagramReview>> {
+  ): Promise<Record<string, T>> {
     const rows = await this.rows<{ id: string; content: string }>(
       `SELECT c.map_id AS id, f.content FROM facts f JOIN ${COMPANIES} c ON c.id = f.company_id
-       WHERE f.organization_id = $1 AND f.kind = '${INSTAGRAM}'
-         AND ($2::uuid IS NULL OR f.company_id = $2)`,
+       WHERE f.organization_id = $1 AND f.kind = $2
+         AND ($3::uuid IS NULL OR f.company_id = $3)`,
+      kind,
       companyId ?? null,
     );
     return Object.fromEntries(
@@ -631,27 +638,60 @@ export class Store {
     );
   }
 
-  saveInstagram(id: string, review: InstagramReview): Promise<void> {
+  /** Replaces it, or takes it away when there is nothing. */
+  private write(
+    id: string,
+    kind: string,
+    content: object | null,
+    summary: string,
+  ): Promise<void> {
     return this.change(id, async (db, companyId) => {
       await db.query(
         "DELETE FROM facts WHERE organization_id = $1 AND company_id = $2 AND kind = $3",
-        [this.organization, companyId, INSTAGRAM],
+        [this.organization, companyId, kind],
       );
-      await db.query(
-        `INSERT INTO facts (organization_id, company_id, kind, origin, content)
-         VALUES ($1, $2, $3, 'user', $4)`,
-        [this.organization, companyId, INSTAGRAM, JSON.stringify(review)],
-      );
-      await record(
-        db,
-        this.session,
-        companyId,
-        "change",
-        review.verdict
-          ? `Instagram @${review.account} checked: ${VERDICTS[review.verdict]}`
-          : `Instagram @${review.account} waits to be checked`,
-      );
+      if (content)
+        await db.query(
+          `INSERT INTO facts (organization_id, company_id, kind, origin, content)
+           VALUES ($1, $2, $3, 'user', $4)`,
+          [this.organization, companyId, kind, JSON.stringify(content)],
+        );
+      await record(db, this.session, companyId, "change", summary);
     });
+  }
+
+  /** What people saw on the accounts, by company, or only for one. */
+  instagramReviews(
+    companyId?: string,
+  ): Promise<Record<string, InstagramReview>> {
+    return this.written(INSTAGRAM, companyId);
+  }
+
+  saveInstagram(id: string, review: InstagramReview): Promise<void> {
+    return this.write(
+      id,
+      INSTAGRAM,
+      review,
+      review.verdict
+        ? `Instagram @${review.account} checked: ${VERDICTS[review.verdict]}`
+        : `Instagram @${review.account} waits to be checked`,
+    );
+  }
+
+  /** The LinkedIn message for each company that has one, or only for one company. */
+  linkedIn(companyId?: string): Promise<Record<string, LinkedInMessage>> {
+    return this.written(LINKEDIN, companyId);
+  }
+
+  saveLinkedIn(id: string, message: LinkedInMessage | null): Promise<void> {
+    return this.write(
+      id,
+      LINKEDIN,
+      message,
+      message
+        ? `LinkedIn, ${message.person}: ${LINKEDIN_STATUS[message.status]}`
+        : "LinkedIn message removed",
+    );
   }
 
   /** Null takes the answer back. */
@@ -707,7 +747,7 @@ export class Store {
   private async touches(companyId?: string): Promise<Map<string, Touches>> {
     const rows = await this.rows<{ company: string; kind: OutreachKind }>(
       `SELECT company_id AS company, type AS kind FROM activities
-       WHERE organization_id = $1 AND type IN ('email', 'call', 'dm', 'reply', 'meeting')
+       WHERE organization_id = $1 AND type IN ('email', 'call', 'dm', 'linkedin', 'reply', 'meeting')
          AND ($2::uuid IS NULL OR company_id = $2)
        ORDER BY occurred_at, created_at`,
       companyId ?? null,
@@ -763,7 +803,7 @@ export class Store {
     return this.rows<OutreachItem>(
       `SELECT occurred_at AS at, type AS kind, coalesce(details ->> 'text', summary) AS text
        FROM activities WHERE organization_id = $1 AND company_id = $2
-         AND type IN ('email', 'call', 'dm', 'reply', 'meeting')
+         AND type IN ('email', 'call', 'dm', 'linkedin', 'reply', 'meeting')
        ORDER BY occurred_at DESC, created_at DESC`,
       companyId,
     );
@@ -784,7 +824,7 @@ export class Store {
     return this.rows<Touch>(
       `SELECT c.map_id AS "companyId", a.occurred_at AS at, a.type AS kind
        FROM activities a JOIN ${COMPANIES} c ON c.id = a.company_id
-       WHERE a.organization_id = $1 AND a.type IN ('email', 'call', 'dm', 'reply', 'meeting')
+       WHERE a.organization_id = $1 AND a.type IN ('email', 'call', 'dm', 'linkedin', 'reply', 'meeting')
        ORDER BY a.occurred_at, a.created_at`,
     );
   }

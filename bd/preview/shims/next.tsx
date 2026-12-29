@@ -6,6 +6,7 @@ import {
   Suspense,
 } from "react";
 import { navigate, path, refresh } from "../router";
+import { pull } from "../saved";
 
 export default function Link({
   href,
@@ -44,7 +45,11 @@ export function dynamic<P extends object>(
 }
 
 export const usePathname = path;
-export const useRouter = () => ({ refresh });
+/** The app asks its server again. This page asks its own database what other devices saved. */
+const router = {
+  refresh: () => void pull().then((isNew) => isNew && refresh()),
+};
+export const useRouter = () => router;
 export const connection = async () => {};
 export class NotFound extends Error {}
 export function notFound(): never {

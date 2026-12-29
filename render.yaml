@@ -1,0 +1,20 @@
+# The shared copy of Prospect Map (bd/) on render.com. The other products in this repository are not hosted.
+# The steps are in bd/README.md, "Put one shared copy online".
+services:
+  - type: web
+    name: prospect-map
+    runtime: docker
+    rootDir: bd
+    region: oregon
+    plan: 1c-2g
+    # A deploy closes the app for a minute, so a person starts it.
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/health
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 4
+    envVars:
+      # Whose midnight starts a new day, for daily lists and follow-ups.
+      - key: TZ
+        value: America/Toronto

@@ -1,3 +1,5 @@
+import { backups } from "@platform/backup.ts";
+import { AddFile } from "@/features/team/data-tools";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -21,7 +23,7 @@ const COUNTS = [
   ["companies", "Companies contacted"],
   ["emails", "Emails"],
   ["calls", "Calls"],
-  ["messages", "Instagram messages"],
+  ["messages", "Direct messages"],
   ["replies", "Replies"],
   ["meetings", "Meetings"],
   ["clients", "New clients"],
@@ -42,6 +44,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
   const steps = await latestSteps(database, session, STEPS);
   const me = people.find(({ userId }) => userId === session.userId);
   const isOwner = session.role === "owner";
+  const [copy] = isOwner && appUrl() ? await backups() : [];
   return (
     <Page
       title="Team"
@@ -84,6 +87,27 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
                 online first. The README says how.
               </p>
             )}
+          </Section>
+        )}
+        {isOwner && appUrl() && (
+          <Section title="Your data">
+            <div className="grid gap-4">
+              <p className="max-w-prose">
+                Bring in the businesses and research you already have. What is
+                here stays as it is.
+              </p>
+              <AddFile />
+              <p className="max-w-prose text-muted">
+                {copy
+                  ? `A copy is made every night. The latest is from ${moment(copy.at)}, ${Math.ceil(copy.bytes / 2 ** 20)} MB. Mailbox passwords are not in it. `
+                  : "A copy is made every night. The first one appears here tomorrow at the latest. "}
+                {copy && (
+                  <a href="/api/backup" className={textLink} download>
+                    Download the latest copy
+                  </a>
+                )}
+              </p>
+            </div>
           </Section>
         )}
         <section>

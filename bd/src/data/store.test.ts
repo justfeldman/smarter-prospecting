@@ -613,6 +613,35 @@ for (const [name, open] of STORES) {
       ],
     );
   });
+
+  test(`${name}: keeps one LinkedIn message for a company, and logs it`, async () => {
+    const store = await open();
+    const shop = listing();
+    await store.replaceDirectory([shop], new Date());
+    const message = {
+      person: "Dana Whitlock",
+      title: "Owner",
+      profileUrl: null,
+      angle: { text: "A new studio", url: "https://quillmont.example/news" },
+      text: "Hi Dana",
+      status: "draft" as const,
+      at: new Date().toISOString(),
+    };
+    await store.saveLinkedIn(shop.id, message);
+    await store.saveLinkedIn(shop.id, { ...message, status: "approved" });
+    assert.deepEqual(await store.linkedIn(), {
+      [shop.id]: { ...message, status: "approved" },
+    });
+    assert.equal((await store.record(shop.id))?.linkedin?.status, "approved");
+    await store.logOutreach(shop.id, "linkedin", "Hi Dana", "2027-01-04");
+    const pipeline = (await store.pipelines())[shop.id];
+    assert.deepEqual(
+      [pipeline.stage, pipeline.last, pipeline.tries],
+      ["contacted", "linkedin", 1],
+    );
+    await store.saveLinkedIn(shop.id, null);
+    assert.deepEqual(await store.linkedIn(), {});
+  });
 }
 
 test("filters and sorts", () => {

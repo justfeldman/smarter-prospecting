@@ -6,7 +6,8 @@ import { bring } from "./import.ts";
 import { ApiError } from "./errors.ts";
 import { up } from "./migrate.ts";
 import { readProspectMapFile } from "./prospect-map-file.ts";
-import { localUser, memberships, type Session } from "./session.ts";
+import { hasAccounts, invite } from "./accounts.ts";
+import { appUrl, localUser, memberships, type Session } from "./session.ts";
 import { ensureOrganization } from "./organizations.ts";
 
 const ORGANIZATION = "My business";
@@ -74,6 +75,17 @@ async function prepare(database: Database): Promise<void> {
   }
   // A server counts its rows by itself. Without that, large questions take minutes.
   if (!process.env.PLATFORM_DATABASE_URL) await database.query("ANALYZE");
+}
+
+/** On a new shared copy nobody can sign in yet. Whoever runs it finds the owner's link in its log. */
+export async function welcomeOwner(database: Database): Promise<void> {
+  const home = appUrl();
+  if (!home || (await hasAccounts(database))) return;
+  const session = await ensureSession(database, false);
+  const token = await invite(database, session, session);
+  console.log(
+    `Make the owner's account here. It works once, for seven days: ${home.origin}/join/${token}`,
+  );
 }
 
 // Development reloads modules; the open database has to outlive them.

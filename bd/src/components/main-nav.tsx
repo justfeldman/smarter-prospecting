@@ -5,6 +5,8 @@ import {
   Building2,
   Globe,
   Handshake,
+  IdCard,
+  ListTodo,
   Mail,
   Map,
   Menu,
@@ -24,11 +26,13 @@ import { READS_WEB } from "@/lib/environment";
 
 const ITEMS = [
   { href: "/", label: "Map", icon: Map },
+  { href: "/go", label: "To do", icon: ListTodo },
   { href: "/check-in", label: "Check in", icon: MessageSquareText },
   { href: "/dashboard", label: "Dashboard", icon: BarChart3 },
   { href: "/companies", label: "Companies", icon: Building2 },
   { href: "/contacts", label: "Contacts", icon: Users },
   { href: "/instagram", label: "Instagram", icon: Camera },
+  { href: "/linkedin", label: "LinkedIn", icon: IdCard },
   { href: "/outbound", label: "Outbound", icon: Send },
   { href: "/email", label: "Email", icon: Mail },
   { href: "/clients", label: "Clients", icon: Handshake },
@@ -44,7 +48,7 @@ const ITEMS = [
     : []),
 ];
 /** What a phone shows without opening the menu. */
-const FIRST = ["/", "/check-in", "/outbound", "/email"];
+const FIRST = ["/go", "/check-in", "/linkedin", "/"];
 
 const tab =
   "flex h-14 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium -outline-offset-2";
@@ -103,7 +107,7 @@ export function MainNav() {
         </ul>
       )}
       <ul className="grid grid-cols-5 lg:hidden">
-        {ITEMS.filter(({ href }) => FIRST.includes(href)).map(
+        {FIRST.map((first) => ITEMS.find(({ href }) => href === first)!).map(
           ({ href, label, icon: Icon }) => (
             <li key={href}>
               <Link

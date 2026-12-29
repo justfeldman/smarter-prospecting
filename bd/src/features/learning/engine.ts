@@ -3,6 +3,9 @@
  * if its businesses are not here yet, reads websites there, and passes the best companies to the campaign. What
  * comes of them decides the rounds after it. It never sends anything: a person approves every email.
  */
+import { backUpWhenDue } from "@platform/backup.ts";
+import { appUrl } from "@platform/session.ts";
+import { platform } from "@platform/setup.ts";
 import { fetchDirectory } from "@/data/directory";
 import type { Round } from "@/data/model";
 import { localStore, memberStores } from "@/data/store";
@@ -137,6 +140,8 @@ export function isRoundDue(
 }
 
 async function look(): Promise<void> {
+  // Only a shared copy: on their own computer, people copy the folder.
+  if (appUrl()) await platform().then(backUpWhenDue).catch(console.error);
   // Answers first, so that the next round learns from them.
   const store = await localStore();
   for (const member of await memberStores()) await syncUser(member);

@@ -27,6 +27,7 @@ import {
   type Pipeline,
   type InstagramAccount,
   type InstagramReview,
+  type LinkedInMessage,
   type Question,
   type RecordSummary,
   type Research,
@@ -60,7 +61,8 @@ export class Store implements Like<AppStore> {
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
     this.migrate();
     this.db.exec(
-      "CREATE TABLE IF NOT EXISTS instagram (company_id TEXT PRIMARY KEY REFERENCES companies, review TEXT NOT NULL) STRICT",
+      `CREATE TABLE IF NOT EXISTS instagram (company_id TEXT PRIMARY KEY REFERENCES companies, review TEXT NOT NULL) STRICT;
+       CREATE TABLE IF NOT EXISTS linkedin (company_id TEXT PRIMARY KEY REFERENCES companies, message TEXT NOT NULL) STRICT`,
     );
   }
 
@@ -203,6 +205,7 @@ export class Store implements Like<AppStore> {
       check: this.check(id),
       answers: this.answers()[id] ?? {},
       instagram: this.instagramReviews()[id] ?? null,
+      linkedin: this.linkedIn()[id] ?? null,
       pipeline: this.pipelines()[id] ?? null,
       contacts: this.contacts(id),
       notes: (notes?.text as string) ?? "",
@@ -355,6 +358,26 @@ export class Store implements Like<AppStore> {
     this.db
       .prepare("INSERT OR REPLACE INTO instagram VALUES (?, ?)")
       .run(companyId, JSON.stringify(review));
+  }
+
+  linkedIn(): Record<string, LinkedInMessage> {
+    return Object.fromEntries(
+      this.db
+        .prepare("SELECT * FROM linkedin")
+        .all()
+        .map((row) => [row.company_id, JSON.parse(row.message as string)]),
+    );
+  }
+
+  saveLinkedIn(companyId: string, message: LinkedInMessage | null): void {
+    if (message)
+      this.db
+        .prepare("INSERT OR REPLACE INTO linkedin VALUES (?, ?)")
+        .run(companyId, JSON.stringify(message));
+    else
+      this.db
+        .prepare("DELETE FROM linkedin WHERE company_id = ?")
+        .run(companyId);
   }
 
   /** Null takes the answer back. */

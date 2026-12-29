@@ -191,7 +191,9 @@ export function contactTrends(
               ? "Call"
               : first === "dm"
                 ? "Instagram message"
-                : "Email",
+                : first === "linkedin"
+                  ? "LinkedIn message"
+                  : "Email",
         },
       })),
   );

@@ -28,7 +28,7 @@ export const COUNTS = {
   contacted: "Businesses contacted",
   emails: "Emails",
   calls: "Calls",
-  messages: "Instagram messages",
+  messages: "Direct messages",
   replies: "Replies",
   meetings: "Meetings",
   clients: "New clients",
@@ -97,10 +97,10 @@ function count(events: readonly OutreachEvent[]): Counts {
   const companies = (list: OutreachEvent[]) =>
     new Set(list.map(({ companyId }) => companyId)).size;
   return {
-    contacted: companies(of("email", "call", "dm")),
+    contacted: companies(of("email", "call", "dm", "linkedin")),
     emails: of("email").length,
     calls: of("call").length,
-    messages: of("dm").length,
+    messages: of("dm", "linkedin").length,
     replies: of("reply").length,
     meetings: of("meeting").length,
     clients: companies(of("client")),
@@ -125,8 +125,7 @@ function tell(
     const how = [
       emails && `sent ${some(emails, "email", "emails")}`,
       calls && `made ${some(calls, "call", "calls")}`,
-      messages &&
-        `sent ${some(messages, "Instagram message", "Instagram messages")}`,
+      messages && `sent ${some(messages, "direct message", "direct messages")}`,
     ]
       .filter(Boolean)
       .join(" and ");

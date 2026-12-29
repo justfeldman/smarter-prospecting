@@ -10,6 +10,7 @@ import { down, status, up } from "./migrate.ts";
 import { readProspectMapFile } from "./prospect-map-file.ts";
 import { seed } from "./seed.ts";
 import { invite } from "./accounts.ts";
+import { appUrl } from "./session.ts";
 import { ensureSession } from "./setup.ts";
 
 const [command, argument] = process.argv.slice(2);
@@ -57,8 +58,8 @@ try {
       // For the first owner on a server, and for an owner who forgot the password.
       const session = await ensureSession(database);
       const token = await invite(database, session, session);
-      const home = process.env.APP_URL ?? "http://localhost:3100";
-      console.log(`${home.replace(/\/$/, "")}/join/${token}`);
+      const home = appUrl()?.origin ?? "http://localhost:3100";
+      console.log(`${home}/join/${token}`);
       console.log("It works once, for seven days. Give it to nobody else.");
       break;
     }

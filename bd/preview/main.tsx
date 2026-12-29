@@ -12,6 +12,8 @@ import ListPage from "@/app/lists/[id]/page";
 import MapPage from "@/app/page";
 import NewsPage from "@/app/news/page";
 import CheckInPage from "@/app/check-in/page";
+import GoPage from "@/app/go/page";
+import LinkedInPage from "@/app/linkedin/page";
 import InstagramPage from "@/app/instagram/page";
 import NotFoundPage from "@/app/not-found";
 import OutboundPage from "@/app/outbound/page";
@@ -189,6 +191,8 @@ const PAGES: [RegExp, PageFunction][] = [
   [/^\/clients$/, ClientsPage as PageFunction],
   [/^\/ai$/, AiPage as PageFunction],
   [/^\/check-in$/, CheckInPage as unknown as PageFunction],
+  [/^\/go$/, GoPage as unknown as PageFunction],
+  [/^\/linkedin$/, LinkedInPage as PageFunction],
   [/^\/instagram$/, InstagramPage as unknown as PageFunction],
   [/^\/news$/, NewsPage as PageFunction],
 ];
@@ -210,6 +214,9 @@ async function draw() {
     break;
   }
   if (now !== path()) return;
+  // A phone has no room for it beside the work.
+  document.getElementById("demo")!.hidden =
+    now !== "/" && !demo.isOn && matchMedia("(max-width: 1023px)").matches;
   root.render(
     <StrictMode>
       <Boundary>

@@ -123,7 +123,8 @@ export type Pipeline = {
 };
 
 /** What passes between a company and us. We log it; nothing here is sent by the app. */
-export type OutreachKind = "email" | "call" | "dm" | "reply" | "meeting";
+export type OutreachKind =
+  "email" | "call" | "dm" | "linkedin" | "reply" | "meeting";
 export type OutreachItem = { at: string; kind: OutreachKind; text: string };
 /** Who our emails come from. */
 export type Sender = {
@@ -219,6 +220,24 @@ export type InstagramReview = {
   at: string;
 };
 
+/** Where a LinkedIn message stands. A person sends each one by hand and tells us. */
+export type LinkedInStatus =
+  "draft" | "approved" | "sent" | "accepted" | "done";
+/** Our approach to one person at a company on LinkedIn. */
+export type LinkedInMessage = {
+  person: string;
+  title: string | null;
+  /** The address of their profile, once somebody has found it. */
+  profileUrl: string | null;
+  /** What we found that is a reason to write, and where. Null when there was nothing. */
+  angle: Quote | null;
+  text: string;
+  status: LinkedInStatus;
+  /** When the status last changed. */
+  at: string;
+  acceptedAt?: string;
+};
+
 /** Everything known about one company. Every page that shows a company shows this. */
 export type CompanyRecord = {
   company: Company;
@@ -226,6 +245,7 @@ export type CompanyRecord = {
   check: Check | null;
   answers: Answers;
   instagram: InstagramReview | null;
+  linkedin: LinkedInMessage | null;
   pipeline: Pipeline | null;
   contacts: Contact[];
   notes: string;

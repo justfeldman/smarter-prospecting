@@ -12,6 +12,7 @@ export const WHAT = {
   call: "Talked on the phone",
   email: "Emailed them",
   dm: "Messaged on Instagram",
+  linkedin: "Messaged on LinkedIn",
   interested: "Interested",
   later: "Not now, maybe later",
   meeting: "Meeting booked",
@@ -75,6 +76,10 @@ const SIGNS: [What, RegExp][] = [
   [
     "interested",
     /\b(interested|keen|replied|wrote back|answered|got back|wants?|wanted|asked (for|about|how|if)|would like|loved?|likes?)\b/,
+  ],
+  [
+    "linkedin",
+    /\b((messaged|wrote to|sent|added|connected|invited)\b.*\blinked ?in|linked ?in (message|invite|invitation|request))\b/,
   ],
   [
     "dm",
@@ -182,6 +187,7 @@ export function followUpFor(
       return nextFollowUp("call", 0, today);
     case "email":
     case "dm":
+    case "linkedin":
       return nextFollowUp(what, 0, today);
     case "interested":
       return nextFollowUp("reply", 0, today);

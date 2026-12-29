@@ -11,6 +11,7 @@ import { StagePicker } from "@/features/pipeline/stage-picker";
 import { CompanyEmail } from "@/features/outreach/composer";
 import { LogOutreach } from "@/features/outreach/log-outreach";
 import { CompanyFit } from "@/features/fit/company-fit";
+import { CompanyLinkedIn } from "@/features/linkedin/editor";
 import { CompanyHistory } from "./company-history";
 import { CompanyNotes } from "./company-notes";
 import { CompanyResearch } from "./company-research";
@@ -123,6 +124,13 @@ export function CompanyProfile({
               pipeline={pipeline}
               items={record.outreach}
               todayName={todayName}
+              onChange={reload}
+            />
+            <CompanyLinkedIn
+              companyId={id}
+              company={company.name}
+              message={record.linkedin}
+              contacts={contacts}
               onChange={reload}
             />
             <CompanyEmail

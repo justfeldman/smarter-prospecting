@@ -15,9 +15,16 @@ import { chatUrl, MESSAGES_PER_DAY } from "./messages";
 import { accountUrl } from "./queue";
 
 /** Floats over the map: the next Instagram account to write to, with the message ready to copy. */
-export function Messenger({ country }: { country: Country }) {
+export function Messenger({
+  country,
+  isFlat = false,
+}: {
+  country: Country;
+  /** Part of a page, and not floating over the map. */
+  isFlat?: boolean;
+}) {
   // Null until the user chooses: open beside a wide map, closed on a phone.
-  const [isOpen, setIsOpen] = useState<boolean | null>(null);
+  const [isOpen, setIsOpen] = useState<boolean | null>(isFlat || null);
   const [loaded, setLoaded] = useState<Messages | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -44,12 +51,16 @@ export function Messenger({ country }: { country: Country }) {
   return (
     <section
       aria-label="Instagram messages"
-      className={`absolute bottom-10 right-3 z-10 flex max-h-[calc(100%-7.5rem)] flex-col rounded-lg border border-line bg-surface ${
-        isOpen
-          ? "w-80 max-w-[calc(100%-1.5rem)]"
-          : isOpen === null
-            ? "lg:w-80"
-            : ""
+      className={`flex flex-col rounded-lg border border-line bg-surface ${
+        isFlat
+          ? ""
+          : `absolute bottom-10 right-3 z-10 max-h-[calc(100%-7.5rem)] ${
+              isOpen
+                ? "w-80 max-w-[calc(100%-1.5rem)]"
+                : isOpen === null
+                  ? "lg:w-80"
+                  : ""
+            }`
       }`}
     >
       <button

@@ -145,8 +145,9 @@ function isNext(pipeline: Pipeline | undefined, today: string): boolean {
     );
   return (
     pipeline.stage === "contacted" &&
-    // Whom we wrote to on Instagram gets the reminder there.
+    // Whom we wrote to on Instagram or LinkedIn gets the reminder there.
     pipeline.last !== "dm" &&
+    pipeline.last !== "linkedin" &&
     pipeline.tries < MAX_TRIES &&
     isDue(pipeline, today)
   );

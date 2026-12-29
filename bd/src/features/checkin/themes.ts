@@ -51,7 +51,7 @@ export function countThemes(
 ): Theme[] {
   const byTheme = new Map<string, Set<string>>();
   for (const { companyId, kind, text } of events)
-    if (kind !== "email" && kind !== "dm")
+    if (kind !== "email" && kind !== "dm" && kind !== "linkedin")
       for (const name of themesIn(text))
         byTheme.set(name, (byTheme.get(name) ?? new Set()).add(companyId));
   return [...byTheme]

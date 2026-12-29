@@ -42,14 +42,14 @@ export async function progress(
     `SELECT u.id AS "userId", u.name, u.email, m.role, u.password_hash IS NOT NULL AS "hasAccount",
        (SELECT max(last_seen_at) FROM sign_ins s
         WHERE s.user_id = u.id AND s.organization_id = m.organization_id) AS "lastSeen",
-       count(DISTINCT a.company_id) FILTER (WHERE a.type IN ('email', 'call', 'dm'))::int AS companies,
-       ${count("email")} AS emails, ${count("call")} AS calls, ${count("dm")} AS messages,
+       count(DISTINCT a.company_id) FILTER (WHERE a.type IN ('email', 'call', 'dm', 'linkedin'))::int AS companies,
+       ${count("email")} AS emails, ${count("call")} AS calls, ${count("dm")} + ${count("linkedin")} AS messages,
        ${count("reply")} AS replies, ${count("meeting")} AS meetings,
        count(DISTINCT a.company_id) FILTER (WHERE a.type = 'status_change'
          AND a.details ->> 'to' = 'won')::int AS clients
      FROM organization_members m JOIN users u ON u.id = m.user_id
      LEFT JOIN activities a ON a.organization_id = m.organization_id AND a.user_id = u.id
-       AND a.occurred_at >= $2 AND a.type IN ('email', 'call', 'dm', 'reply', 'meeting', 'status_change')
+       AND a.occurred_at >= $2 AND a.type IN ('email', 'call', 'dm', 'linkedin', 'reply', 'meeting', 'status_change')
      WHERE m.organization_id = $1 AND ($3::uuid IS NULL OR u.id = $3)
      GROUP BY m.organization_id, m.role, m.created_at, u.id
      ORDER BY m.created_at, u.id`,
@@ -70,7 +70,7 @@ export async function latestSteps(
          WHERE i.company_id = c.id AND i.source = '${LISTING}'
          ORDER BY i.created_at DESC, external_id LIMIT 1), c.id::text) AS "companyId"
      FROM activities a JOIN users u ON u.id = a.user_id JOIN companies c ON c.id = a.company_id
-     WHERE a.organization_id = $1 AND a.type IN ('email', 'call', 'dm', 'reply', 'meeting')
+     WHERE a.organization_id = $1 AND a.type IN ('email', 'call', 'dm', 'linkedin', 'reply', 'meeting')
        AND c.deleted_at IS NULL AND ($2::uuid IS NULL OR a.user_id = $2)
      ORDER BY a.occurred_at DESC, a.created_at DESC LIMIT $3`,
     [session.organizationId, only(session), limit],
@@ -95,7 +95,7 @@ export async function outreachEvents(
      FROM activities a JOIN companies c ON c.id = a.company_id
      LEFT JOIN users u ON u.id = a.user_id
      WHERE a.organization_id = $1 AND c.deleted_at IS NULL
-       AND (a.type IN ('email', 'call', 'dm', 'reply', 'meeting')
+       AND (a.type IN ('email', 'call', 'dm', 'linkedin', 'reply', 'meeting')
          OR a.type = 'status_change' AND a.details ->> 'to' IN ('won', 'not_a_fit'))
      ORDER BY a.occurred_at, a.created_at, a.id`,
     [organizationId],

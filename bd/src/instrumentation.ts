@@ -10,6 +10,8 @@ export async function register() {
   await localStore()
     .then(({ userId }) => adoptOldFiles(userId))
     .catch(console.error);
+  const { platform, welcomeOwner } = await import("@platform/setup.ts");
+  await platform().then(welcomeOwner).catch(console.error);
   void startResearch();
   void startChecks();
   const { startEngine } = await import("@/features/learning/engine");

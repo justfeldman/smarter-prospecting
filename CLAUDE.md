@@ -133,6 +133,9 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-29 | Prospect Map queues Instagram accounts for a person to look at; it never reads Instagram itself |
 | 2026-12-29 | Prospect Map's check-in reads a sentence by fixed rules, and a person confirms before it is saved |
 | 2026-12-29 | Prospect Map writes Instagram messages; a person sends each one by hand |
+| 2026-12-29 | Prospect Map drafts LinkedIn messages by fixed rules; a person approves and sends each one, and it never reads LinkedIn |
+| 2026-12-29 | Prospect Map's phone view is `/go` in the same app and database, not a separate product |
+| 2026-12-29 | Prospect Map's shared copy is one container with the database inside, planned on Render |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
 @frontend/AGENTS.md
