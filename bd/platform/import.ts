@@ -3,7 +3,7 @@
  * is missing and never undoes a person's change, so it can run again.
  */
 import type { Listing } from "../src/data/directory.ts";
-import type { Question, Stage } from "../src/data/model.ts";
+import type { Question, Round, Stage } from "../src/data/model.ts";
 import { type Database, type Db } from "./db.ts";
 import { each, ensureCompanies, LISTING, saveListings } from "./directory.ts";
 import { type Person, type Run, savePeople, saveRuns } from "./research.ts";
@@ -17,6 +17,7 @@ export type OldData = {
   stages: { company: string; stage: Stage; next: string | null }[];
   answers: { company: string; question: Question; answer: string }[];
   notes: { company: string; text: string }[];
+  rounds: Round[];
   lists: {
     name: string;
     isDaily: boolean;
@@ -54,6 +55,21 @@ export function bring(
     for (let start = 0; start < data.runs.length; start += 2000)
       await saveRuns(db, organizationId, data.runs.slice(start, start + 2000));
     await choices(db, organizationId, data);
+    // What the engine learned about each area goes with the companies it read.
+    await each(
+      db,
+      `at timestamptz, country text, region text, segment text, reason text,
+       "isNewGround" boolean, sites integer, strong integer, people integer, picked integer,
+       problem text`,
+      data.rounds,
+      `INSERT INTO growth_rounds (organization_id, finished_at, country, region, segment, reason,
+         is_new_ground, sites, strong, people, picked, problem)
+       SELECT $2, at, country, region, segment, reason, "isNewGround", sites, strong, people,
+         picked, problem FROM $rows
+       WHERE NOT EXISTS (SELECT 1 FROM growth_rounds g
+         WHERE g.organization_id = $2 AND g.finished_at = rows.at)`,
+      [organizationId],
+    );
     if (once)
       await db.query(
         "INSERT INTO imports (organization_id, source) VALUES ($1, $2) ON CONFLICT DO NOTHING",

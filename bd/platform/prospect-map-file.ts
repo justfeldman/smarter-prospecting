@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Listing } from "../src/data/directory.ts";
-import type { Evidence, SavedFindings } from "../src/data/model.ts";
+import type { Evidence, Round, SavedFindings } from "../src/data/model.ts";
 import type { OldData } from "./import.ts";
 import { MIGRATIONS } from "./old-file.ts";
 import { checkRun, FULL, fullRun, unavailableRun } from "./research.ts";
@@ -96,6 +96,12 @@ function read(db: DatabaseSync): OldData {
     notes: all(
       "SELECT company_id AS company, text FROM notes WHERE trim(text) <> ''",
     ),
+    rounds: all<Omit<Round, "isNewGround"> & { is_new_ground: number }>(
+      "SELECT * FROM growth_rounds",
+    ).map(({ is_new_ground, ...round }) => ({
+      ...round,
+      isNewGround: !!is_new_ground,
+    })),
     lists: all<{ id: number; name: string; is_daily: number }>(
       "SELECT * FROM lists ORDER BY id",
     ).map(({ id, name, is_daily }) => ({

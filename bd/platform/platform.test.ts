@@ -402,6 +402,19 @@ for (const [name, open] of DATABASES)
       map.saveStage("picked", "notFit");
       map.saveAnswer("picked", "ads", "no");
       map.saveNotes("picked", "Closed for winter");
+      map.saveRound({
+        at: now.toISOString(),
+        country: "AU",
+        region: "NSW",
+        segment: "store",
+        reason: "Best outlook.",
+        isNewGround: true,
+        sites: 160,
+        strong: 40,
+        people: 4,
+        picked: 30,
+        problem: null,
+      });
 
       const email = "ours@platform.example";
       const organization = await ensureOrganization(
@@ -429,6 +442,7 @@ for (const [name, open] of DATABASES)
         "company_relationships",
         "prospect_list_entries",
         "email_suppressions",
+        "growth_rounds",
       ];
       const counts = () => Promise.all(tables.map((table) => count(table)));
       const before = await counts();
@@ -465,6 +479,7 @@ for (const [name, open] of DATABASES)
       assert.deepEqual(picked.answers, { ads: "no" });
       assert.equal(picked.notes, "Closed for winter");
       assert.equal(picked.memberOf.length, 1);
+      assert.deepEqual(await app.rounds(), map.rounds());
       assert.deepEqual(
         (await app.record("read"))!.research,
         map.record("read")!.research,

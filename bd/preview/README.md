@@ -10,4 +10,7 @@ snapshot of checks. `<database>` is a `prospects.db` from before the platform da
 npm run preview -- <database> <folder>
 ```
 
+A page may hold a file of 32 MB at most. With Canada, Australia and California the list of businesses is 31 MB, so
+more states need the app itself.
+
 The folder then holds the page and real companies, so keep it out of this public repository.
