@@ -286,6 +286,28 @@ for (const [name, open] of STORES) {
     await store.saveAnswer(ids[0], "ads", null);
     assert.equal((await store.fits())[ids[0]].score, before);
 
+    assert.deepEqual(
+      (await store.instagramAccounts()).map(({ companyId }) => companyId),
+      [],
+    );
+    await store.saveCheck(ids[11], { evidence: seen("instagram") }, new Date());
+    assert.deepEqual(await store.instagramAccounts(), [
+      { companyId: ids[11], account: "instagram", country: "CA" },
+    ]);
+    const review = {
+      account: "quillmont",
+      country: "CA",
+      followers: 4,
+      lastPost: "week",
+      verdict: "good",
+      note: "Bright pictures",
+      at: "2026-12-29T00:00:00.000Z",
+    } as const;
+    await store.saveInstagram(ids[11], { ...review, verdict: null });
+    await store.saveInstagram(ids[11], review);
+    assert.deepEqual(await store.instagramReviews(), { [ids[11]]: review });
+    assert.deepEqual((await store.record(ids[11]))!.instagram, review);
+
     await store.saveStage(ids[0], "qualified");
     await store.saveFollowUp(ids[0], "2027-01-04");
     await store.saveStage(ids[0], "ready");

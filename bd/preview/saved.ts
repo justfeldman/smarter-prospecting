@@ -24,6 +24,7 @@ const TABLES = {
   pipeline: ["stage", "follow_up", "changed_at"],
   answers: ["question", "answer"],
   notes: ["text"],
+  instagram: ["review"],
   outreach: ["at", "kind", "text", "reason"],
   contacts: [
     "name",

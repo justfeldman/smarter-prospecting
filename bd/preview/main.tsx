@@ -11,6 +11,7 @@ import EmailPage from "@/app/email/page";
 import ListPage from "@/app/lists/[id]/page";
 import MapPage from "@/app/page";
 import NewsPage from "@/app/news/page";
+import InstagramPage from "@/app/instagram/page";
 import NotFoundPage from "@/app/not-found";
 import OutboundPage from "@/app/outbound/page";
 import CampaignPage from "@/app/email/campaign/page";
@@ -185,6 +186,7 @@ const PAGES: [RegExp, PageFunction][] = [
   [/^\/email\/campaign$/, CampaignPage as PageFunction],
   [/^\/clients$/, ClientsPage as PageFunction],
   [/^\/ai$/, AiPage as PageFunction],
+  [/^\/instagram$/, InstagramPage as unknown as PageFunction],
   [/^\/news$/, NewsPage as PageFunction],
 ];
 

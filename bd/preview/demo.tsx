@@ -23,7 +23,8 @@ type View = {
   ring: DOMRect | null;
 };
 let view: View = {
-  open: true,
+  // A phone has no room for it until it runs.
+  open: innerWidth >= 640,
   state: "ready",
   step: -1,
   lines: [],
@@ -281,6 +282,7 @@ const STEPS: { code: string; run: () => Promise<void> }[] = [
 ];
 
 const TABLES = [
+  "instagram",
   "outreach",
   "pipeline",
   "answers",
@@ -336,7 +338,7 @@ async function start() {
   mine = ++run;
   const number = mine;
   demo.isOn = true;
-  show({ state: "running", step: -1, lines: [], ring: null });
+  show({ open: true, state: "running", step: -1, lines: [], ring: null });
   try {
     await changeBusinesses(add);
     navigate("/");

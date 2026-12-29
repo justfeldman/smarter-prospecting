@@ -202,12 +202,30 @@ export type Research =
   /** Nothing could be read. That is not the same as nothing found. */
   | { status: "unavailable"; at: string; reason: string };
 
+/** An account that a company's own website links to. */
+export type InstagramAccount = {
+  companyId: string;
+  account: string;
+  country: Country;
+};
+/** What a person saw on an account. Without a verdict it is waiting at the front of the queue. */
+export type InstagramReview = {
+  account: string;
+  country: Country;
+  followers: number | null;
+  lastPost: "week" | "month" | "older" | "none" | null;
+  verdict: "good" | "maybe" | "no" | null;
+  note: string;
+  at: string;
+};
+
 /** Everything known about one company. Every page that shows a company shows this. */
 export type CompanyRecord = {
   company: Company;
   research: Research | null;
   check: Check | null;
   answers: Answers;
+  instagram: InstagramReview | null;
   pipeline: Pipeline | null;
   contacts: Contact[];
   notes: string;

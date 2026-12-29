@@ -133,7 +133,12 @@ export function CompanyProfile({
           </>
         )}
         {tab === "Marketing" && (
-          <MarketingProfile company={company} check={check} answers={answers} />
+          <MarketingProfile
+            company={company}
+            check={check}
+            answers={answers}
+            instagram={record.instagram}
+          />
         )}
         {tab === "Contacts" && (
           <CompanyContacts

@@ -26,12 +26,13 @@ export function navigate(href: string) {
 
 const NESTED = /^(companies|lists|email)-(.+)$/;
 const NEWS = /^news(?:-(day|week|month))?(-1)?$/;
+const INSTAGRAM = /^instagram(?:-(\w+))?$/;
 const COUNTRY = /^dashboard-([A-Z]{2})$/;
 export function readHash() {
   const name = location.hash.slice(1);
   const nested = NESTED.exec(name);
   query = {
-    show: name === "contacts-all" ? "all" : undefined,
+    show: name === "contacts-all" ? "all" : INSTAGRAM.exec(name)?.[1],
     country: COUNTRY.exec(name)?.[1],
     period: NEWS.exec(name)?.[1],
     sample: NEWS.exec(name)?.[2] && "1",
@@ -41,9 +42,11 @@ export function readHash() {
       ? "/"
       : NEWS.test(name)
         ? "/news"
-        : nested
-          ? `/${nested[1]}/${nested[2]}`
-          : `/${name.replace(/-(all|[A-Z]{2})$/, "")}`;
+        : INSTAGRAM.test(name)
+          ? "/instagram"
+          : nested
+            ? `/${nested[1]}/${nested[2]}`
+            : `/${name.replace(/-(all|[A-Z]{2})$/, "")}`;
 }
 
 export type PageFunction = (props: {

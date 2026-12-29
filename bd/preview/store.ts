@@ -25,6 +25,8 @@ import {
   type OutreachItem,
   type OutreachKind,
   type Pipeline,
+  type InstagramAccount,
+  type InstagramReview,
   type Question,
   type RecordSummary,
   type Research,
@@ -57,6 +59,9 @@ export class Store implements Like<AppStore> {
     this.db = new DatabaseSync(path);
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
     this.migrate();
+    this.db.exec(
+      "CREATE TABLE IF NOT EXISTS instagram (company_id TEXT PRIMARY KEY REFERENCES companies, review TEXT NOT NULL) STRICT",
+    );
   }
 
   /** Brings a file from any earlier version up to date. */
@@ -197,6 +202,7 @@ export class Store implements Like<AppStore> {
       research: row ? toResearch(row) : null,
       check: this.check(id),
       answers: this.answers()[id] ?? {},
+      instagram: this.instagramReviews()[id] ?? null,
       pipeline: this.pipelines()[id] ?? null,
       contacts: this.contacts(id),
       notes: (notes?.text as string) ?? "",
@@ -322,6 +328,33 @@ export class Store implements Like<AppStore> {
       (result[row.company_id as string] ??= {})[row.question as Question] =
         row.answer as "yes" | "no";
     return result;
+  }
+
+  instagramAccounts(): InstagramAccount[] {
+    return this.db
+      .prepare(
+        `SELECT k.company_id AS companyId, c.country, json_extract(e.value, '$.quote') AS account
+         FROM checks k JOIN companies c ON c.id = k.company_id, json_each(k.evidence) e
+         WHERE k.status = 'done' AND json_extract(e.value, '$.kind') = 'instagram'
+         GROUP BY k.company_id`,
+      )
+      .all()
+      .map((row) => ({ ...row }) as InstagramAccount);
+  }
+
+  instagramReviews(): Record<string, InstagramReview> {
+    return Object.fromEntries(
+      this.db
+        .prepare("SELECT * FROM instagram")
+        .all()
+        .map((row) => [row.company_id, JSON.parse(row.review as string)]),
+    );
+  }
+
+  saveInstagram(companyId: string, review: InstagramReview): void {
+    this.db
+      .prepare("INSERT OR REPLACE INTO instagram VALUES (?, ?)")
+      .run(companyId, JSON.stringify(review));
   }
 
   /** Null takes the answer back. */

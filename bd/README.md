@@ -17,6 +17,7 @@ Picking up the work? Start with `docs/HANDOFF.md`. The database behind every pag
 | Outbound | What are we doing about it? Today's 100, in six stages | Built |
 | Email | Four templates, a test to yourself, and the campaign to the first 1,000 | Built |
 | Clients | Who are we in touch with, and what comes next? | Built |
+| Instagram | Which accounts should we look at next? A person opens each one, writes down what they see and saves it as a good lead, a maybe or not for us | Built |
 | News | What happened with the companies we contacted? A one-page newspaper to print, for a day, a week or a month | Built |
 | Web reader | What is in the news about our companies, who is that a reason to write to, and what do we read? | Built |
 | Connections | Which of my own tools are signed in? Outlook, Gmail, Calendly, Hunter, Apollo | Built |

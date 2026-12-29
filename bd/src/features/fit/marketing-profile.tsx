@@ -1,5 +1,12 @@
 import { Source, textLink } from "@/components/ui";
-import type { Answers, Check, Company, EvidenceKind } from "@/data/model";
+import { LAST_POSTS } from "@/features/instagram/queue";
+import type {
+  Answers,
+  InstagramReview,
+  Check,
+  Company,
+  EvidenceKind,
+} from "@/data/model";
 import { adLibraryUrl } from "./links";
 
 /** What their marketing looks like from outside. Each line says how we know, or that we do not. */
@@ -7,10 +14,12 @@ export function MarketingProfile({
   company,
   check,
   answers,
+  instagram,
 }: {
   company: Company;
   check: Check | null;
   answers: Answers;
+  instagram: InstagramReview | null;
 }) {
   const evidence = check?.status === "done" ? check.evidence : null;
   const find = (kind: EvidenceKind) =>
@@ -61,10 +70,25 @@ export function MarketingProfile({
         {seen("YouTube", "youtube", true)}
         {seen("Video", "video")}
         {seen("Customer stories", "stories")}
-        <Field label="How often they post" state="Not found yet">
-          {find("instagram") && (
-            <span className="text-muted">Open their account to see.</span>
-          )}
+        <Field
+          label="Instagram followers"
+          state={
+            typeof instagram?.followers === "number"
+              ? "You confirmed"
+              : "Not found yet"
+          }
+        >
+          {instagram?.followers?.toLocaleString("en-CA")}
+        </Field>
+        <Field
+          label="Last post"
+          state={instagram?.lastPost ? "You confirmed" : "Not found yet"}
+        >
+          {instagram?.lastPost
+            ? `${LAST_POSTS[instagram.lastPost]}, when checked on ${instagram.at.slice(0, 10)}`
+            : find("instagram") && (
+                <span className="text-muted">Open their account to see.</span>
+              )}
         </Field>
         {confirmed("Footage to reuse", answers.footage)}
       </Group>

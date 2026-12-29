@@ -24,7 +24,7 @@ const CODE: [EvidenceKind, RegExp][] = [
   ],
   [
     "instagram",
-    /instagram\.com\/(?!(?:p|reels?|explore|embed|static|accounts|tv)\b)[\w.]{2,}/i,
+    /instagram\.com\/(?!(?:p|reels?|explore|embed|static|accounts|tv)\b|(?:wix|shopify|squarespace|o1|https|en_us)(?![\w.]))[\w.]{2,}/i,
   ],
   ["tiktok", /tiktok\.com\/@[\w.]+/i],
   ["youtube", /youtube\.com\/(channel\/|c\/|user\/|@)[\w-]+/i],

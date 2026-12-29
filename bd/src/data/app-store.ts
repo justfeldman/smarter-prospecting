@@ -57,6 +57,8 @@ import {
   type OutreachItem,
   type OutreachKind,
   type Pipeline,
+  type InstagramAccount,
+  type InstagramReview,
   type Question,
   type RecordSummary,
   type Research,
@@ -65,9 +67,11 @@ import {
   type Stage,
   TOP_TARGET,
 } from "./model.ts";
+import { VERDICTS } from "../features/instagram/queue.ts";
 import { canDecide, seniority } from "./seniority.ts";
 
 const HISTORY = 20;
+const INSTAGRAM = "review.instagram";
 const AD_TAGS: EvidenceKind[] = ["metaTag", "tiktokTag", "googleAds"];
 
 /** Our companies with the id that the map knows them by. $1 is the organization. */
@@ -245,6 +249,7 @@ export class Store {
         research: null,
         check: null,
         answers: {},
+        instagram: null,
         pipeline: null,
         contacts: [],
         notes: "",
@@ -277,6 +282,7 @@ export class Store {
       research: await this.research(companyId),
       check: await this.check(companyId),
       answers: own.answers ?? {},
+      instagram: (await this.instagramReviews(companyId))[company.id] ?? null,
       pipeline: stage
         ? {
             stage,
@@ -595,6 +601,56 @@ export class Store {
       if (rows[0]?.status !== "done") runs.push(checkRun(id, { reason }, at));
       await saveRuns(db, this.organization, runs);
       await this.leaveQueue(db, companyId, FULL);
+    });
+  }
+
+  /** The accounts that companies' websites link to, from the latest reading of each. */
+  instagramAccounts(): Promise<InstagramAccount[]> {
+    return this.rows<InstagramAccount>(
+      `SELECT DISTINCT ON (c.id) c.map_id AS "companyId", c.country, f.content AS account
+       FROM ${LATEST} r
+       JOIN facts f ON f.research_run_id = r.id AND f.kind = 'instagram'
+       JOIN ${COMPANIES} c ON c.id = r.company_id
+       ORDER BY c.id, f.id`,
+      CHECK,
+    );
+  }
+
+  /** What people saw on the accounts, by company, or only for one. */
+  async instagramReviews(
+    companyId?: string,
+  ): Promise<Record<string, InstagramReview>> {
+    const rows = await this.rows<{ id: string; content: string }>(
+      `SELECT c.map_id AS id, f.content FROM facts f JOIN ${COMPANIES} c ON c.id = f.company_id
+       WHERE f.organization_id = $1 AND f.kind = '${INSTAGRAM}'
+         AND ($2::uuid IS NULL OR f.company_id = $2)`,
+      companyId ?? null,
+    );
+    return Object.fromEntries(
+      rows.map(({ id, content }) => [id, JSON.parse(content)]),
+    );
+  }
+
+  saveInstagram(id: string, review: InstagramReview): Promise<void> {
+    return this.change(id, async (db, companyId) => {
+      await db.query(
+        "DELETE FROM facts WHERE organization_id = $1 AND company_id = $2 AND kind = $3",
+        [this.organization, companyId, INSTAGRAM],
+      );
+      await db.query(
+        `INSERT INTO facts (organization_id, company_id, kind, origin, content)
+         VALUES ($1, $2, $3, 'user', $4)`,
+        [this.organization, companyId, INSTAGRAM, JSON.stringify(review)],
+      );
+      await record(
+        db,
+        this.session,
+        companyId,
+        "change",
+        review.verdict
+          ? `Instagram @${review.account} checked: ${VERDICTS[review.verdict]}`
+          : `Instagram @${review.account} waits to be checked`,
+      );
     });
   }
 
