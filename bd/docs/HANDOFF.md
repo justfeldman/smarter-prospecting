@@ -7,12 +7,18 @@ Read this first, then `README.md`. Update this file at the end of every session.
 - **Map:** about 50,000 businesses in Canada and 43,000 in Australia, one country at a time. Filter by
   type, province or state, locations, fit, status and
   contact details. Clicking a pin opens the company card.
-- **Company card:** `CompanyProfile`, with four tabs, on the map and at `/companies/[id]`.
+- **Pin colours:** not contacted, emailed, called, replied, meeting, not a fit, and a red ring when a
+  follow-up is due. The legend filters. Definitions are in `features/outreach/plan.ts`.
+- **Company card:** `CompanyProfile`, with five tabs, on the map and at `/companies/[id]`.
 - **Fit:** a check of the home page, up to 200 companies at a time, scored on five questions.
-- **Status:** six statuses and a follow-up date for each company.
+- **Outreach:** every email, call, reply and meeting is logged with a follow-up date. Tries count up
+  until they answer, four at most.
+- **Email:** four templates that fill themselves in, a test to yourself, and one email at a time to a
+  company from its Outreach tab. See "Sending email".
+- **Status:** eight statuses and a follow-up date for each company.
 - **Dashboard:** for each country, counts by type, priority and status, and follow-ups due.
 - **Research:** reads up to 6 pages of a company's website for contacts, news and refusals of email.
-- **Outbound:** stages 1 (Source), 2 (Research) and 3 (Rank, the top 10).
+- **Outbound:** all six stages, with the follow-ups that are due.
 - **Platform, Milestones 1 and 2:** one PostgreSQL database, in `platform/`, behind the API and every
   page. It runs inside the app, or on a server. See `BACKEND_ARCHITECTURE.md`.
 - **History:** the company card shows the last 20 things that happened to its record.
@@ -20,7 +26,7 @@ Read this first, then `README.md`. Update this file at the end of every session.
 
 ## Not built yet
 
-Outbound stages 4 to 6, Templates, Resources, reading ads or posts by machine,
+Sending to many companies at once, reading replies from the mailbox, Resources, reading ads or posts by machine,
 sign-in and hosting. In the platform: opportunities, engagements, projects, automation systems and
 campaigns are tables only.
 
@@ -44,6 +50,20 @@ that. To add a country, add it there, look for directory sites to add to `SHARED
 `src/data/directory.ts` (many names on one website), and add its outlines to `preview/map-data`.
 Lists, contacts and Outbound hold companies from every country. A website that serves two countries
 is two companies. The column `province` also holds states.
+
+## Sending email
+
+- The app signs in to Gmail with an app password (`features/outreach/mail-account.ts`). It is kept in
+  `data/email-account.json`, readable by its user only, never in the database, a log or the browser.
+- The preview has no password. `preview/shims/mail-account.ts` sends through the Gmail connection of
+  whoever looks at it, and the artifact declares only `send_message`.
+- `sendCompanyEmail` in `app/actions.ts` checks again on the server: no refusal, not marked as not a
+  fit, an address that belongs to the company, and a reason why we may write (`REASONS`), which is
+  stored with the log. Keep every new way of sending behind it.
+- Before sending to many: a daily limit, one approval for each batch, a list of people who said no
+  that applies everywhere, stopping at a reply, and a business domain instead of a personal Gmail.
+- The Australian line in the first template says that a co-founder is moving there. Change it in
+  `templates.ts` when that has happened.
 
 ## Rules
 
@@ -69,6 +89,7 @@ src/features/map/       map, filters
 src/features/companies/ the shared record, tables, call list export
 src/features/fit/       evidence, score, the five questions
 src/features/pipeline/  statuses
+src/features/outreach/  log, follow-ups, pin colours, templates, sending
 src/features/dashboard/ counts
 src/features/research/  reading websites; `Researcher` in runner.ts is where an AI plugs in
 platform/               the database: migrations, API code, seed, import
@@ -135,7 +156,8 @@ organizations picks one with the header `x-organization-id`.
 - The API gives no research, facts, score, answers or notes, and no overview of all lists. The pages
   do not need them, because they use the store. Another application would.
 - There is no sign-in, so it cannot be hosted yet.
-- The card shows neither what we know about consent nor where to record it. Sending needs both.
+- The reason for an email is in the log only. It is not yet written to the contact's CASL evidence.
+- Nothing reads the mailbox, so a reply or a "no thanks" has to be logged by hand.
 
 ## Known limits
 
@@ -152,8 +174,8 @@ organizations picks one with the header `x-organization-id`.
 
 ## Next session
 
-Not decided. The candidates are the email drafts for the top 10 (Outbound stage 4), with the consent
-evidence on the card first, or sign-in and hosting. Ask the user.
+The user wants to send to many companies from here; "Sending email" lists what that needs first. The
+aim is their co-founder's move to Australia, to sell the product there.
 
 Still worth doing before any email is written: check 20 high-priority companies in the Meta Ad
 Library, answer the first question on each card, and change the weights if fewer than half run ads.

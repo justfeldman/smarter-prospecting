@@ -3,8 +3,8 @@
 import {
   BarChart3,
   Building2,
-  FileText,
   FolderOpen,
+  Mail,
   Map,
   Send,
   Users,
@@ -18,7 +18,7 @@ const ITEMS = [
   { href: "/companies", label: "Companies", icon: Building2 },
   { href: "/contacts", label: "Contacts", icon: Users },
   { href: "/outbound", label: "Outbound", icon: Send },
-  { href: "/templates", label: "Templates", icon: FileText },
+  { href: "/email", label: "Email", icon: Mail },
   { href: "/resources", label: "Resources", icon: FolderOpen },
 ];
 

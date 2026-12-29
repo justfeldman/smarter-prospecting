@@ -297,6 +297,33 @@ for (const [name, open] of STORES) {
     await store.saveStage(ids[0], null);
     assert.deepEqual(Object.keys(await store.pipelines()), [ids[1]]);
 
+    // Tries count up until they answer, and a booked meeting stays.
+    const pipeline = async () => (await store.pipelines())[ids[3]];
+    await store.logOutreach(ids[3], "call", "No answer", "2026-12-31", null);
+    await store.logOutreach(ids[3], "email", "Hello", "2027-01-04", "role");
+    assert.deepEqual(await pipeline(), {
+      stage: "contacted",
+      followUp: "2027-01-04",
+      tries: 2,
+      last: "email",
+    });
+    await store.logOutreach(ids[3], "reply", "", "2027-01-05", null);
+    assert.equal((await pipeline()).tries, 0);
+    assert.equal((await pipeline()).stage, "replied");
+    await store.logOutreach(ids[3], "meeting", "", null, null);
+    await store.logOutreach(ids[3], "email", "", null, "role");
+    assert.equal((await pipeline()).stage, "meeting");
+    assert.equal((await store.record(ids[3]))!.outreach.length, 5);
+    assert.equal(await store.sender(), null);
+    const sender = {
+      name: "Kit Sample",
+      email: "kit@harrowgate.example",
+      business: "Harrowgate Reels",
+      address: "1 Sample Street",
+    };
+    await store.saveSender(sender);
+    assert.deepEqual(await store.sender(), sender);
+
     const list = await store.createList("2026-12-28", true);
     await store.addToList(list, ids);
     await store.queueResearch([ids[2]]);
@@ -479,7 +506,7 @@ test("filters and sorts", () => {
   };
   const names = (changes: object, saved = new Set<string>()) =>
     filterCompanies(all, { ...NO_FILTERS, ...changes }, saved, fits, {
-      [store.id]: { stage: "qualified", followUp: null },
+      [store.id]: { stage: "qualified", followUp: null, tries: 0, last: null },
     }).map((c) => c.name);
   assert.equal(names({}).length, 4);
   assert.deepEqual(names({ segments: new Set(["medspa"]) }), [spa.name]);

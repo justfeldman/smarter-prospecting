@@ -4,6 +4,7 @@ import roads from "roads.json";
 import type { StyleSpecification } from "maplibre-gl";
 
 export const READS_WEB = false;
+export const OWN_PASSWORD = false;
 export const MAP_WORKER = new URL("map-worker.js", document.baseURI).href;
 
 type Data = GeoJSON.FeatureCollection;

@@ -33,6 +33,8 @@ import { describe } from "@/features/companies/company-table";
 import type { Bounds } from "./business-map";
 import { CompanyProfile } from "@/features/companies/company-profile";
 import { COUNTRIES, type Country } from "@/lib/countries";
+import { MapLegend } from "./map-legend";
+import { pinLooks } from "./pin-looks";
 import { FilterBar } from "./filter-bar";
 import { Button, control, quietButton } from "@/components/ui";
 
@@ -103,6 +105,10 @@ export function MapExplorer({
     [memberships, pipelines],
   );
   const saved = useMemo(() => new Set(Object.keys(memberships)), [memberships]);
+  const looks = useMemo(
+    () => pinLooks(companies, pipelines, saved, fits, todayName),
+    [companies, pipelines, saved, fits, todayName],
+  );
   const settled = useDeferredValue(filters);
   const matching = useMemo(
     () => filterCompanies(companies, settled, saved, fits, pipelines),
@@ -189,10 +195,16 @@ export function MapExplorer({
           <BusinessMap
             country={country}
             companies={matching}
-            reviewed={reviewed}
+            looks={looks}
             selected={selected}
             onPick={pick}
             onMove={setBounds}
+          />
+          <MapLegend
+            companies={companies}
+            pipelines={pipelines}
+            chosen={filters.pins}
+            onChange={(pins) => changeFilters({ ...filters, pins })}
           />
           {!data && (
             <div

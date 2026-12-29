@@ -75,7 +75,7 @@ for (const [name, open] of DATABASES)
     before(async () => {
       pool = await empty(open);
       const all = await down(pool);
-      assert.equal(all.length, 7);
+      assert.equal(all.length, 8);
       assert.deepEqual(await up(pool), all.toReversed());
       ours = await member("ours");
       theirs = await member("theirs");
@@ -456,7 +456,12 @@ for (const [name, open] of DATABASES)
       // The app shows the same as before.
       const app = new Store(pool, session);
       const picked = (await app.record("picked"))!;
-      assert.deepEqual(picked.pipeline, { stage: "notFit", followUp: null });
+      assert.deepEqual(picked.pipeline, {
+        stage: "notFit",
+        followUp: null,
+        tries: 0,
+        last: null,
+      });
       assert.deepEqual(picked.answers, { ads: "no" });
       assert.equal(picked.notes, "Closed for winter");
       assert.equal(picked.memberOf.length, 1);

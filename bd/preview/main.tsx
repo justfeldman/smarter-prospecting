@@ -7,6 +7,7 @@ import CompaniesPage from "@/app/companies/page";
 import CompanyPage from "@/app/companies/[id]/page";
 import ContactsPage from "@/app/contacts/page";
 import DashboardPage from "@/app/dashboard/page";
+import EmailPage from "@/app/email/page";
 import ListPage from "@/app/lists/[id]/page";
 import MapPage from "@/app/page";
 import NotFoundPage from "@/app/not-found";
@@ -140,12 +141,10 @@ const PAGES: [RegExp, PageFunction][] = [
   [/^\/companies$/, CompaniesPage as PageFunction],
   [/^\/companies\/(?<id>\w+)$/, CompanyPage as unknown as PageFunction],
   [/^\/contacts$/, ContactsPage as unknown as PageFunction],
+  [/^\/email$/, EmailPage as PageFunction],
   [/^\/outbound$/, OutboundPage as PageFunction],
   [/^\/lists\/(?<id>\d+)$/, ListPage as unknown as PageFunction],
-  [
-    /^\/(?<planned>templates|resources)$/,
-    PlannedPage as unknown as PageFunction,
-  ],
+  [/^\/(?<planned>resources)$/, PlannedPage as unknown as PageFunction],
 ];
 
 async function draw() {

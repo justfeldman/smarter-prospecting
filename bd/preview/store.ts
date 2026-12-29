@@ -410,15 +410,15 @@ export class Store implements Like<AppStore> {
 
   sender(): Sender | null {
     const row = this.db
-      .prepare("SELECT name, business, address FROM sender")
+      .prepare("SELECT name, email, business, address FROM sender")
       .get();
     return row ? ({ ...row } as Sender) : null;
   }
 
-  saveSender({ name, business, address }: Sender): void {
+  saveSender({ name, email, business, address }: Sender): void {
     this.db
-      .prepare("INSERT OR REPLACE INTO sender VALUES (1, ?, ?, ?)")
-      .run(name, business, address);
+      .prepare("INSERT OR REPLACE INTO sender VALUES (1, ?, ?, ?, ?)")
+      .run(name, email, business, address);
   }
 
   saveFollowUp(companyId: string, date: string | null): void {

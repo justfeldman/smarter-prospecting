@@ -59,6 +59,7 @@ const ALIASES = {
   "node:sqlite": shim("sqlite.ts"),
   "@/data/store": `${here}/store.ts`,
   "@/features/research/runner": shim("runner.ts"),
+  "@/features/outreach/mail-account": shim("mail-account.ts"),
   "@/lib/environment": shim("environment.ts"),
 };
 const MAP_FILES = [

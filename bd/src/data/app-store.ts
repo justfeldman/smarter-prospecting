@@ -690,20 +690,21 @@ export class Store {
 
   async sender(): Promise<Sender | null> {
     const [row] = await this.rows<Sender>(
-      "SELECT name, business, address FROM sender_profiles WHERE organization_id = $1",
+      "SELECT name, email, business, address FROM sender_profiles WHERE organization_id = $1",
     );
     return row ?? null;
   }
 
-  async saveSender({ name, business, address }: Sender): Promise<void> {
+  async saveSender({ name, email, business, address }: Sender): Promise<void> {
     await this.rows(
-      `INSERT INTO sender_profiles (organization_id, name, business, address)
-       VALUES ($1, $2, $3, $4) ON CONFLICT (organization_id) DO UPDATE SET
+      `INSERT INTO sender_profiles (organization_id, name, business, address, email)
+       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (organization_id) DO UPDATE SET
          name = excluded.name, business = excluded.business, address = excluded.address,
-         updated_at = now()`,
+         email = excluded.email, updated_at = now()`,
       name,
       business,
       address,
+      email,
     );
   }
 

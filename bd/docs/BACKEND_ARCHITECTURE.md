@@ -33,6 +33,7 @@ organizations ─┬─ organization_members ── users
                ├─ prospect_lists ── prospect_list_entries ── companies
                ├─ research_queue                        websites waiting to be read
                ├─ email_suppressions                    addresses that said no
+               ├─ sender_profiles                       who our emails come from
                └─ campaigns                             ours, or made for a client company
 directory_listings                                      every business on the map, ours or not
 ```
@@ -48,7 +49,8 @@ updates a company too, except where somebody changed it.
 | `companies`, `company_identifiers`, `company_relationships` | Live |
 | `contacts`, `email_suppressions` | Live |
 | `prospect_lists`, `prospect_list_entries` | Live |
-| `activities` | Live: every change writes one |
+| `activities` | Live: every change writes one, and so does every email, call, reply and meeting |
+| `sender_profiles` | Live: one for each organization |
 | `directory_listings`, `research_queue`, `imports` | Live, used by the app's pages |
 | `research_runs`, `facts` | Live. Each reading of a website is a run, and the latest one counts. Answers are facts with origin `user`. No API yet. They replace the planned `research_notes`, which could not hold a source, a quote or a failed reading |
 | `opportunities`, `engagements`, `projects`, `automation_systems`, `campaigns` | Tables only |
@@ -74,7 +76,8 @@ The API returns the evidence and never a verdict. There is no `canEmail`. `suppr
 the contact, or anybody else in the organization with the same address, said no. Nothing in the API
 takes an address off that list. The company card says "Do not send marketing email" for these, and
 nothing for the others, because silence is not permission. An address changed by hand loses the proof
-that belonged to the old one. The sending milestone decides from the evidence, with a person.
+that belonged to the old one. A person decides, one
+email at a time, and has to name the reason. It is stored with the activity.
 
 ## Sign-in
 

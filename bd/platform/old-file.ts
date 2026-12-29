@@ -95,7 +95,7 @@ export const MIGRATIONS = [
       ) STRICT;
       CREATE TABLE sender (
         id INTEGER PRIMARY KEY CHECK (id = 1),
-        name TEXT NOT NULL, business TEXT NOT NULL, address TEXT NOT NULL
+        name TEXT NOT NULL, email TEXT NOT NULL, business TEXT NOT NULL, address TEXT NOT NULL
       ) STRICT;
   `,
 ];

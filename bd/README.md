@@ -11,11 +11,12 @@ Picking up the work? Start with `docs/HANDOFF.md`. The database behind every pag
 | Page | Question it answers | State |
 |---|---|---|
 | Map (home) | Where are the businesses? | Built |
-| Company card | What do we know, and do they need us? Overview, Marketing, Contacts, Research | Built |
+| Company card | What do we know, and do they need us? Overview, Outreach, Marketing, Contacts, Research | Built |
 | Dashboard | Where should we spend our time? | Built |
 | Companies, Contacts | Everything picked, and who decides | Built |
-| Outbound | What are we doing about it? Today's 100, in six stages | Source, Research and Rank |
-| Templates, Resources | Pitches and material | Not built |
+| Outbound | What are we doing about it? Today's 100, in six stages | Built |
+| Email | Four templates, a test to yourself, follow-ups due | Built |
+| Resources | Material | Not built |
 
 ## How fit is scored
 
@@ -69,6 +70,10 @@ this repository is public.
 Coming from an earlier version? Put your `data/prospects.db` in the new app's `data` folder before
 the first start. Its businesses, lists, statuses, contacts and notes are brought over once, and the
 file is left as it was.
+
+To send email, open Email and connect a Gmail account. Google makes an app password for that at
+https://myaccount.google.com/apppasswords (it needs 2-Step Verification). It opens the whole mailbox,
+so it stays in `data/email-account.json` on this computer; a backup of `data` contains it too.
 
 `npm run check` runs lint, types and tests, which use fictional companies.
 

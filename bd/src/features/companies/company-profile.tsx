@@ -8,12 +8,20 @@ import { CompanyDetails } from "./company-details";
 import { canDecide } from "@/data/seniority";
 import { MarketingProfile } from "@/features/fit/marketing-profile";
 import { StagePicker } from "@/features/pipeline/stage-picker";
+import { CompanyEmail } from "@/features/outreach/composer";
+import { LogOutreach } from "@/features/outreach/log-outreach";
 import { CompanyFit } from "@/features/fit/company-fit";
 import { CompanyHistory } from "./company-history";
 import { CompanyNotes } from "./company-notes";
 import { CompanyResearch } from "./company-research";
 
-const TABS = ["Overview", "Marketing", "Contacts", "Research"] as const;
+const TABS = [
+  "Overview",
+  "Outreach",
+  "Marketing",
+  "Contacts",
+  "Research",
+] as const;
 
 /** The shared company record. The map panel and the company page both show exactly this. */
 export function CompanyProfile({
@@ -68,7 +76,7 @@ export function CompanyProfile({
       <div
         role="tablist"
         aria-label="Company card"
-        className="grid grid-cols-4 border-b border-line"
+        className="grid grid-cols-5 border-b border-line"
       >
         {TABS.map((name) => (
           <button
@@ -79,7 +87,7 @@ export function CompanyProfile({
             aria-selected={tab === name}
             aria-controls="company-tab"
             onClick={() => setTab(name)}
-            className={`h-11 border-b-2 font-medium ${
+            className={`h-11 border-b-2 text-[13px] font-medium sm:text-sm ${
               tab === name
                 ? "border-accent text-accent-strong"
                 : "border-transparent text-muted hover:text-ink"
@@ -106,6 +114,22 @@ export function CompanyProfile({
               onChange={reload}
             />
             <CompanyDetails company={company} />
+          </>
+        )}
+        {tab === "Outreach" && (
+          <>
+            <LogOutreach
+              companyId={id}
+              pipeline={pipeline}
+              items={record.outreach}
+              todayName={todayName}
+              onChange={reload}
+            />
+            <CompanyEmail
+              record={record}
+              todayName={todayName}
+              onChange={reload}
+            />
           </>
         )}
         {tab === "Marketing" && (

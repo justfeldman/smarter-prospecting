@@ -3,6 +3,7 @@
  * page's own database, private to them. Without that, this browser remembers it.
  */
 import { local as store } from "./store";
+import type { Sender } from "@/data/model";
 import type { DatabaseSync } from "node:sqlite";
 
 type Json = Record<string, unknown>;
@@ -23,6 +24,7 @@ const TABLES = {
   pipeline: ["stage", "follow_up", "changed_at"],
   answers: ["question", "answer"],
   notes: ["text"],
+  outreach: ["at", "kind", "text", "reason"],
   contacts: [
     "name",
     "title",
@@ -51,6 +53,8 @@ function documents(): Map<string, Json> {
       result.set(id, doc);
     }
   }
+  const sender = store().sender();
+  if (sender) result.set("sender-own", sender);
   for (const list of db.prepare("SELECT * FROM lists").all())
     result.set(`list-${list.id}`, {
       name: list.name,
@@ -82,6 +86,8 @@ function restore(docs: [string, Json][]) {
              VALUES (?, ${columns.map(() => "?").join(", ")})
              ON CONFLICT DO UPDATE SET ${columns.map((c) => `${c} = excluded.${c}`).join(", ")}`,
           ).run(id, ...row);
+    } else if (kind === "sender") {
+      store().saveSender(doc as Sender);
     } else if (kind === "list") {
       db.prepare("INSERT OR IGNORE INTO lists VALUES (?, ?, ?, ?)").run(
         Number(id),

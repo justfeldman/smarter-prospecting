@@ -12,6 +12,7 @@ import {
   reachOf,
   type Segment,
 } from "../../lib/segments.ts";
+import { type PinKind, pinOf } from "../outreach/plan.ts";
 import { compareFit } from "../fit/score.ts";
 
 export const CONTACTS = {
@@ -39,6 +40,8 @@ export type Filters = {
   contacts: ReadonlySet<ContactKind>;
   /** "none" is a company nobody has reviewed. */
   stages: ReadonlySet<Stage | "none">;
+  /** What the pin says. */
+  pins: ReadonlySet<PinKind>;
   hideSaved: boolean;
 };
 
@@ -50,6 +53,7 @@ export const NO_FILTERS: Filters = {
   fits: new Set(),
   contacts: new Set(),
   stages: new Set(),
+  pins: new Set(),
   hideSaved: false,
 };
 
@@ -91,6 +95,8 @@ export function filterCompanies(
       filters.stages.size &&
       !filters.stages.has(pipelines[company.id]?.stage ?? "none")
     )
+      return false;
+    if (filters.pins.size && !filters.pins.has(pinOf(pipelines[company.id])))
       return false;
     for (const kind of filters.contacts) if (!company[kind]) return false;
     if (filters.hideSaved && saved.has(company.id)) return false;

@@ -1,4 +1,5 @@
 import type { Company, Contact, Sender } from "../../data/model.ts";
+import type { Country } from "../../lib/countries.ts";
 import { SEGMENTS } from "../../lib/segments.ts";
 
 /** Words in braces are filled in for each company. */
@@ -35,7 +36,7 @@ I ask because we have an engine that turns footage a business already has into s
 
 The winners then go back to the start and teach the engine what works for you, so each batch starts from a better place than the last.
 
-Would 15 minutes next week be useful? I can show you how it would work with a few of your own clips.
+Would 15 minutes next week be useful? I can show you how it would work with a few of your own clips.{local}
 
 ${SIGN_OFF}`,
   },
@@ -80,17 +81,23 @@ ${SIGN_OFF}`,
 export const ANY_QUESTION =
   "Who makes your video ads now, and how often do you change them?";
 
+/** What to add for a country, when there is something to say. */
+const LOCAL: Partial<Record<Country, string>> = {
+  AU: " My co-founder is moving to Australia, so you would have someone here to work with.",
+};
+
 export type Draft = { subject: string; body: string };
 
 export function writeDraft(
   template: Template,
-  company: Pick<Company, "name" | "segment">,
+  company: Pick<Company, "name" | "segment" | "country">,
   contact: Pick<Contact, "name"> | null,
   sender: Sender | null,
 ): Draft {
   const words: Record<string, string> = {
     greeting: contact?.name.split(" ")[0] ?? `${company.name} team`,
     company: company.name,
+    local: LOCAL[company.country] ?? "",
     question: SEGMENTS[company.segment].opener ?? ANY_QUESTION,
     sender: sender?.name ?? "[your name]",
     business: sender?.business ?? "[your business]",
@@ -110,6 +117,5 @@ export const REASONS = {
   role: "Their work address is published, and this is about their job",
   asked: "They asked for it or agreed to it",
   known: "We already do business together",
-  test: "It is a test to my own address",
 } as const;
 export type Reason = keyof typeof REASONS;

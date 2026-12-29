@@ -7,6 +7,7 @@ ALTER TABLE activities ADD CONSTRAINT activities_type_check CHECK (type IN
 CREATE TABLE sender_profiles (
     organization_id  uuid PRIMARY KEY REFERENCES organizations,
     name             text NOT NULL,
+    email            text NOT NULL,
     business         text NOT NULL,
     address          text NOT NULL,
     created_at       timestamptz NOT NULL DEFAULT now(),

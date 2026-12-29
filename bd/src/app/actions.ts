@@ -5,7 +5,17 @@ import { store } from "@/data/store";
 import { today } from "@/data/today";
 import type { OutreachKind, Question, Stage } from "@/data/model";
 import { OUTREACH } from "@/features/outreach/plan";
-import { type Reason, REASONS } from "@/features/outreach/templates";
+import {
+  connect,
+  disconnect,
+  MailError,
+  sendMail,
+} from "@/features/outreach/mail-account";
+import {
+  type Draft,
+  type Reason,
+  REASONS,
+} from "@/features/outreach/templates";
 import { startChecks, startResearch } from "@/features/research/runner";
 
 /** Adds companies to the daily list that Outbound works from. Returns how many were added. */
@@ -118,11 +128,15 @@ export async function saveSender(form: FormData) {
       .slice(0, 200);
   const sender = {
     name: field("name"),
+    email: field("email"),
     business: field("business"),
     address: field("address"),
   };
-  if (!sender.name || !sender.business || !sender.address)
-    throw new Error("All three are needed");
+  if (
+    Object.values(sender).some((value) => !value) ||
+    !sender.email.includes("@")
+  )
+    throw new Error("All four are needed");
   await (await store()).saveSender(sender);
   refresh();
 }
@@ -174,4 +188,97 @@ export async function saveNotes(companyId: string, text: string) {
     await store()
   ).saveNotes(String(companyId), String(text).slice(0, 10_000));
   refresh();
+}
+
+export async function connectEmail(
+  form: FormData,
+): Promise<{ error?: string }> {
+  try {
+    await connect(
+      String(form.get("address") ?? "").trim(),
+      String(form.get("password") ?? ""),
+    );
+  } catch (error) {
+    return { error: said(error) };
+  }
+  refresh();
+  return {};
+}
+
+export async function disconnectEmail() {
+  await disconnect();
+  refresh();
+}
+
+/** Sends a draft to the user's own address, and nowhere else. */
+export async function sendTestEmail(draft: Draft): Promise<{ error?: string }> {
+  // Checked first: an action can be called by anybody who can open the app.
+  const sender = await (await store()).sender();
+  if (!sender) return { error: "Fill in “About you” first." };
+  return deliver(sender.email, draft, sender.name);
+}
+
+/** Sends one email that the user has read to one person, and logs it. */
+export async function sendCompanyEmail(
+  companyId: string,
+  to: string,
+  draft: Draft,
+  reason: Reason,
+  followUp: string | null,
+): Promise<{ error?: string }> {
+  const saved = await store();
+  const record = await saved.record(String(companyId));
+  const sender = record?.sender;
+  if (!record || !sender) return { error: "Fill in “About you” first." };
+  if (!Object.hasOwn(REASONS, reason))
+    return { error: "Choose why you may email them." };
+  const { company, contacts, research, pipeline } = record;
+  if (
+    contacts.some(({ doNotEmail }) => doNotEmail) ||
+    (research?.status === "done" && research.findings.refusesEmail) ||
+    pipeline?.stage === "notFit"
+  )
+    return { error: "This company is not to be emailed." };
+  if (![company.email, ...contacts.map(({ email }) => email)].includes(to))
+    return { error: "That address does not belong to this company." };
+  const sent = await deliver(to, draft, sender.name);
+  if (sent.error) return sent;
+  try {
+    await logOutreach(
+      company.id,
+      "email",
+      `${draft.subject} (to ${to})`,
+      followUp,
+      reason,
+    );
+  } catch (error) {
+    console.error(error);
+    return {
+      error:
+        "The email was sent, but it could not be logged. Do not send it again; press Emailed instead.",
+    };
+  }
+  return {};
+}
+
+async function deliver(
+  to: string,
+  draft: Draft,
+  name: string,
+): Promise<{ error?: string }> {
+  const subject = String(draft.subject).replace(/\s+/g, " ").trim();
+  const body = String(draft.body).trim();
+  if (!subject || !body) return { error: "It needs a subject and a message." };
+  try {
+    await sendMail(to, { subject, body }, name);
+    return {};
+  } catch (error) {
+    return { error: said(error) };
+  }
+}
+
+function said(error: unknown): string {
+  if (error instanceof MailError) return error.message;
+  console.error(error);
+  return "That did not work. Try again.";
 }

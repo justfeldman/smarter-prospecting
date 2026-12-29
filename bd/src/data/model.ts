@@ -117,7 +117,14 @@ export type Pipeline = {
 export type OutreachKind = "email" | "call" | "reply" | "meeting";
 export type OutreachItem = { at: string; kind: OutreachKind; text: string };
 /** Who our emails come from. */
-export type Sender = { name: string; business: string; address: string };
+export type Sender = {
+  name: string;
+  /** Where tests to yourself go. */
+  email: string;
+  business: string;
+  /** The law wants a mailing address in every marketing email. */
+  address: string;
+};
 
 export type Priority = "high" | "medium" | "low";
 /** The score is null until the company has been checked. */

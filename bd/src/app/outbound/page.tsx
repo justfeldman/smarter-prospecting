@@ -3,9 +3,15 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { CompanyTable } from "@/features/companies/company-table";
 import { Page, quietButton } from "@/components/ui";
-import { DAILY_TARGET, type RecordSummary, TOP_TARGET } from "@/data/model";
+import {
+  DAILY_TARGET,
+  type RecordSummary,
+  type Stage,
+  TOP_TARGET,
+} from "@/data/model";
 import { ResearchProgress } from "@/features/research/research-progress";
 import { SuggestTopButton } from "@/features/fit/top-buttons";
+import { DueList } from "@/features/outreach/due-list";
 import { store } from "@/data/store";
 import { listTitle, today } from "@/data/today";
 
@@ -15,8 +21,8 @@ const STAGES = [
   ["Source", "Pick 100 companies on the map"],
   ["Research", "Read each company’s website for contacts, news and fit"],
   ["Rank", "Choose the top 10 for a personal pitch"],
-  ["Write", "Draft a personal email for each"],
-  ["Review and send", "Approve every email yourself"],
+  ["Write", "Pick a template on the company’s Outreach tab"],
+  ["Review and send", "Read every email before you send it"],
   ["Track", "Replies, meetings and follow-ups"],
 ];
 
@@ -38,10 +44,16 @@ export default async function OutboundPage() {
   const unread = withStatus("unavailable").length;
   const queued = withStatus("queued").length;
   const named = companies.filter(({ id }) => summaries[id]?.lead).length;
+  const pipelines = await saved.pipelines();
+  const working = (stage: Stage) =>
+    Object.values(pipelines).filter((p) => p.stage === stage).length;
   const progress = [
     `${companies.length} of ${DAILY_TARGET} picked`,
     `${read} of ${companies.length} websites read${unread ? `, ${unread} could not be` : ""}. ${named} with a named contact`,
     `${top.length} of ${TOP_TARGET} chosen. ${scored} scored`,
+    "One at a time, from four templates",
+    `${working("contacted")} contacted, waiting for an answer`,
+    `${working("replied")} replied, ${working("meeting")} with a meeting`,
   ];
   return (
     <Page
@@ -63,24 +75,24 @@ export default async function OutboundPage() {
       <ol className="mb-6 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
         {STAGES.map(([title, text], index) => (
           <li key={title} className="bg-surface px-4 py-3">
-            <h2
-              className={
-                progress[index] ? "font-semibold" : "font-medium text-muted"
-              }
-            >
+            <h2 className="font-semibold">
               {index + 1}. {title}
             </h2>
             <p className="text-muted">{text}</p>
             <p className="mt-1 text-xs tabular-nums">
-              {progress[index] ? (
-                <strong className="font-semibold">{progress[index]}</strong>
-              ) : (
-                <span className="text-muted">Not built yet</span>
-              )}
+              <strong className="font-semibold">{progress[index]}</strong>
             </p>
           </li>
         ))}
       </ol>
+      <h2 className="mb-2 font-semibold">Follow-ups due</h2>
+      <div className="mb-6">
+        <DueList
+          companies={await saved.savedCompanies()}
+          pipelines={pipelines}
+          today={name}
+        />
+      </div>
       <h2 className="mb-2 font-semibold">Today’s {DAILY_TARGET}</h2>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         {top.length < TOP_TARGET && scored > top.length && (
