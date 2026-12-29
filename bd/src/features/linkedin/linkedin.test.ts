@@ -222,6 +222,7 @@ test("the phone shows who waits for us first, each company once", () => {
     fits: { n: high, mute: high, no: high },
     refused: (id: string) => id === "no",
     hasName: () => false,
+    isOpen: () => true,
     today: TODAY,
   };
   assert.deepEqual(

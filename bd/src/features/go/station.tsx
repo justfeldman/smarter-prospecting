@@ -16,6 +16,7 @@ import { personUrl } from "@/features/linkedin/write";
 import { LOGGED } from "@/features/notices/bell";
 import { OUTREACH } from "@/features/outreach/plan";
 import type { Country } from "@/lib/countries";
+import { callable, NextCall, telOf } from "./next-call";
 import { type Task, TASKS, type Todo } from "./queue";
 
 export type Card = Todo & {
@@ -27,6 +28,10 @@ export type Card = Todo & {
   phone: string | null;
   linkedin: LinkedInMessage | null;
   history: OutreachItem[];
+  /** Whose clock they keep, or null when we do not know. */
+  zone: string | null;
+  /** The first words of a call. */
+  opening: string;
 };
 
 const VIEWS = {
@@ -73,6 +78,7 @@ export function Station({
   drafts: number;
 }) {
   const [view, setView] = useState<View>("all");
+  const [isCalling, setIsCalling] = useState(false);
   const [skipped, setSkipped] = useState<string[]>([]);
   const router = useRouter();
   useEffect(() => {
@@ -121,6 +127,16 @@ export function Station({
           </button>
         ))}
       </div>
+      {(view === "all" || view === "calls") && of("calls").length > 0 && (
+        <StartCalls cards={cards} onStart={() => setIsCalling(true)} />
+      )}
+      {isCalling && (
+        <NextCall
+          cards={cards}
+          today={today}
+          onEnd={() => setIsCalling(false)}
+        />
+      )}
       {drafts > 0 && (view === "all" || view === "linkedin") && (
         <p>
           <Link href="/linkedin" className={textLink}>
@@ -212,6 +228,35 @@ export function Station({
         </p>
       )}
     </div>
+  );
+}
+
+function StartCalls({
+  cards,
+  onStart,
+}: {
+  cards: Card[];
+  onStart: () => void;
+}) {
+  // Read again with every new list, which comes at least once a minute.
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() =>
+      setCount(callable(cards, new Date()).length),
+    );
+    return () => clearTimeout(timer);
+  }, [cards]);
+  if (count === null) return null;
+  return count ? (
+    <button type="button" className={big} onClick={onStart}>
+      <Phone aria-hidden className="size-5" />
+      Start Next Call
+    </button>
+  ) : (
+    <p className="text-muted">
+      Next Call starts again in working hours: it is before 9, after 5 or the
+      weekend where these companies are.
+    </p>
   );
 }
 
@@ -365,7 +410,7 @@ function CallTask({
     <div className="grid gap-3">
       {why && <p className="break-words">{why}</p>}
       {phone ? (
-        <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className={big}>
+        <a href={telOf(phone)} className={big}>
           <Phone aria-hidden className="size-5" />
           <span className="tabular-nums">Call {phone}</span>
         </a>

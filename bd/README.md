@@ -130,6 +130,10 @@ recent news first, with its source. You change it, add the link of their page an
 one task at a time: copy the words, open their page, send, and say that you did. After an invitation it asks whether they
 accepted, and then has the next message ready. Replies, follow-ups and calls are in the same list.
 
+**Start Next Call** calls the people in that list one after another. It shows who is next and what to say, counts down
+from five and opens the dialler. After you hang up, one tap says how it went, saves it and starts the next call. It
+leaves out companies where it is not a weekday between 9 and 5. An iPhone may ask you to confirm each call.
+
 The app never reads LinkedIn or sends anything there. LinkedIn forbids both, so a person does it by hand.
 
 ## Web reader

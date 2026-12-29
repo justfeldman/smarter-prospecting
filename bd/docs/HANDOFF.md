@@ -36,6 +36,10 @@ Read this first, then `README.md`. Update this file at the end of every session.
 - **To do:** `/go`, the phone's first page: one task at a time, no map. The order is in `src/features/go/queue.ts`.
   Phones install it from `src/app/manifest.ts`. The preview starts there on a phone, and takes over what the same
   person did on another device (`pull` in `preview/saved.ts`).
+- **Next Call:** a full-screen run through the calls in To do, `src/features/go/next-call.tsx`. It counts down from five,
+  opens the phone's dialler, and the answer to "How did it go?" starts the next. A website is not told when a call ends
+  or whether somebody answered, so that tap has to stay. Only in working hours there (`hours.ts`). The iPhone app in
+  `../ios` has the same name and its own lists; it is a separate product.
 - **Hosting:** ready, not deployed. `Dockerfile`, `../render.yaml`, `/api/health`, the owner's link in the log, adding
   `prospects.db` on Team, and nightly copies (`platform/backup.ts`). See "Put one shared copy online" in the README.
 - **Instagram:** `/instagram`, a queue of accounts to look at. The rules are in `src/features/instagram/queue.ts`.

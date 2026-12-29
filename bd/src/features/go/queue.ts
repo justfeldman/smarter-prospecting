@@ -35,6 +35,7 @@ export function todosOf({
   fits,
   refused,
   hasName,
+  isOpen: isAwake,
   today,
 }: {
   /** Companies that answered and wait for us, longest first. */
@@ -48,6 +49,8 @@ export function todosOf({
   refused: (companyId: string) => boolean;
   /** Whether we know somebody there to ask for. */
   hasName: (companyId: string) => boolean;
+  /** Whether it is working hours there. */
+  isOpen: (company: Company) => boolean;
   today: string;
 }): Todo[] {
   const seen = new Set<string>();
@@ -114,7 +117,10 @@ export function todosOf({
             Number(hasName(b.id)) - Number(hasName(a.id)) ||
             fits[b.id].score! - fits[a.id].score!,
         );
-  for (const { id } of best.filter(isNew).slice(0, NEW_CALLS))
+  for (const { id } of best
+    .filter(isNew)
+    .toSorted((a, b) => Number(isAwake(b)) - Number(isAwake(a)))
+    .slice(0, NEW_CALLS))
     add(
       id,
       "call",

@@ -4,6 +4,8 @@ import { connection } from "next/server";
 import { Page } from "@/components/ui";
 import { store } from "@/data/store";
 import { startOfDay, today } from "@/data/today";
+import { mayCall, zoneOf } from "@/features/go/hours";
+import { openingOf } from "@/features/go/opening";
 import { todosOf } from "@/features/go/queue";
 import { type Card, Station } from "@/features/go/station";
 import { personAt } from "@/features/linkedin/pick";
@@ -33,6 +35,7 @@ export default async function GoPage({ searchParams }: PageProps<"/go">) {
   const list = (await saved.lists()).find(
     ({ name, isDaily, count }) => isDaily && name === day && count,
   );
+  const now = new Date();
   const todos = todosOf({
     waiting: centreOf(events, pipelines, "", new Date().toISOString()).waiting,
     messages,
@@ -42,13 +45,14 @@ export default async function GoPage({ searchParams }: PageProps<"/go">) {
     fits,
     refused: (id) => !!summaries[id]?.refusesEmail,
     hasName: (id) => !!summaries[id]?.hasDecisionMaker,
+    isOpen: (company) => mayCall(zoneOf(company), now),
     today: day,
   });
   const cards: Card[] = [];
   for (const todo of todos.slice(0, SHOWN)) {
     const record = await saved.record(todo.companyId);
     if (!record) continue;
-    const { company, contacts, linkedin, outreach } = record;
+    const { company, contacts, linkedin, outreach, sender } = record;
     const person = personAt(contacts);
     const isLinkedIn = ["invite", "message", "accepted"].includes(todo.task);
     cards.push({
@@ -61,6 +65,8 @@ export default async function GoPage({ searchParams }: PageProps<"/go">) {
       phone: person?.phone ?? company.phone,
       linkedin,
       history: outreach.slice(0, HISTORY),
+      zone: zoneOf(company),
+      opening: openingOf(company, person?.name ?? null, sender, outreach[0]),
     });
   }
   const start = startOfDay();
