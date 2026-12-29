@@ -5,7 +5,7 @@ import { store } from "@/data/store";
 import { startOfDay, today } from "@/data/today";
 import type { OutreachKind, Question, Stage } from "@/data/model";
 import { OUTREACH } from "@/features/outreach/plan";
-import { COUNTRY_KEYS } from "@/lib/countries";
+import { COUNTRY_KEYS, isCountry, openOrder } from "@/lib/countries";
 import {
   byCompany,
   CAMPAIGN,
@@ -24,6 +24,16 @@ import {
   type Reason,
   REASONS,
 } from "@/features/outreach/templates";
+import {
+  beginSignIn,
+  disconnectOutlook,
+  finishSignIn,
+  OutlookError,
+  type SignIn,
+} from "@/features/outreach/outlook";
+import { readExport } from "@/features/outreach/replies";
+import { checkOutlook, saveReplies } from "@/features/outreach/sync-replies";
+import { openRegion, runRound } from "@/features/learning/engine";
 import { startChecks, startResearch } from "@/features/research/runner";
 
 /** Adds companies to the daily list that Outbound works from. Returns how many were added. */
@@ -215,6 +225,7 @@ export async function connectEmail(
 
 export async function disconnectEmail() {
   await disconnect();
+  await disconnectOutlook();
   refresh();
 }
 
@@ -291,9 +302,86 @@ async function deliver(
 }
 
 function said(error: unknown): string {
-  if (error instanceof MailError) return error.message;
+  if (error instanceof MailError || error instanceof OutlookError)
+    return error.message;
   console.error(error);
   return "That did not work. Try again.";
+}
+
+/** Starts Microsoft's sign-in. The user finishes it on Microsoft's own page. */
+export async function connectOutlook(
+  clientId: string,
+): Promise<SignIn | { error: string }> {
+  try {
+    return await beginSignIn(String(clientId).trim());
+  } catch (error) {
+    return { error: said(error) };
+  }
+}
+
+/** Asks whether the user has finished there. */
+export async function finishOutlook(
+  clientId: string,
+  device: string,
+): Promise<{ done?: boolean; error?: string }> {
+  try {
+    const done = await finishSignIn(String(clientId).trim(), String(device));
+    if (done) refresh();
+    return { done };
+  } catch (error) {
+    return { error: said(error) };
+  }
+}
+
+export type Synced = { replies?: number; refusals?: number; error?: string };
+
+/** Looks in the connected Outlook inbox now. */
+export async function checkReplies(): Promise<Synced> {
+  try {
+    const result = await checkOutlook(await store());
+    refresh();
+    return result ?? { error: "Outlook is not connected." };
+  } catch (error) {
+    return { error: said(error) };
+  }
+}
+
+/** Takes answers from a file that Outlook exported. */
+export async function importReplies(csv: string): Promise<Synced> {
+  const messages = readExport(String(csv));
+  if (!messages)
+    return {
+      error: "This file has no columns for the sender and the subject.",
+    };
+  try {
+    const result = await saveReplies(await store(), messages);
+    refresh();
+    return result;
+  } catch (error) {
+    return { error: said(error) };
+  }
+}
+
+/** Turns the engine on or off, and sets its pace. */
+export async function saveGrowth(isOn: boolean, roundsPerDay: number) {
+  if (!Number.isInteger(roundsPerDay) || roundsPerDay < 1 || roundsPerDay > 24)
+    throw new Error("1 to 24 rounds a day");
+  await (await store()).saveGrowth({ isOn: isOn === true, roundsPerDay });
+  refresh();
+}
+
+/** Opens a region in the background. It can take a few minutes. */
+export async function startRegion(country: string, region: string) {
+  if (!isCountry(country) || !openOrder(country).includes(region))
+    throw new Error("Unknown region");
+  void openRegion(country, region).catch(console.error);
+  refresh();
+}
+
+/** Starts a round in the background. */
+export async function startRound() {
+  void runRound().catch(console.error);
+  refresh();
 }
 
 /** Fills the campaign's list with the best companies of each country. Sends nothing. */

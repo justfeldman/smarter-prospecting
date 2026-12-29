@@ -4,6 +4,8 @@ export async function register() {
   // Finish reading that was waiting when the app was last closed.
   const { startChecks, startResearch } =
     await import("@/features/research/runner");
-  startResearch();
-  startChecks();
+  void startResearch();
+  void startChecks();
+  const { startEngine } = await import("@/features/learning/engine");
+  startEngine();
 }

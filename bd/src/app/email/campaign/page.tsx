@@ -6,7 +6,9 @@ import type { Stage } from "@/data/model";
 import { store } from "@/data/store";
 import { startOfDay, today } from "@/data/today";
 import { BatchSender, BuildCampaign } from "@/features/outreach/batch-sender";
+import { likeliestFirst, outcomes } from "@/features/learning/learn";
 import {
+  AI_PICKS,
   batchFor,
   byCompany,
   CAMPAIGN,
@@ -34,8 +36,24 @@ export default async function CampaignPage() {
         <BuildCampaign />
       </Page>
     );
-  const companies = (await saved.list(list.id))?.companies ?? [];
+  const picks = (await saved.lists()).find(({ name }) => name === AI_PICKS);
+  // What the engine found joins after the first 1,000, unless answers say who is likelier.
+  const members = new Map(
+    [
+      ...((await saved.list(list.id))?.companies ?? []),
+      ...((picks && (await saved.list(picks.id))?.companies) ?? []),
+    ].map((company) => [company.id, company]),
+  );
   const pipelines = await saved.pipelines();
+  const companies = likeliestFirst(
+    [...members.values()],
+    outcomes(
+      await saved.savedCompanies(),
+      await saved.allTouches(),
+      pipelines,
+      new Date().toISOString(),
+    ),
+  );
   const sender = await saved.sender();
   const connected = await connectedAddress();
   const sentToday = (await saved.emailedSince(startOfDay())).length;
@@ -44,7 +62,7 @@ export default async function CampaignPage() {
   const tried = companies.filter(({ id }) => pipelines[id]?.tries).length;
   const answered = count("replied", "meeting", "client");
   const figures = [
-    ["On the list", companies.length],
+    ["In the campaign", companies.length],
     ["Not written to yet", companies.length - tried - answered],
     ["Waiting for an answer", count("contacted")],
     ["Replied", answered],

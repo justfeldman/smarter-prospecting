@@ -9,6 +9,8 @@ import type { Segment } from "../lib/segments.ts";
 export const DAILY_TARGET = 100;
 /** How many of those get a personal pitch. */
 export const TOP_TARGET = 10;
+/** How often the engine looks for new companies, until somebody changes it. */
+export const ROUNDS_PER_DAY = 4;
 
 /** One business, as Overture Maps lists it. */
 export type Company = {
@@ -125,6 +127,36 @@ export type Sender = {
   business: string;
   /** The law wants a mailing address in every marketing email. */
   address: string;
+};
+
+/** One thing that passed between a company and us, without its words. */
+export type Touch = { companyId: string; at: string; kind: OutreachKind };
+
+/** A part of a country whose businesses are in the database. */
+export type Region = {
+  country: Country;
+  region: string;
+  businesses: number;
+  readAt: string;
+};
+
+/** Whether the engine runs by itself, and how often. */
+export type Growth = { isOn: boolean; roundsPerDay: number };
+
+/** One round of the engine: where it looked, why, and what came of it. */
+export type Round = {
+  at: string;
+  country: Country;
+  region: string;
+  segment: Segment;
+  reason: string;
+  /** It went where we knew least, instead of where it went best. */
+  isNewGround: boolean;
+  sites: number;
+  strong: number;
+  people: number;
+  picked: number;
+  problem: string | null;
 };
 
 export type Priority = "high" | "medium" | "low";

@@ -14,9 +14,16 @@ import NotFoundPage from "@/app/not-found";
 import OutboundPage from "@/app/outbound/page";
 import CampaignPage from "@/app/email/campaign/page";
 import ClientsPage from "@/app/clients/page";
+import AiPage from "@/app/ai/page";
 import { MainNav } from "@/components/main-nav";
 import type { Listing } from "@/data/directory";
-import { type Country, isCountry } from "@/lib/countries";
+import {
+  COUNTRIES,
+  type Country,
+  isCountry,
+  regionName,
+} from "@/lib/countries";
+import { AI_PICKS } from "@/features/outreach/campaign";
 import { callListCsv } from "@/features/companies/csv";
 import { onRender, type PageFunction, path, readHash, search } from "./router";
 import { load, save, type SaveState } from "./saved";
@@ -46,10 +53,13 @@ async function read(file: string, onBytes: (bytes: number) => void) {
 }
 
 type Snapshot = {
-  readAt: Partial<Record<Country, string>>;
+  /** Country, moment and how many businesses, in the order of the file. */
+  readings: [Country, string, number][];
+  picks: string[];
   checks: [string, string, string | null, string | null, string | null][];
   research: [string, string, string | null, string | null, string | null][];
   contacts: (string | number | null)[][];
+  rounds: (string | number | null)[][];
 };
 
 async function start() {
@@ -66,9 +76,10 @@ async function start() {
   const listings = values.map(
     (row) => Object.fromEntries(columns.map((c, i) => [c, row[i]])) as Listing,
   );
-  for (const [country, at] of Object.entries(snapshot.readAt))
+  let from = 0;
+  for (const [, at, count] of snapshot.readings)
     store().replaceDirectory(
-      listings.filter((listing) => listing.country === country),
+      listings.slice(from, (from += count)),
       new Date(at),
     );
   // The snapshot's rows are the app's own, so they go straight into its tables.
@@ -87,7 +98,14 @@ async function start() {
     "INSERT INTO contacts (company_id, name, title, email, source_url, is_edited) VALUES (?, ?, ?, ?, ?, 0)",
     snapshot.contacts,
   );
+  insert(
+    "INSERT INTO growth_rounds VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    snapshot.rounds,
+  );
   await load(showSaveState);
+  // After the user's own lists, whose numbers must not change.
+  if (snapshot.picks.length)
+    store().addToList(store().createList(AI_PICKS), snapshot.picks);
 
   answerRequests();
   onRender(draw, save);
@@ -124,17 +142,31 @@ function answerRequests() {
     const link = (event.target as Element).closest?.('a[href$="/csv"]');
     if (!link) return;
     event.preventDefault();
-    const id = link.getAttribute("href")!.split("/")[2];
-    const { list, companies } = store().list(id)!;
+    const [, kind, id] = link.getAttribute("href")!.split("/");
+    const { name, companies } = kind === "regions" ? regionOf(id) : listOf(id);
     const downloads = await window.claude?.use("downloads");
     await downloads
       ?.save({
-        filename: `${list.name}.csv`,
+        filename: `${name}.csv`,
         data: callListCsv(companies, store().summaries(), store().fits()),
       })
       .catch(() => {});
   });
 }
+
+const listOf = (id: string) => {
+  const { list, companies } = store().list(id)!;
+  return { name: list.name, companies };
+};
+const regionOf = (id: string) => {
+  const [country, region] = id.split("-") as [Country, string];
+  return {
+    name: `${regionName(country, region)}, ${COUNTRIES[country].label}`,
+    companies: store()
+      .companies(country)
+      .filter(({ province }) => province === region),
+  };
+};
 
 const PAGES: [RegExp, PageFunction][] = [
   [/^\/$/, MapPage as PageFunction],
@@ -147,6 +179,7 @@ const PAGES: [RegExp, PageFunction][] = [
   [/^\/lists\/(?<id>\d+)$/, ListPage as unknown as PageFunction],
   [/^\/email\/campaign$/, CampaignPage as PageFunction],
   [/^\/clients$/, ClientsPage as PageFunction],
+  [/^\/ai$/, AiPage as PageFunction],
 ];
 
 async function draw() {

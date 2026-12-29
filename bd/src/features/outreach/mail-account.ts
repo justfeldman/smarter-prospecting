@@ -5,6 +5,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createTransport } from "nodemailer";
+import { OutlookError, outlookAddress, sendWithOutlook } from "./outlook.ts";
 import type { Draft } from "./templates.ts";
 
 type Account = { address: string; password: string };
@@ -25,7 +26,7 @@ async function read(): Promise<Account | null> {
 
 /** The address that is connected, never the password. */
 export const connectedAddress = async (): Promise<string | null> =>
-  (await read())?.address ?? null;
+  (await outlookAddress()) ?? (await read())?.address ?? null;
 
 const open = ({ address, password }: Account) =>
   createTransport({
@@ -70,12 +71,18 @@ export async function connect(
 
 export const disconnect = () => rm(file(), { force: true });
 
-/** Sends one message to one person. */
+/** Sends one message to one person, through Outlook when that is connected. */
 export async function sendMail(
   to: string,
   { subject, body }: Draft,
   name: string,
 ): Promise<void> {
+  if (await outlookAddress())
+    return sendWithOutlook(to, { subject, body }).catch((error) => {
+      throw error instanceof OutlookError
+        ? new MailError(error.message)
+        : error;
+    });
   const account = await read();
   if (!account) throw new MailError("No email account is connected.");
   try {

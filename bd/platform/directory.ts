@@ -1,5 +1,6 @@
 /** The public directory, and how a business in it becomes a company of ours. */
-import { siteOf, type Listing } from "../src/data/directory.ts";
+import type { Listing } from "../src/data/directory.ts";
+import { siteOf } from "../src/lib/sites.ts";
 import type { Db } from "./db.ts";
 
 /** The source of the identifier that joins a company to its place on the map. */

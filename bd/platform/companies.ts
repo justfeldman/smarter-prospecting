@@ -1,4 +1,4 @@
-import { siteOf } from "../src/data/directory.ts";
+import { siteOf } from "../src/lib/sites.ts";
 import { assignments, record } from "./activities.ts";
 import { listContacts } from "./contacts.ts";
 import { type Database, type Db, transaction } from "./db.ts";

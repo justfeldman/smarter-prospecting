@@ -17,6 +17,7 @@ Picking up the work? Start with `docs/HANDOFF.md`. The database behind every pag
 | Outbound | What are we doing about it? Today's 100, in six stages | Built |
 | Email | Four templates, a test to yourself, and the campaign to the first 1,000 | Built |
 | Clients | Who are we in touch with, and what comes next? | Built |
+| AI | What works, where does the engine look next, and what did it find? | Built |
 
 ## How fit is scored
 
@@ -78,3 +79,24 @@ so it stays in `data/email-account.json` on this computer; a backup of `data` co
 `npm run check` runs lint, types and tests, which use fictional companies.
 
 `preview/` builds the same app as a page to click through without installing anything.
+
+## The engine
+
+The AI tab grows the database by itself. Turn it on there and leave the app running. A round learns from the
+answers and the websites so far, chooses an area, opens it when it is new, reads up to 200 websites and passes the
+best companies to the campaign. Every fourth round goes where we know least. It never sends an email.
+
+Canada and Australia are read whole. The United States is opened state by state, California first.
+
+## Outlook
+
+Replies log themselves when Outlook is connected on the Email page. Microsoft wants the app registered once:
+
+1. Go to [entra.microsoft.com](https://entra.microsoft.com), App registrations, New registration.
+2. Name it, and allow accounts in any organization and personal Microsoft accounts.
+3. Under Authentication, turn on "Allow public client flows".
+4. Under API permissions, add the delegated Microsoft Graph permissions `User.Read`, `Mail.Read` and `Mail.Send`.
+5. Copy the application (client) ID to the Email page. It is not a password.
+
+Use the mailbox of your own business, not one that an employer owns. Without a registration, export the inbox from
+Outlook as a CSV file and choose it on the same page.

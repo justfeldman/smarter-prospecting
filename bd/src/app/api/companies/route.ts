@@ -1,9 +1,9 @@
 import type { Company } from "@/data/model";
 import { fetchDirectory } from "@/data/directory";
 import { store } from "@/data/store";
-import { type Country, isCountry } from "@/lib/countries";
+import { type Country, isCountry, openOrder } from "@/lib/countries";
 
-export type CompaniesResponse = { companies: Company[]; readAt: string };
+export type CompaniesResponse = { companies: Company[]; readAt: string | null };
 
 const MONTH = 30 * 24 * 60 * 60 * 1000;
 const reading = new Map<Country, Promise<void>>();
@@ -14,7 +14,11 @@ export async function GET(request: Request) {
     return Response.json({ error: "unknown_country" }, { status: 400 });
   const saved = await store();
   const readAt = await saved.readAt(country);
-  if (!readAt || Date.now() - Date.parse(readAt) > MONTH) {
+  // A country that is opened region by region is read by the engine.
+  if (
+    !openOrder(country).length &&
+    (!readAt || Date.now() - Date.parse(readAt) > MONTH)
+  ) {
     // Two open tabs share one download.
     if (!reading.has(country))
       reading.set(

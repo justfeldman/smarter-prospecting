@@ -5,6 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { COUNTRIES, type Country } from "../lib/countries.ts";
+import { siteOf } from "../lib/sites.ts";
 import { CATEGORIES, type Segment, segmentOf } from "../lib/segments.ts";
 
 const BUCKET = "https://overturemaps-us-west-2.s3.amazonaws.com";
@@ -47,7 +48,11 @@ export type Listing = {
   lat: number;
 };
 
-export async function fetchDirectory(country: Country): Promise<Listing[]> {
+/** `region` keeps only the businesses whose main place is there. Chains are still counted whole. */
+export async function fetchDirectory(
+  country: Country,
+  region?: string,
+): Promise<Listing[]> {
   const [west, south, east, north] = COUNTRIES[country].box;
   const files = await newestFiles();
   const { DuckDBInstance } = await import("@duckdb/node-api");
@@ -84,7 +89,7 @@ export async function fetchDirectory(country: Country): Promise<Listing[]> {
           }) as Place,
       ),
       country,
-    );
+    ).filter(({ province }) => !region || province === region);
     if (!listings.length) throw new Error("The business directory was empty");
     return listings;
   } finally {
@@ -114,10 +119,6 @@ async function newestFiles(): Promise<string[]> {
     .filter((file) => file.endsWith(".parquet"))
     .map((file) => `${BUCKET}/${file}`);
 }
-
-/** Sites many businesses share. A page there is not a business's own website. */
-const SHARED =
-  /(^|\.)(facebook|instagram|twitter|x|tiktok|youtube|linkedin|pinterest|linktr|linkin|beacons|bit|goo|google|yelp|yp|pagesjaunes|yellowpages|hotfrog|canpages|cylex|vagaro|fresha|booksy|squareup|gorendezvous|janeapp|mindbodyonline|setmore|calendly|etsy|amazon|ebay|wa|t|tripadvisor|canada411|kijiji|groupon|truelocal|localsearch|womo|wordofmouth|startlocal|aussieweb|oneflare|hipages|gumtree|whereis|timely|gettimely|kitomba|shortcuts|bookwell|classpass|hotdoc|healthengine|yalwa|localize123|momence|wellnessliving|clubworx|glofox|phorest|eventbrite|depop|tinyurl|beautisoftware|acuityscheduling|auspost|makeonlinebooking|jotform|vigyr|gymcatch|thelott|bookeo|naturaltherapypages|westfield|stockland|apple|myaccount\.clubfit)\.(com|com\.au|net\.au|ca|ee|co|ly|gl|bio|me|to|app|canada-advisor\.ca)$|(^|\.)(g\.page|bio\.site|msha\.ke|forms\.gle|mndbdy\.ly)$/;
 
 /** One business per website: a chain's shops share one. */
 export function groupPlaces(
@@ -177,22 +178,6 @@ export function groupPlaces(
   });
 }
 
-/** What identifies a website: quillmont.example for shop.quillmont.example/en. */
-export function siteOf(website: string | null): string | null {
-  const host = /^(?:https?:\/\/)?([^/?#]+)/i.exec(website ?? "")?.[1];
-  const site = host
-    ?.toLowerCase()
-    .replace(
-      /^(www|stores?|shop|locations?|en|fr|m)\.(?!(com|net)\.au$)(?=[^.]+\.)/,
-      "",
-    );
-  return site &&
-    /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(site) &&
-    !SHARED.test(site)
-    ? site
-    : null;
-}
-
 function mostCommon(names: string[]): string {
   const counts = new Map<string, number>();
   for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
@@ -202,7 +187,8 @@ function mostCommon(names: string[]): string {
 }
 
 const text = (value: string | null) =>
-  value?.replace(/\s+/g, " ").trim() || null;
+  // The source has a few hidden control characters, which a database refuses.
+  value?.replace(/[\s\p{Cc}]+/gu, " ").trim() || null;
 
 const readable = (category: string) =>
   category[0].toUpperCase() + category.slice(1).replaceAll("_", " ");

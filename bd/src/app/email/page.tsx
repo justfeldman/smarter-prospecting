@@ -6,6 +6,9 @@ import { store } from "@/data/store";
 import { today } from "@/data/today";
 import { EmailAccount, SenderForm } from "@/features/outreach/account-form";
 import { TestEmail } from "@/features/outreach/composer";
+import { ConnectOutlook, Replies } from "@/features/outreach/outlook-form";
+import { outlookAddress } from "@/features/outreach/outlook";
+import { OWN_PASSWORD } from "@/lib/environment";
 import { connectedAddress } from "@/features/outreach/mail-account";
 import { DueList } from "@/features/outreach/due-list";
 
@@ -29,6 +32,14 @@ export default async function EmailPage() {
       <div className="grid gap-6">
         <Section title="Your email account">
           <EmailAccount connected={connected} />
+          {!connected && OWN_PASSWORD && (
+            <div className="mt-6 border-t border-line pt-4">
+              <ConnectOutlook />
+            </div>
+          )}
+        </Section>
+        <Section title="Replies">
+          <Replies outlook={!!(await outlookAddress())} />
         </Section>
         <Section title="About you">
           <SenderForm sender={sender} />

@@ -14,8 +14,14 @@ import { isDue, MAX_TRIES } from "./plan.ts";
 import { type Draft, TEMPLATES, writeDraft } from "./templates.ts";
 
 export const CAMPAIGN = "First 1,000";
+/** Companies that the engine finds later join the campaign through this list. */
+export const AI_PICKS = "AI picks";
 /** More for Australia, where the product is sold in person first. */
-export const MIX: Record<Country, number> = { AU: 600, CA: 400 };
+export const MIX: Record<Country, number> = {
+  AU: 600,
+  CA: 400,
+  US: 0,
+};
 /** A new sender that sends more than this looks like spam to mail providers. */
 export const EMAILS_PER_DAY = 50;
 

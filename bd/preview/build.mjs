@@ -16,17 +16,19 @@ const COLUMNS =
   "id name country segment activity locations phone website email address city province lng lat".split(
     " ",
   );
-const readAt = Object.fromEntries(
-  db
-    .prepare("SELECT country, max(seen_at) AS at FROM companies GROUP BY 1")
-    .all()
-    .map(({ country, at }) => [country, at]),
-);
+// A country can have several readings: one for each region that was opened.
+const readings = db
+  .prepare(
+    `WITH all_readings AS (SELECT country, seen_at AS at, count(*) AS n FROM companies GROUP BY 1, 2)
+     SELECT * FROM all_readings r WHERE country = 'US'
+       OR at = (SELECT max(at) FROM all_readings WHERE country = r.country) ORDER BY 1, 2`,
+  )
+  .all();
 const latest = db.prepare(
   `SELECT ${COLUMNS} FROM companies WHERE country = ? AND seen_at = ?`,
 );
-const companies = Object.entries(readAt)
-  .flatMap((reading) => latest.all(...reading))
+const companies = readings
+  .flatMap(({ country, at }) => latest.all(country, at))
   .map((c) => ({ ...c, lng: +c.lng.toFixed(5), lat: +c.lat.toFixed(5) }));
 writeFileSync(
   `${out}/companies.json`,
@@ -40,9 +42,17 @@ const rows = (sql) =>
 writeFileSync(
   `${out}/snapshot.json`,
   JSON.stringify({
-    readAt,
+    readings: readings.map(({ country, at, n }) => [country, at, n]),
     checks: rows("SELECT * FROM checks WHERE status <> 'queued'"),
     research: rows("SELECT * FROM research WHERE status <> 'queued'"),
+    rounds: db
+      .prepare("SELECT 1 FROM sqlite_master WHERE name = 'growth_rounds'")
+      .get()
+      ? rows("SELECT * FROM growth_rounds")
+      : [],
+    picks: rows(
+      "SELECT company_id FROM list_companies JOIN lists ON id = list_id WHERE name = 'AI picks' ORDER BY list_companies.rowid",
+    ).flat(),
     contacts: rows(
       "SELECT company_id, name, title, email, source_url FROM contacts WHERE is_edited = 0 AND is_removed = 0 ORDER BY id",
     ),
@@ -59,7 +69,11 @@ const ALIASES = {
   "node:sqlite": shim("sqlite.ts"),
   "@/data/store": `${here}/store.ts`,
   "@/features/research/runner": shim("runner.ts"),
+  "@/features/learning/engine": shim("engine.ts"),
   "@/features/outreach/mail-account": shim("mail-account.ts"),
+  "@/features/outreach/outlook": shim("outlook.ts"),
+  "./outlook": shim("outlook.ts"),
+  "./outlook.ts": shim("outlook.ts"),
   "@/lib/environment": shim("environment.ts"),
 };
 const MAP_FILES = [

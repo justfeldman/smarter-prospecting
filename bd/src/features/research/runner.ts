@@ -26,9 +26,9 @@ function websiteOf(company: Company): string {
   return company.website;
 }
 
-/** Full readings of the companies picked for outreach. Safe to call at any time. */
-export function startResearch(): void {
-  start(FULL, 6, {
+/** Full readings of the companies picked for outreach. Safe to call at any time; ends when the queue is empty. */
+export function startResearch(): Promise<void> {
+  return start(FULL, 6, {
     job: websiteResearcher,
     save: (store, id, findings) => store.saveFindings(id, findings, new Date()),
     fail: (store, id, reason) => store.saveUnavailable(id, reason, new Date()),
@@ -36,8 +36,8 @@ export function startResearch(): void {
 }
 
 /** Home pages only, for scoring. Each company is a different site, so many can be read at once. */
-export function startChecks(): void {
-  start(CHECK, 16, {
+export function startChecks(): Promise<void> {
+  return start(CHECK, 16, {
     job: websiteChecker,
     save: (store, id, evidence) =>
       store.saveCheck(id, { evidence }, new Date()),
@@ -51,20 +51,26 @@ type Work<T> = {
   fail: (store: Store, id: string, reason: string) => Promise<void>;
 };
 
-const shared = globalThis as { runs?: Map<Method, { again: boolean }> };
+const shared = globalThis as {
+  runs?: Map<Method, { again: boolean; done: Promise<void> }>;
+};
 
 /** Works through a queue in the background, once at a time. */
-function start<T>(method: Method, atOnce: number, work: Work<T>): void {
+function start<T>(
+  method: Method,
+  atOnce: number,
+  work: Work<T>,
+): Promise<void> {
   const runs = (shared.runs ??= new Map());
   const running = runs.get(method);
   if (running) {
     // Something may join the queue as the last worker stops.
     running.again = true;
-    return;
+    return running.done;
   }
-  const state = { again: true };
+  const state = { again: true, done: Promise.resolve() };
   runs.set(method, state);
-  void (async () => {
+  state.done = (async () => {
     try {
       const store = await localStore();
       while (state.again) {
@@ -79,6 +85,7 @@ function start<T>(method: Method, atOnce: number, work: Work<T>): void {
       runs.delete(method);
     }
   })();
+  return state.done;
 }
 
 async function run<T>(
@@ -114,8 +121,16 @@ async function run<T>(
               : "The site could not be understood",
         };
       }
-      if ("result" in found) await save(store, id, found.result);
-      else await fail(store, id, found.reason);
+      if ("result" in found)
+        try {
+          await save(store, id, found.result);
+          continue;
+        } catch (error) {
+          // One odd site must not stop the rest.
+          console.error(error);
+          found = { reason: "The site could not be understood" };
+        }
+      await fail(store, id, found.reason);
     }
   };
   await Promise.all(Array.from({ length: atOnce }, worker));

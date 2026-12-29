@@ -11,6 +11,8 @@ type CountryRules = {
   phoneView: readonly [number, number, number, number];
   /** Keeps ids apart when one website serves two countries. Canada was first and has none. */
   idPrefix: string;
+  /** Too large to read at once: its regions are opened one by one, these first, then the rest. */
+  openFirst?: readonly string[];
   /** Writes a number, given as digits and perhaps a plus, or null when it is not one of theirs. */
   phone: (digits: string) => string | null;
 };
@@ -38,8 +40,7 @@ export const COUNTRIES = {
     view: [-133, 42, -51, 57],
     phoneView: [-84, 41.7, -71, 47.2],
     idPrefix: "",
-    phone: (digits) =>
-      /^\+?1?(\d{3})(\d{3})(\d{4})$/.exec(digits)?.slice(1).join("-") ?? null,
+    phone: northAmericanPhone,
   },
   AU: {
     label: "Australia",
@@ -60,14 +61,89 @@ export const COUNTRIES = {
     idPrefix: "AU:",
     phone: australianPhone,
   },
+  US: {
+    label: "United States",
+    region: "State",
+    regions: {
+      AL: "Alabama",
+      AK: "Alaska",
+      AZ: "Arizona",
+      AR: "Arkansas",
+      CA: "California",
+      CO: "Colorado",
+      CT: "Connecticut",
+      DE: "Delaware",
+      DC: "District of Columbia",
+      FL: "Florida",
+      GA: "Georgia",
+      HI: "Hawaii",
+      ID: "Idaho",
+      IL: "Illinois",
+      IN: "Indiana",
+      IA: "Iowa",
+      KS: "Kansas",
+      KY: "Kentucky",
+      LA: "Louisiana",
+      ME: "Maine",
+      MD: "Maryland",
+      MA: "Massachusetts",
+      MI: "Michigan",
+      MN: "Minnesota",
+      MS: "Mississippi",
+      MO: "Missouri",
+      MT: "Montana",
+      NE: "Nebraska",
+      NV: "Nevada",
+      NH: "New Hampshire",
+      NJ: "New Jersey",
+      NM: "New Mexico",
+      NY: "New York",
+      NC: "North Carolina",
+      ND: "North Dakota",
+      OH: "Ohio",
+      OK: "Oklahoma",
+      OR: "Oregon",
+      PA: "Pennsylvania",
+      RI: "Rhode Island",
+      SC: "South Carolina",
+      SD: "South Dakota",
+      TN: "Tennessee",
+      TX: "Texas",
+      UT: "Utah",
+      VT: "Vermont",
+      VA: "Virginia",
+      WA: "Washington",
+      WV: "West Virginia",
+      WI: "Wisconsin",
+      WY: "Wyoming",
+    },
+    box: [-179.9, 18, -66, 72],
+    view: [-125, 24, -66, 50],
+    phoneView: [-125, 32, -113, 43],
+    idPrefix: "US:",
+    // By how many businesses of our kinds they have. California is also awake in Sydney's morning.
+    openFirst: ["CA", "FL", "TX", "NY", "IL", "GA", "PA", "NC", "OH", "NJ"],
+    phone: northAmericanPhone,
+  },
 } as const satisfies Record<string, CountryRules>;
 
 export type Country = keyof typeof COUNTRIES;
 export const COUNTRY_KEYS = Object.keys(COUNTRIES) as Country[];
 export const isCountry = (value: unknown): value is Country =>
   typeof value === "string" && value in COUNTRIES;
+/** Regions of a country that is opened piece by piece, in the order to open them. */
+export function openOrder(country: Country): string[] {
+  const { regions, openFirst }: CountryRules = COUNTRIES[country];
+  return openFirst ? [...new Set([...openFirst, ...Object.keys(regions)])] : [];
+}
 export const regionName = (country: Country, code: string | null) =>
   (COUNTRIES[country].regions as Record<string, string>)[code ?? ""] ?? "";
+
+function northAmericanPhone(digits: string): string | null {
+  return (
+    /^\+?1?(\d{3})(\d{3})(\d{4})$/.exec(digits)?.slice(1).join("-") ?? null
+  );
+}
 
 /** With the country's code, because we call from abroad. 13, 1300 and 1800 numbers have none. */
 function australianPhone(digits: string): string | null {

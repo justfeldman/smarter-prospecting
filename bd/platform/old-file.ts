@@ -98,4 +98,16 @@ export const MIGRATIONS = [
         name TEXT NOT NULL, email TEXT NOT NULL, business TEXT NOT NULL, address TEXT NOT NULL
       ) STRICT;
   `,
+  // 6: the engine that opens new areas.
+  `
+      CREATE TABLE growth_settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1), is_on INTEGER NOT NULL,
+        rounds_per_day INTEGER NOT NULL
+      ) STRICT;
+      CREATE TABLE growth_rounds (
+        at TEXT PRIMARY KEY, country TEXT NOT NULL, region TEXT NOT NULL, segment TEXT NOT NULL,
+        reason TEXT NOT NULL, is_new_ground INTEGER NOT NULL, sites INTEGER NOT NULL,
+        strong INTEGER NOT NULL, people INTEGER NOT NULL, picked INTEGER NOT NULL, problem TEXT
+      ) STRICT;
+  `,
 ];

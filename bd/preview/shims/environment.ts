@@ -35,7 +35,7 @@ export const MAP_STYLE: StyleSpecification = {
         "fill-color": [
           "match",
           ["get", "c"],
-          ["CA", "AU"],
+          ["CA", "AU", "US"],
           "#f7f8f6",
           "#e9edeb",
         ],

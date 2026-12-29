@@ -34,7 +34,7 @@ import {
 } from "../features/outreach/plan.ts";
 import type { Reason } from "../features/outreach/templates.ts";
 import { STAGES } from "../features/pipeline/stages.ts";
-import type { Country } from "../lib/countries.ts";
+import { type Country, openOrder } from "../lib/countries.ts";
 import { SEGMENTS } from "../lib/segments.ts";
 import type { Listing } from "./directory.ts";
 import {
@@ -44,9 +44,14 @@ import {
   type CompanyRecord,
   type Contact,
   DAILY_TARGET,
+  ROUNDS_PER_DAY,
   type Evidence,
   type EvidenceKind,
   type Findings,
+  type Growth,
+  type Region,
+  type Round,
+  type Touch,
   type FitSummary,
   type HistoryItem,
   type OutreachItem,
@@ -150,11 +155,14 @@ export class Store {
     const known = saved.get(country);
     if (known?.at === at) return known.all;
     const { rows } = await this.db.query<Company>(
-      `SELECT id, ${COMPANY} FROM directory_listings
-       WHERE country = $1
-         AND seen_at = (SELECT max(seen_at) FROM directory_listings WHERE country = $1)
+      `WITH l AS (SELECT *, CASE WHEN $2 THEN coalesce(province, '') END AS part
+         FROM directory_listings WHERE country = $1)
+       SELECT id, ${COMPANY} FROM l
+       JOIN (SELECT part, max(seen_at) AS at FROM l GROUP BY part) latest
+         ON latest.part IS NOT DISTINCT FROM l.part AND latest.at = l.seen_at
        ORDER BY created_at, id`,
-      [country],
+      // A country that is opened region by region has a reading for each.
+      [country, openOrder(country).length > 0],
     );
     directories.set(this.db, saved.set(country, { at, all: rows }));
     return rows;
@@ -705,6 +713,72 @@ export class Store {
       moment,
     );
     return rows.map(({ id }) => id);
+  }
+
+  /** Everything that passed between companies and us, oldest first. */
+  allTouches(): Promise<Touch[]> {
+    return this.rows<Touch>(
+      `SELECT c.map_id AS "companyId", a.occurred_at AS at, a.type AS kind
+       FROM activities a JOIN ${COMPANIES} c ON c.id = a.company_id
+       WHERE a.organization_id = $1 AND a.type IN ('email', 'call', 'reply', 'meeting')
+       ORDER BY a.occurred_at, a.created_at`,
+    );
+  }
+
+  /** The regions whose businesses are here. */
+  async regions(): Promise<Region[]> {
+    const { rows } = await this.db.query<Region>(
+      `SELECT country, province AS region, count(*)::int AS businesses, max(seen_at) AS "readAt"
+       FROM directory_listings WHERE province IS NOT NULL
+       GROUP BY country, province ORDER BY country, province`,
+    );
+    return rows;
+  }
+
+  async growth(): Promise<Growth> {
+    const [row] = await this.rows<Growth>(
+      `SELECT is_on AS "isOn", rounds_per_day AS "roundsPerDay" FROM growth_settings
+       WHERE organization_id = $1`,
+    );
+    return row ?? { isOn: false, roundsPerDay: ROUNDS_PER_DAY };
+  }
+
+  async saveGrowth({ isOn, roundsPerDay }: Growth): Promise<void> {
+    await this.rows(
+      `INSERT INTO growth_settings (organization_id, is_on, rounds_per_day)
+       VALUES ($1, $2, $3) ON CONFLICT (organization_id) DO UPDATE SET
+         is_on = excluded.is_on, rounds_per_day = excluded.rounds_per_day, updated_at = now()`,
+      isOn,
+      roundsPerDay,
+    );
+  }
+
+  /** What the engine did, newest first. */
+  rounds(): Promise<Round[]> {
+    return this.rows<Round>(
+      `SELECT finished_at AS at, country, region, segment, reason,
+         is_new_ground AS "isNewGround", sites, strong, people, picked, problem
+       FROM growth_rounds WHERE organization_id = $1 ORDER BY finished_at DESC, id`,
+    );
+  }
+
+  async saveRound(r: Round): Promise<void> {
+    await this.rows(
+      `INSERT INTO growth_rounds (organization_id, finished_at, country, region, segment, reason,
+         is_new_ground, sites, strong, people, picked, problem)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      r.at,
+      r.country,
+      r.region,
+      r.segment,
+      r.reason,
+      r.isNewGround,
+      r.sites,
+      r.strong,
+      r.people,
+      r.picked,
+      r.problem,
+    );
   }
 
   async sender(): Promise<Sender | null> {

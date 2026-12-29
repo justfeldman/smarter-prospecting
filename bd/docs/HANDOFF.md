@@ -19,6 +19,8 @@ Read this first, then `README.md`. Update this file at the end of every session.
   list, prepares each day's emails and sends them one by one after one approval.
 - **Clients:** `/clients` shows clients, meetings, replies and everyone who has not answered, with the
   person and the next step.
+- **AI:** `/ai` shows what works in our outreach and which companies fit, and runs the engine. See "The engine".
+- **Replies:** read from a connected Outlook inbox, or from a CSV file that Outlook exported.
 - **Status:** nine statuses and a follow-up date for each company.
 - **Dashboard:** for each country, counts by type, priority and status, and follow-ups due.
 - **Research:** reads up to 6 pages of a company's website for contacts, news and refusals of email.
@@ -30,7 +32,7 @@ Read this first, then `README.md`. Update this file at the end of every session.
 
 ## Not built yet
 
-Reading replies from the mailbox, an owner for each relationship, the industry map (`INDUSTRY-MAP.md`), reading ads or posts by machine,
+Reading replies from a Gmail inbox, an owner for each relationship, the industry map (`INDUSTRY-MAP.md`), reading ads or posts by machine,
 sign-in and hosting. In the platform: opportunities, engagements, projects, automation systems and
 campaigns are tables only.
 
@@ -51,9 +53,31 @@ database's; "replied" and "meeting" show as "Contacted" because the card has no 
 `src/lib/countries.ts` holds what differs: states, the area to read, phone numbers and the map's
 view. Each country's directory is read by itself, the first time somebody picks it, and monthly after
 that. To add a country, add it there, look for directory sites to add to `SHARED` in
-`src/data/directory.ts` (many names on one website), and add its outlines to `preview/map-data`.
+`src/lib/sites.ts` (many names on one website), and add its outlines to `preview/map-data`.
 Lists, contacts and Outbound hold companies from every country. A website that serves two countries
 is two companies. The column `province` also holds states.
+
+The United States is too large to read at once. It has `openFirst` in `countries.ts`, so its states are opened
+one by one by the engine or on the AI tab, and each has its own reading. The whole country is still
+downloaded each time, so that a chain's locations are counted in every state.
+
+## The engine
+
+`src/features/learning/` closes the loop between outreach and research.
+
+- `learn.ts` is counting, without a server or a model: outcomes of our contacts, trends, the ranking of areas and
+  the choice of websites. An area is a type of business in a region.
+- `engine.ts` runs a round: learn, decide, open the region, read 200 websites, research the strong fits, and put
+  the best on the list `AI picks`, which the campaign sends after the first 1,000. `instrumentation.ts` starts it with
+  the app, and it looks every five minutes whether a round is due.
+- A group is only called better or worse with 30 companies on each side and ranges that do not overlap.
+  Otherwise it says that it is too early. A contact counts after 7 days or an answer.
+- An area is judged by its latest round, because its best websites are read first.
+- Every fourth round goes where least was read, in Australia or the United States. Otherwise the engine would only
+  confirm what it knows.
+- Australia weighs 1.5, the United States 1 and Canada 0.5 (`FOCUS`). That is the user's priority, not a finding.
+- The trends compare one trait at a time. Two that go together, such as type and region, are not separated.
+- It never sends. A stopped round is not logged, but what it read is kept.
 
 ## Sending email
 
@@ -68,7 +92,9 @@ is two companies. The column `province` also holds states.
   as a name, and at most 50 emails a day. The server checks the limit, and that nobody gets two in a day.
 - The page sends, so it has to stay open. Leaving it stops the batch. An error stops it too.
 - A client is an open `client` relationship; the prospect one ends as `won`.
-- Still wanted: reading replies and "no thanks" by machine, and a business domain instead of a
+- Outlook sends too when it is connected, through Microsoft's sign-in (`outlook.ts`). Tested against a
+  stand-in server only, never against Microsoft. `replies.ts` decides what is an answer and what is a no.
+- Still wanted: a business domain instead of a
   personal Gmail.
 - The Australian line in the first template says that a co-founder is moving there. Change it in
   `templates.ts` when that has happened.
@@ -182,7 +208,8 @@ organizations picks one with the header `x-organization-id`.
 
 ## Next session
 
-The user's direction is `INDUSTRY-MAP.md`; its first stage waits for their go-ahead. The aim is their
+The engine needs outcomes: the first batches of the campaign. The user's direction is
+`INDUSTRY-MAP.md`; its first stage waits for their go-ahead. The aim is their
 co-founder's move to Australia, to sell the product there.
 
 Still worth doing before any email is written: check 20 high-priority companies in the Meta Ad

@@ -21,7 +21,8 @@ import {
 import { callListCsv } from "../features/companies/csv.ts";
 import { summarise } from "../features/dashboard/summarise.ts";
 import { scoreFit } from "../features/fit/score.ts";
-import { groupPlaces, type Place, siteOf } from "./directory.ts";
+import { groupPlaces, type Place } from "./directory.ts";
+import { siteOf } from "../lib/sites.ts";
 import {
   DAILY_TARGET,
   type Evidence,
@@ -135,6 +136,14 @@ const australian = (changes: Partial<Place> = {}) =>
     ],
     "AU",
   )[0];
+
+test("drops hidden characters that a database refuses", () => {
+  const [business] = groupPlaces([
+    place({ name: "Quill\u0000mont", street: "4\u0000 Sample\u0007Rd" }),
+  ]);
+  assert.equal(business.name, "Quill mont");
+  assert.ok(business.address.startsWith("4 Sample Rd"));
+});
 
 test("reads Australian states and phone numbers", () => {
   const shop = australian();
@@ -495,6 +504,85 @@ for (const [name, open] of STORES) {
       [
         ["Later", false],
         ["2026-12-28", true],
+      ],
+    );
+  });
+
+  test(`${name}: opens a country region by region`, async () => {
+    const store = await open();
+    const at = (region: string, name: string) =>
+      groupPlaces(
+        [
+          place({
+            name,
+            website: `https://${name.toLowerCase()}.example`,
+            region: `US-${region}`,
+          }),
+        ],
+        "US",
+      );
+    const day = (n: number) => new Date(Date.UTC(2026, 11, n));
+    await store.replaceDirectory(
+      [...at("CA", "Quillmont"), ...at("CA", "Varnholt")],
+      day(1),
+    );
+    await store.replaceDirectory(at("FL", "Tallis"), day(2));
+    const names = async () =>
+      (await store.companies("US")).map(({ name }) => name).sort();
+    assert.deepEqual(await names(), ["Quillmont", "Tallis", "Varnholt"]);
+    assert.deepEqual(
+      (await store.regions()).map(({ country, region, businesses }) => [
+        country,
+        region,
+        businesses,
+      ]),
+      [
+        ["US", "CA", 2],
+        ["US", "FL", 1],
+      ],
+    );
+    // A new reading of one state replaces only that state.
+    await store.replaceDirectory(at("CA", "Quillmont"), day(3));
+    assert.deepEqual(await names(), ["Quillmont", "Tallis"]);
+  });
+
+  test(`${name}: keeps the engine's settings, rounds and touches`, async () => {
+    const store = await open();
+    assert.deepEqual(await store.growth(), { isOn: false, roundsPerDay: 4 });
+    await store.saveGrowth({ isOn: true, roundsPerDay: 12 });
+    await store.saveGrowth({ isOn: true, roundsPerDay: 1 });
+    assert.deepEqual(await store.growth(), { isOn: true, roundsPerDay: 1 });
+    const round = (day: number, problem: string | null) => ({
+      at: new Date(Date.UTC(2026, 11, day)).toISOString(),
+      country: "AU" as const,
+      region: "NSW",
+      segment: "store" as const,
+      reason: "Best outlook.",
+      isNewGround: day === 2,
+      sites: 200,
+      strong: 40,
+      people: 9,
+      picked: 30,
+      problem,
+    });
+    await store.saveRound(round(1, null));
+    await store.saveRound(round(2, "It stopped halfway."));
+    assert.deepEqual(await store.rounds(), [
+      round(2, "It stopped halfway."),
+      round(1, null),
+    ]);
+    const shop = listing();
+    await store.replaceDirectory([shop], new Date());
+    await store.logOutreach(shop.id, "email", "Hello", null);
+    await store.logOutreach(shop.id, "reply", "Yes", null);
+    assert.deepEqual(
+      (await store.allTouches()).map(({ companyId, kind }) => [
+        companyId,
+        kind,
+      ]),
+      [
+        [shop.id, "email"],
+        [shop.id, "reply"],
       ],
     );
   });

@@ -51,6 +51,7 @@ updates a company too, except where somebody changed it.
 | `prospect_lists`, `prospect_list_entries` | Live |
 | `activities` | Live: every change writes one, and so does every email, call, reply and meeting |
 | `sender_profiles` | Live: one for each organization |
+| `growth_settings`, `growth_rounds` | Live: the engine's pace, and what each round decided and found |
 | `directory_listings`, `research_queue`, `imports` | Live, used by the app's pages |
 | `research_runs`, `facts` | Live. Each reading of a website is a run, and the latest one counts. Answers are facts with origin `user`. No API yet. They replace the planned `research_notes`, which could not hold a source, a quote or a failed reading |
 | `opportunities`, `engagements`, `projects`, `automation_systems`, `campaigns` | Tables only |

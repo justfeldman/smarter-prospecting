@@ -6,7 +6,7 @@ import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { MIGRATIONS } from "../platform/old-file.ts";
 import type { Store as AppStore } from "../src/data/app-store.ts";
 import type { Listing } from "../src/data/directory.ts";
-import type { Country } from "../src/lib/countries.ts";
+import { type Country, openOrder } from "../src/lib/countries.ts";
 import {
   type Answers,
   type Check,
@@ -14,8 +14,13 @@ import {
   type CompanyRecord,
   type Contact,
   DAILY_TARGET,
+  ROUNDS_PER_DAY,
   type Evidence,
   type Findings,
+  type Growth,
+  type Region,
+  type Round,
+  type Touch,
   type FitSummary,
   type OutreachItem,
   type OutreachKind,
@@ -116,10 +121,12 @@ export class Store implements Like<AppStore> {
   companies(country: Country = "CA"): Company[] {
     return this.db
       .prepare(
-        `SELECT * FROM companies WHERE country = ?1
-         AND seen_at = (SELECT max(seen_at) FROM companies WHERE country = ?1)`,
+        `WITH l AS (SELECT *, CASE WHEN ?2 THEN coalesce(province, '') END AS part
+           FROM companies WHERE country = ?1)
+         SELECT l.* FROM l JOIN (SELECT part, max(seen_at) AS at FROM l GROUP BY part) latest
+           ON latest.part IS l.part AND latest.at = l.seen_at`,
       )
-      .all(country)
+      .all(country, Number(openOrder(country).length > 0))
       .map(toCompany);
   }
 
@@ -547,7 +554,6 @@ export class Store implements Like<AppStore> {
       .run(companyId, text);
   }
 
-  /** Every company in at least one list. */
   /** Which companies were emailed since then, once for each email. */
   emailedSince(moment: string): string[] {
     return this.db
@@ -558,6 +564,74 @@ export class Store implements Like<AppStore> {
       .map((row) => row.company_id as string);
   }
 
+  /** Everything that passed between companies and us, oldest first. */
+  allTouches(): Touch[] {
+    return this.db
+      .prepare(
+        "SELECT company_id AS companyId, at, kind FROM outreach ORDER BY at",
+      )
+      .all()
+      .map((row) => ({ ...row }) as Touch);
+  }
+
+  /** The regions whose businesses are here. */
+  regions(): Region[] {
+    return this.db
+      .prepare(
+        `SELECT country, province AS region, count(*) AS businesses, max(seen_at) AS readAt
+         FROM companies WHERE province IS NOT NULL AND seen_at <> ''
+         GROUP BY country, province ORDER BY country, province`,
+      )
+      .all()
+      .map((row) => ({ ...row }) as Region);
+  }
+
+  growth(): Growth {
+    const row = this.db.prepare("SELECT * FROM growth_settings").get();
+    return {
+      isOn: !!row?.is_on,
+      roundsPerDay: (row?.rounds_per_day as number) ?? ROUNDS_PER_DAY,
+    };
+  }
+
+  saveGrowth({ isOn, roundsPerDay }: Growth): void {
+    this.db
+      .prepare("INSERT OR REPLACE INTO growth_settings VALUES (1, ?, ?)")
+      .run(Number(isOn), roundsPerDay);
+  }
+
+  /** What the engine did, newest first. */
+  rounds(): Round[] {
+    return this.db
+      .prepare("SELECT * FROM growth_rounds ORDER BY at DESC")
+      .all()
+      .map(({ is_new_ground, ...row }) => ({
+        ...(row as Omit<Round, "isNewGround">),
+        isNewGround: !!is_new_ground,
+      }));
+  }
+
+  saveRound(r: Round): void {
+    this.db
+      .prepare(
+        "INSERT INTO growth_rounds VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(
+        r.at,
+        r.country,
+        r.region,
+        r.segment,
+        r.reason,
+        Number(r.isNewGround),
+        r.sites,
+        r.strong,
+        r.people,
+        r.picked,
+        r.problem,
+      );
+  }
+
+  /** Every company in at least one list, or with a status. */
   savedCompanies(): Company[] {
     return this.db
       .prepare(

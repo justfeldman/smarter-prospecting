@@ -77,7 +77,8 @@ export function MapExplorer({
   const [phoneView, setPhoneView] = useState<"map" | "list">("map");
 
   useEffect(() => {
-    if (memory.data[country]) return;
+    // An empty country may have been opened since.
+    if (memory.data[country]?.readAt) return;
     let current = true;
     fetch(`/api/companies?country=${country}`)
       .then((response) => {
@@ -375,13 +376,15 @@ export function MapExplorer({
                 )}
                 {data && !listed.length && (
                   <li className="px-4 py-6 text-muted">
-                    No businesses match. Clear a filter to see more.
+                    {data.readAt
+                      ? "No businesses match. Clear a filter to see more."
+                      : "No state is open yet. The engine on the AI tab opens them one by one."}
                   </li>
                 )}
               </ul>
             </>
           )}
-          {data && (
+          {data?.readAt && (
             <p className="border-t border-line px-4 py-2 text-xs text-muted">
               Overture Maps, read {data.readAt.slice(0, 10)}. Only businesses
               with their own website. Not every business is listed.
