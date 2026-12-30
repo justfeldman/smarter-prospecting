@@ -7,13 +7,13 @@ Read this first, then `README.md`. Update this file at the end of every session.
 The app is for outreach: whom to contact, why, what to say, and what happened. The user decided this on 2026-12-30. Four
 sections and Settings are in the menu; everything else is a view inside them or works in the background.
 
-| Section | Pages |
-|---|---|
-| Find | `/` best prospects and a request in words, `/map`, `/near`, `/companies` lists, `/contacts` people |
-| Reach out | `/go` next in line, `/check-in` feedback, `/linkedin` approve, `/instagram` |
-| Pipeline | `/pipeline`, one status for each prospect. The rules are in `src/features/pipeline/steps.ts` |
-| Performance | `/performance`, `/news` one-page report, `/dashboard` numbers of our list |
-| Settings | `/email`, `/connections`, `/team`, `/ai`, `/reader`, `/email/campaign`, `/outbound` |
+| Section     | Pages                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------- |
+| Find        | `/` best prospects and a request in words, `/map`, `/near`, `/companies` lists, `/contacts` people |
+| Reach out   | `/go` next in line, `/check-in` feedback, `/linkedin` approve, `/instagram`                        |
+| Pipeline    | `/pipeline`, one status for each prospect. The rules are in `src/features/pipeline/steps.ts`       |
+| Performance | `/performance`, `/news` one-page report, `/dashboard` numbers of our list                          |
+| Settings    | `/email`, `/connections`, `/team`, `/ai`, `/reader`, `/email/campaign`, `/outbound`                |
 
 - **A request in words:** `src/features/find/ask.ts` reads it by fixed rules, not AI, and the page shows what was understood.
   Employees are not known, and it says so.
