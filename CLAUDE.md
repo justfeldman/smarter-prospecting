@@ -141,6 +141,7 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-30 | Prospect Map gets no new features until its first 20 real prospect interactions are logged |
 | 2026-12-30 | Prospect Map is for outreach: Find, Reach out, Pipeline, Performance; the rest works in the background. This replaces the freeze above |
 | 2026-12-30 | Prospect Map's record is the individual prospect; a campaign is a group of them. A conversation and a written reply are counted apart |
+| 2026-12-30 | Prospect Map v1 (`bd/v1/`) is a light version for testing beside the full app: two screens in one file, with its own saved data |
 | 2026-12-29 | Prospect Map's shared copy is one container with the database inside, planned on Render |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 

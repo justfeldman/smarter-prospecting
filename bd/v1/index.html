@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prospect Map v1</title>
+<meta name="claude:search" content="A light prospecting app with two screens. Next shows one business at a time: who to ask for, why, what to say, and buttons for what happened. My list keeps everybody by status with a day to go back. A Change something button lets a person tap any part and send an edit. Green and white. Also a simple sales tracker, call list or mini CRM.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f5,#0b1614);--card:light-dark(#fff,#13221f);--ink:light-dark(#13221f,#e8f0ee);--soft:light-dark(#566764,#9db1ac);--line:light-dark(#c9d6d2,#2c423d);--go:light-dark(#00806b,#3fc2a8);--goink:light-dark(#fff,#06201b);--tint:light-dark(#d9eee9,#17382f);--bad:light-dark(#b3342b,#ff9a90);--pin:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+header{background:#0e2925;color:#fff}
+header>div,main,#panel>div{max-width:1040px;margin-inline:auto;padding-inline:max(4vw,16px)}
+header>div{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;padding-block:8px 0}
+header b{font-size:18px;flex:1;white-space:nowrap}
+nav{display:flex;gap:4px}
+nav button{border:0;background:none;border-bottom:4px solid transparent;border-radius:0;color:#c4d8d3;font-weight:500;min-height:52px;padding:0 14px}
+nav [aria-current]{color:#fff;border-color:var(--pin)}
+main{padding-block:22px}
+h1{font-size:clamp(28px,4.6vw,40px);line-height:1.1;font-weight:600;margin:0;overflow-wrap:anywhere}
+h2{font-size:18px;font-weight:600;margin:0 0 8px}
+p{margin:0}
+a{color:var(--go);text-underline-offset:4px;overflow-wrap:anywhere}
+button,select,textarea,input{font:inherit;color:inherit}
+button,select,input,.btn{min-height:46px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:9px 14px}
+button,select,.btn{cursor:pointer}
+.btn{display:grid;place-items:center;text-decoration:none;color:var(--ink);text-align:center}
+.main{background:var(--go)!important;border-color:var(--go)!important;color:var(--goink)!important;font-weight:600}
+.text{border:0;background:none;padding:8px 0;text-decoration:underline;text-underline-offset:4px;color:var(--soft)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+textarea{width:100%;min-height:76px;display:block;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px;resize:vertical}
+.soft{color:var(--soft)}
+.bad{color:var(--bad)}
+#bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;margin-bottom:14px}
+#card{display:grid;gap:26px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(18px,3vw,32px)}
+.col{display:grid;gap:26px;align-content:start}
+.who{font-size:20px;margin-top:10px}
+ul{margin:0;padding:0;list-style:none}
+.why li{padding:7px 0;border-top:1px solid var(--line)}
+.why a{display:block;font-size:14px;color:var(--soft)}
+.two,.six{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.say{white-space:pre-line;background:var(--tint);border-radius:8px;padding:14px 16px}
+.say+.two{margin-top:10px}
+.pick{display:flex;gap:18px;margin-bottom:8px}
+.pick button{border:0;border-radius:0;background:none;padding:0;min-height:40px;color:var(--soft)}
+.pick [aria-pressed=true]{color:var(--ink);font-weight:600;box-shadow:inset 0 -3px var(--go)}
+.log li{padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+#list section{margin-bottom:28px}
+#list li button{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 20px;width:100%;text-align:start;border:0;border-top:1px solid var(--line);border-radius:0;background:none;padding:12px 4px}
+#list li button:hover{background:var(--tint)}
+#toast{position:fixed;left:16px;right:16px;bottom:78px;margin:auto;width:fit-content;max-width:calc(100vw - 32px);background:#0e2925;color:#fff;border-radius:8px;padding:6px 16px;display:flex;gap:16px;align-items:center;z-index:5}
+#toast button{border:0;background:none;color:var(--pin);padding:4px;min-height:40px;text-decoration:underline;text-underline-offset:4px}
+#change{position:fixed;right:16px;bottom:16px;background:var(--pin);border-color:#13221f;color:#13221f;font-weight:600;border-radius:99px;padding-inline:20px;z-index:6}
+#banner{position:sticky;top:0;z-index:7;background:var(--pin);color:#13221f}
+#banner>div{max-width:1040px;margin:auto;padding:8px max(4vw,16px);display:flex;gap:16px;align-items:center;justify-content:space-between}
+#banner button{background:none;border-color:#13221f}
+.editing main,.editing header{cursor:crosshair}
+.aim{outline:3px dashed #13221f!important;outline-offset:3px;box-shadow:0 0 0 3px var(--pin)}
+#panel{position:fixed;inset:0;z-index:8;background:var(--bg);overflow-y:auto}
+#panel>div{padding-block:20px 60px;display:grid;gap:22px;max-width:680px}
+#panel form{display:grid;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.item{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:4px}
+.item p{white-space:pre-wrap;overflow-wrap:anywhere}
+.state{font-weight:600}
+@media(min-width:820px){#card{grid-template-columns:1fr 1fr;gap:26px 44px}#card .head{grid-column:1/-1}#card{grid-template-rows:auto auto 1fr}#card>.col:nth-child(3){grid-area:2/2/4/3}.reasons{grid-area:3/1}}
+@media(max-width:480px){.two .main:first-child{grid-column:1/-1}.two .main:first-child+.btn{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div id="banner" hidden><div><span><b>Tap the part you want changed.</b></span><button type="button" id="cancel">Cancel</button></div></div>
+<header data-part="Top bar"><div><b>Prospect Map v1</b><nav aria-label="Screens"><button type="button" id="goNext">Next</button><button type="button" id="goList">My list</button></nav></div></header>
+<main>
+  <p id="problem" class="bad" role="alert"></p>
+  <div id="next">
+    <div id="bar" data-part="Country and count"><select id="country" aria-label="Country"><option value="AU">Australia</option><option value="CA">Canada</option></select><span class="soft" id="count"></span></div>
+    <article id="card" hidden></article>
+    <p id="empty" class="soft">Loading.</p>
+  </div>
+  <div id="list" hidden></div>
+</main>
+<div id="toast" role="status" hidden></div>
+<button type="button" id="change">Change something</button>
+<div id="panel" role="dialog" aria-modal="true" aria-label="Change something" hidden><div>
+  <div class="row" style="justify-content:space-between"><h1>Change something</h1><button type="button" id="close">Close</button></div>
+  <form id="form">
+    <p id="about"></p>
+    <textarea id="wish" maxlength="1500" aria-label="What should be different?" placeholder="What should be different?"></textarea>
+    <div class="row"><button class="main" id="send">Send</button><button type="button" id="again">Pick another part</button></div>
+    <p id="sent" role="status"></p>
+  </form>
+  <section><h2>Your changes</h2><div id="items"></div></section>
+  <section><h2 id="readyTitle">Is v1 ready?</h2><p id="readyText" class="soft"></p><div class="row" id="readyButtons" style="margin-top:10px"></div></section>
+</div></div>
+<script type="module">
+{
+// ---------- Settings ----------
+/** What can happen, what it makes of a prospect, and in how many days to go back. */
+const RESULTS = {
+  noAnswer: { button: "No answer", done: "Called, no answer", status: "waiting", days: 3 },
+  wrote: { button: "Sent a message", done: "Sent a message", status: "waiting", days: 3 },
+  talked: { button: "We talked", done: "Talked with them", status: "talking", days: 1 },
+  interested: { button: "Interested", done: "They are interested", status: "talking", days: 1 },
+  meeting: { button: "Meeting booked", done: "Meeting booked", status: "meeting", days: 7 },
+  no: { button: "Not interested", done: "Not interested", status: "closed", days: null },
+};
+/** The groups of My list, in this order. */
+const GROUPS = { meeting: "Meeting booked", talking: "In conversation", waiting: "Waiting for an answer", closed: "Not interested" };
+/** After this many tries without an answer they are left alone. */
+const TRIES = 4;
+const PER_DAY = 3;
+
+// ---------- Helpers ----------
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, "0");
+const dayOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => dayOf(new Date());
+const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return dayOf(d); };
+const nice = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" });
+/** An element. Text goes in as text, never as markup. */
+const el = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) if (v != null) k.startsWith("on") ? (e[k] = v) : k === "text" ? (e.textContent = v) : k === "value" ? (e.value = v) : e.setAttribute(k, v);
+  e.append(...kids.flat().filter((k) => k != null && k !== false));
+  return e;
+};
+const link = (href, text, cls) => /^(https?|tel):/.test(href ?? "") && el("a", { href, text, class: cls, ...(href.startsWith("http") && { target: "_blank", rel: "noopener" }) });
+
+// ---------- State ----------
+const KEY = "prospect-map-v1";
+let view = { screen: "next", country: "AU", skipped: [], open: null, say: "call", draft: "", part: null };
+try { view = { ...view, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(view)); } catch {} };
+let prospects = [], records = new Map(), changes = [], plan = null, db = null, ready = false, busy = false, confirming = false, undoTimer;
+const triesOf = (r) => { const at = (r?.log ?? []).findLastIndex(({ kind }) => !["noAnswer", "wrote"].includes(kind)); return (r?.log ?? []).length - 1 - at; };
+const isDue = (r) => !!r?.next && r.next <= today() && r.status !== "closed" && triesOf(r) < TRIES;
+
+/** Who has to be gone back to first, then the best nobody has contacted. */
+function queue() {
+  const mine = prospects.filter((p) => p.country === view.country);
+  const due = mine.filter((p) => isDue(records.get(p.id))).sort((a, b) => records.get(a.id).next.localeCompare(records.get(b.id).next));
+  const fresh = mine.filter((p) => !records.has(p.id));
+  const all = [...due, ...fresh];
+  const skipped = view.skipped;
+  return [...all.filter((p) => !skipped.includes(p.id)), ...all.filter((p) => skipped.includes(p.id)).sort((a, b) => skipped.indexOf(a.id) - skipped.indexOf(b.id))];
+}
+
+// ---------- Saving ----------
+async function save(work, failure) {
+  if (busy) return false;
+  if (!db) { $("problem").textContent = "This view cannot save. Open the page signed in on claude.ai."; return false; }
+  busy = true; $("problem").textContent = "";
+  try { await work(); return true; } catch (error) { console.error(error); $("problem").textContent = failure; scrollTo(0, 0); return false; } finally { busy = false; }
+}
+const put = (id, record) => record ? db.doc(`prospects/${id}`).set(record) : db.doc(`prospects/${id}`).delete();
+async function change(p, record, message) {
+  const before = records.get(p.id) ?? null;
+  const ok = await save(async () => { await put(p.id, record); record ? records.set(p.id, record) : records.delete(p.id); }, "That was not saved. Try again.");
+  if (!ok) return;
+  if (message) toast(message, async () => { if (await save(async () => { await put(p.id, before); before ? records.set(p.id, before) : records.delete(p.id); }, "That could not be undone. Try again.")) { if (!view.open) view.skipped = view.skipped.filter((id) => id !== p.id); draw(); } });
+  draw(); scrollTo(0, 0);
+}
+function toast(text, undo) {
+  clearTimeout(undoTimer);
+  $("toast").replaceChildren(el("span", { text }), undo ? el("button", { type: "button", text: "Undo", onclick: () => { $("toast").hidden = true; undo(); } }) : "");
+  $("toast").hidden = false; undoTimer = setTimeout(() => ($("toast").hidden = true), 8000);
+}
+function log(p, kind, note) {
+  const { status, days, done } = RESULTS[kind], old = records.get(p.id);
+  change(p, { status, next: days == null ? null : inDays(days), log: [...(old?.log ?? []), { at: new Date().toISOString(), kind, note: note.trim().slice(0, 500) }] }, `${p.name}: ${done.toLowerCase()}`);
+}
+
+// ---------- One prospect ----------
+function clockThere(zone) {
+  if (!zone) return null;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: zone, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  const isOpen = !/Sat|Sun/.test(parts.weekday) && +parts.hour >= 9 && +parts.hour < 17;
+  return `It is ${parts.weekday.replace(".", "")} ${parts.hour}:${parts.minute} there${isOpen ? "" : ", outside working hours"}.`;
+}
+function drawCard(p) {
+  const r = records.get(p.id), isCall = view.say === "call", words = isCall ? p.call : p.message;
+  const note = el("textarea", { id: "note", maxlength: 500, "aria-label": "Note", placeholder: "Note, if you want. What did they say?" });
+  const tries = triesOf(r);
+  $("card").replaceChildren(
+    el("div", { class: "head", "data-part": "Name and person" },
+      el("h1", { text: p.name }),
+      el("p", { class: "soft", text: `${p.kind}, ${p.city}${p.locations > 1 ? `, ${p.locations} locations` : ""}` }),
+      el("p", { class: "who" }, "Ask for ", el("b", { text: p.person }), p.title ? `, ${p.title}` : ""),
+      r && el("p", { class: "row", style: "margin-top:8px" }, el("b", { text: GROUPS[r.status] }), tries ? el("span", { class: "soft", text: `${tries} of ${TRIES} tries` }) : null,
+        r.status !== "closed" && el("label", { class: "row" }, "Go back on ", el("input", { type: "date", id: "back", value: r.next ?? "", onchange: (e) => change(p, { ...r, next: e.target.value || null }, null) })))),
+    el("div", { class: "col" },
+      el("section", { "data-part": "Contact buttons" },
+        el("div", { class: "two" }, link(`tel:${p.phone.replace(/[^\d+]/g, "")}`, `Call ${p.phone}`, "btn main"), link(p.linkedin, "Find on LinkedIn", "btn")),
+        el("p", { class: "soft row", style: "margin-top:8px" }, el("span", { text: clockThere(p.zone) ?? "" }), link(p.website, "Website"))),
+      el("section", { "data-part": "What to say" },
+        el("h2", { text: "What to say" }),
+        el("div", { class: "pick" }, ...[["call", "On the phone"], ["message", "In a message"]].map(([key, text]) => el("button", { type: "button", "aria-pressed": String(view.say === key), text, onclick: () => { view.say = key; keep(); const kept = $("note").value; drawCard(p); $("note").value = kept; } }))),
+        el("p", { class: "say", text: words }),
+        !isCall && el("div", { class: "two" }, el("button", { type: "button", text: "Copy", onclick: async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(words); b.textContent = "Copied"; } catch { b.textContent = "Select the text to copy it"; } } })))),
+    el("div", { class: "col" },
+      el("section", { "data-part": "What happened" }, el("h2", { text: "What happened?" }), note,
+        el("div", { class: "six", style: "margin-top:10px" }, Object.entries(RESULTS).map(([kind, { button }]) => el("button", { type: "button", text: button, onclick: () => log(p, kind, note.value) }))),
+        view.open ? el("button", { type: "button", class: "text", text: "Back to my list", onclick: () => show("list") })
+          : el("button", { type: "button", class: "text", text: "Skip for now", onclick: () => { view.skipped = [...view.skipped.filter((id) => id !== p.id), p.id]; keep(); draw(); scrollTo(0, 0); } })),
+      r?.log.length ? el("section", { "data-part": "Before" }, el("h2", { text: "Before" }),
+        el("ul", { class: "log" }, r.log.toReversed().map(({ at, kind, note }) => el("li", {}, el("span", { class: "soft", text: `${nice(dayOf(new Date(at)))}  ` }), RESULTS[kind]?.done ?? kind, note ? `: ${note}` : "")))) : null),
+    el("section", { class: "reasons", "data-part": "Why them" }, el("h2", { text: "Why them" }),
+        el("ul", { class: "why" }, p.why.map(({ text, url }) => el("li", {}, text, link(url, url.replace(/^https?:\/\/(www\.)?|\/$/g, "")))))),
+  );
+}
+
+// ---------- Screens ----------
+function draw() {
+  const isList = view.screen === "list" && !view.open;
+  $("next").hidden = isList; $("list").hidden = !isList;
+  $("goNext").toggleAttribute("aria-current", view.screen === "next"); $("goList").toggleAttribute("aria-current", view.screen === "list");
+  $("bar").hidden = !!view.open; $("country").value = view.country;
+  if (!ready) return;
+  if (isList) return drawList();
+  const all = view.open ? [] : queue(), p = view.open ? prospects.find(({ id }) => id === view.open) : all[0];
+  if (!view.open) { const due = all.filter((q) => records.has(q.id)).length; $("count").textContent = `${due ? `${due} to go back to today, ` : ""}${all.length - due} not contacted yet`; }
+  $("card").hidden = !p; $("empty").hidden = !!p; $("empty").textContent = "Nobody is left here today. Look at My list, or choose the other country.";
+  if (p) drawCard(p);
+}
+function drawList() {
+  const rows = prospects.filter((p) => records.has(p.id)), box = $("list");
+  if (!rows.length) return box.replaceChildren(el("h1", { text: "My list" }), el("p", { class: "soft", style: "margin:10px 0 16px", text: "Everybody you contact shows up here, with a day to go back to them." }), el("button", { type: "button", class: "main", text: "Start with the best one", onclick: () => show("next") }));
+  box.replaceChildren(...Object.entries(GROUPS).flatMap(([status, title]) => {
+    const some = rows.filter((p) => records.get(p.id).status === status).sort((a, b) => (records.get(a.id).next ?? "9").localeCompare(records.get(b.id).next ?? "9"));
+    return some.length ? [el("section", { "data-part": `My list: ${title}` }, el("h2", { text: `${title} (${some.length})` }), el("ul", {}, some.map((p) => {
+      const r = records.get(p.id), due = isDue(r), last = r.log.at(-1);
+      return el("li", {}, el("button", { type: "button", onclick: () => { view.open = p.id; keep(); draw(); scrollTo(0, 0); } },
+        el("span", {}, el("b", { text: p.name }), el("br"), el("span", { class: "soft", text: `${p.person}${last?.note ? `. ${last.note}` : ""}` })),
+        r.next && status !== "closed" && el("span", { class: due ? "bad" : "soft", text: triesOf(r) >= TRIES ? "Leave alone" : due ? (r.next === today() ? "Today" : `Due since ${nice(r.next)}`) : nice(r.next) })));
+    })))] : [];
+  }));
+}
+function show(screen) { view.screen = screen; view.open = null; keep(); draw(); scrollTo(0, 0); }
+$("goNext").onclick = () => show("next"); $("goList").onclick = () => show("list");
+$("country").onchange = (e) => { view.country = e.target.value; keep(); draw(); };
+
+// ---------- Change something ----------
+const STATUS = { waiting: "Waiting to be built", done: "Built", question: "Claude has a question", declined: "Not built" };
+let aimed = null;
+const partOf = (target) => target.closest?.("main [data-part], header[data-part]");
+const aim = (e) => { aimed?.classList.remove("aim"); aimed = e && partOf(e.target); aimed?.classList.add("aim"); };
+function edit(on) { document.body.classList.toggle("editing", on); $("banner").hidden = !on; $("change").hidden = on; if (!on) aim(null); }
+addEventListener("pointermove", (e) => { if (document.body.classList.contains("editing")) aim(e); });
+// Before anything else, so that a tap chooses and does not press.
+addEventListener("click", (e) => {
+  if (!document.body.classList.contains("editing") || e.target.closest("#banner")) return;
+  e.preventDefault(); e.stopPropagation();
+  const part = partOf(e.target), small = e.target.closest("button,a,h1,h2,p,li,select,textarea,input,b");
+  const text = (small && part?.contains(small) ? small.textContent || small.placeholder || "" : "").trim().replace(/\s+/g, " ").slice(0, 80);
+  edit(false);
+  view.part = { part: part?.dataset.part ?? "The whole page", text, screen: view.open ? "one prospect" : view.screen, device: innerWidth < 820 ? "phone" : "computer" };
+  keep(); panel(true); $("wish").focus();
+}, true);
+const describe = (c) => `${c.part}${c.text ? `: “${c.text}”` : ""}`;
+function panel(open) { $("panel").hidden = !open; document.body.style.overflow = open ? "hidden" : ""; if (open) { $("sent").textContent = ""; drawPanel(); } else $("change").focus(); }
+$("change").onclick = () => panel(true);
+$("close").onclick = () => panel(false);
+$("cancel").onclick = () => { edit(false); };
+$("again").onclick = () => { panel(false); edit(true); };
+addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("banner").hidden) edit(false); else if (!$("panel").hidden) panel(false); } });
+$("wish").value = view.draft;
+$("wish").oninput = (e) => { view.draft = e.target.value; keep(); $("send").disabled = !view.draft.trim(); };
+$("form").onsubmit = async (e) => {
+  e.preventDefault(); const text = view.draft.trim(); if (!text) return;
+  const day = today(), slot = Math.max(0, ...changes.filter((c) => c.day === day).map((c) => c.slot)) + 1, id = `${day}_${slot}`;
+  const doc = { day, slot, text, ...(view.part ?? { part: "The whole page", text: "" }), wish: text, status: "waiting", note: "", sentAt: new Date().toISOString() };
+  doc.text = view.part?.text ?? "";
+  const ok = await save(async () => { await db.doc(`changes/${id}`).set(doc); changes = [...changes.filter((c) => c.id !== id), { id, ...doc }]; }, "");
+  if (ok) { view.draft = ""; view.part = null; $("wish").value = ""; keep(); drawPanel(); }
+  $("sent").className = ok ? "" : "bad"; $("sent").textContent = ok ? "Sent. It is built by tomorrow morning." : "That was not sent. Your words are still here. Try again.";
+};
+function drawPanel() {
+  const count = changes.filter((c) => c.day === today()).length;
+  $("about").replaceChildren(el("b", { text: view.part ? describe(view.part) : "The whole page" }), el("br"), el("span", { class: "soft", text: count < PER_DAY ? `${count} of ${PER_DAY} sent today` : `${count} sent today. That is your ${PER_DAY}, and you can still add more.` }));
+  $("again").textContent = view.part ? "Pick another part" : "Pick a part";
+  $("send").disabled = !view.draft.trim();
+  // An answer that is being written stays where it is.
+  if (!$("items").contains(document.activeElement)) $("items").replaceChildren(...(changes.length ? changes.toSorted((a, b) => b.day.localeCompare(a.day) || b.slot - a.slot).map(item) : [el("p", { class: "soft", text: "Nothing sent yet." })]));
+  const set = (value) => save(async () => { await db.doc("state/plan").set({ ready: value, at: new Date().toISOString() }); plan = { ready: value }; }, "").then((ok) => { confirming = false; drawPanel(); if (!ok) $("readyText").textContent = "That was not saved. Try again."; });
+  const button = (text, onclick, cls) => el("button", { type: "button", text, onclick, class: cls });
+  $("readyText").textContent = plan?.ready ? "You said it is ready. Nothing is built each morning any more." : confirming ? "Changes that still wait will not be built." : "Until you say so, your changes are built every morning.";
+  $("readyButtons").replaceChildren(...(plan?.ready ? [button("Start again", () => set(false))] : confirming ? [button("Yes, it is ready", () => set(true), "main"), button("Keep going", () => { confirming = false; drawPanel(); })] : [button("It is ready", () => { confirming = true; drawPanel(); })]));
+}
+function item(c) {
+  const box = el("div", { class: "item" }, el("p", { text: c.wish }), el("p", { class: "soft", text: `${nice(c.day)}. ${describe(c)}` }), el("p", {}, el("span", { class: "state", text: STATUS[c.status] ?? c.status }), c.note ? `. ${c.note}` : ""));
+  if (c.answer) box.append(el("p", { class: "soft", text: `You answered: ${c.answer}` }));
+  if (c.status === "waiting") box.append(el("button", { type: "button", class: "text", style: "justify-self:start", text: "Take back", onclick: async () => {
+    if (await save(async () => { await db.doc(`changes/${c.id}`).delete(); changes = changes.filter(({ id }) => id !== c.id); }, "")) { if (!view.draft.trim()) { view.draft = c.wish; view.part = { part: c.part, text: c.text, screen: c.screen, device: c.device }; $("wish").value = c.wish; keep(); } document.activeElement?.blur(); drawPanel(); }
+  } }));
+  if (c.status === "question") {
+    const area = el("textarea", { "aria-label": "Your answer", maxlength: 1000, placeholder: "Your answer" });
+    box.append(area, el("button", { type: "button", text: "Send answer", onclick: async () => { const answer = area.value.trim(); if (answer && await save(async () => { await db.doc(`changes/${c.id}`).update({ answer, status: "waiting" }); changes = changes.map((o) => o.id === c.id ? { ...o, answer, status: "waiting" } : o); }, "")) { document.activeElement?.blur(); drawPanel(); } } }));
+  }
+  return box;
+}
+
+// ---------- Start ----------
+async function start() {
+  draw();
+  const files = fetch("prospects.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  try { prospects = await files; } catch (error) { console.error(error); $("empty").textContent = ""; $("problem").textContent = "The prospects could not be loaded. Reload the page."; return; }
+  if (view.open && !prospects.some(({ id }) => id === view.open)) view.open = null;
+  db = await window.claude?.use?.("db") ?? null;
+  if (!db) { ready = true; $("problem").textContent = "This view cannot save. Open the page signed in on claude.ai."; return draw(); }
+  const slow = setTimeout(() => { if (!ready) $("problem").textContent = "What you saved is slow to load. Reload the page if this stays."; }, 10000);
+  const wrong = (error) => { console.error(error); clearTimeout(slow); $("problem").textContent = "What you saved could not be loaded. Reload the page."; };
+  db.collection("prospects").onSnapshot((snap) => {
+    const fresh = new Map(snap.docs.map((d) => [d.id, d.data()]));
+    const same = ready && JSON.stringify([...fresh].sort()) === JSON.stringify([...records].sort());
+    records = fresh; clearTimeout(slow);
+    if (!ready) { ready = true; $("problem").textContent = ""; }
+    // Drawing again would wipe a note that somebody is writing.
+    else if (same || busy || $("note")?.value) return;
+    draw();
+  }, wrong);
+  db.collection("changes").onSnapshot((snap) => { changes = snap.docs.map((d) => ({ id: d.id, ...d.data() })); if (!$("panel").hidden) drawPanel(); }, wrong);
+  db.doc("state/plan").onSnapshot((snap) => { plan = snap.exists ? snap.data() : null; if (!$("panel").hidden) drawPanel(); }, wrong);
+}
+// What was chosen and written is in localStorage; a note in progress is kept here when the page is updated.
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ view, note: $("note")?.value ?? "" }));
+const boot = async (saved) => { if (saved?.view) { view = { ...view, ...saved.view }; $("wish").value = view.draft; } await start(); if (saved?.note) { const wait = setInterval(() => { if ($("note")) { $("note").value ||= saved.note; clearInterval(wait); } }, 200); setTimeout(() => clearInterval(wait), 10000); } };
+if (hot?.ready) hot.ready(boot); else boot(hot?.data);
+}
+</script>
+</body>
+</html>

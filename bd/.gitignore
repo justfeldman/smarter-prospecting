@@ -50,3 +50,6 @@ next-env.d.ts
 
 # written by the preview build
 /preview/preview.css
+
+# Real companies for v1
+/v1/prospects.json

@@ -83,6 +83,9 @@ sections and Settings are in the menu; everything else is a view inside them or 
 - **Platform, Milestones 1 and 2:** one PostgreSQL database, in `platform/`, behind the API and every
   page. It runs inside the app, or on a server. See `BACKEND_ARCHITECTURE.md`.
 - **History:** the company card shows the last 20 things that happened to its record.
+- **v1:** `v1/` is a light version in one file, with its own saved data: a private page on claude.ai (slug
+  `7a2ec51d-beb1-42d5-91b5-8207059597fd`). The user is testing it. Every morning a scheduled task builds the changes they
+  sent from it, until they say it is ready. See `v1/README.md`.
 - **Preview:** `preview/` builds the app as one page that needs no server.
 
 ## Not built yet
