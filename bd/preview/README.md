@@ -10,6 +10,12 @@ snapshot of checks. `<database>` is a `prospects.db` from before the platform da
 npm run preview -- <database> <folder>
 ```
 
+`npm run preview -- code <folder>` builds the app without the data, for a page that has its data already.
+
+The user sends three changes to the front end a day from a page of their own. `screens.mjs` makes the pictures for it:
+`node preview/screens.mjs <address of the preview> <folder>`. The pictures show real companies: keep them out of the
+repository.
+
 A page may hold a file of 32 MB at most. With Canada, Australia and California the list of businesses is 31 MB, so
 more states need the app itself.
 
