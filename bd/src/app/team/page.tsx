@@ -25,6 +25,7 @@ const COUNTS = [
   ["calls", "Calls"],
   ["visits", "Visits"],
   ["messages", "Direct messages"],
+  ["talks", "Conversations"],
   ["replies", "Replies"],
   ["meetings", "Meetings"],
   ["clients", "New clients"],

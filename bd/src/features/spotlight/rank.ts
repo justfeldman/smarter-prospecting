@@ -15,7 +15,7 @@ import { GOOD_NEWS, type NewsItem } from "../news/suggest.ts";
 
 /** What the user can ask for. Several together must all be true. */
 export const NEEDS = {
-  ads: "Paying for ads",
+  ads: "Ad tags seen",
   footage: "Has footage",
   owner: "Owner known",
   growing: "Several locations",
@@ -38,6 +38,8 @@ export type Spot = {
   person: Contact | null;
   score: number;
   parts: Part[];
+  /** Which wishes they answer. */
+  has: Need[];
 };
 
 /** Together 100. */
@@ -92,6 +94,8 @@ export function spotlight(
   known: Known,
   needs: readonly Need[],
   count: number,
+  /** For somebody who asked for one town or kind: then a list of the same is what they want. */
+  { isAsked = false, agencies = false } = {},
 ): { spots: Spot[]; matching: number } {
   const news = Map.groupBy(known.articles, ({ companyId }) => companyId);
   const age = ({ publishedOn, seenOn }: NewsItem) =>
@@ -104,9 +108,9 @@ export function spotlight(
     if (
       !fit?.score ||
       // Agencies need another pitch, and chains seldom buy from somebody new.
-      segment === "agency" ||
+      (segment === "agency" && !agencies) ||
       locations >= CHAIN ||
-      // Only whom nobody is in touch with. The others are in To do.
+      // Only whom nobody is in touch with. The others are in the pipeline.
       pipeline?.last ||
       ["contacted", "replied", "meeting", "client", "notFit"].includes(
         pipeline?.stage ?? "",
@@ -138,7 +142,7 @@ export function spotlight(
         points: Math.round((MAX.fit * fit.score) / 100),
         max: MAX.fit,
         reason: [
-          `Scores ${fit.score} of 100.`,
+          `Fit ${fit.score} of 100.`,
           has.ads &&
             "Their site carries an ad tag, so they may be paying for ads.",
           has.footage && "Their site shows video or customer stories.",
@@ -189,7 +193,13 @@ export function spotlight(
       },
     ];
     const score = parts.reduce((sum, { points }) => sum + points, 0);
-    spots.push({ company, person, score, parts });
+    spots.push({
+      company,
+      person,
+      score,
+      parts,
+      has: NEED_KEYS.filter((need) => has[need]),
+    });
   }
   spots.sort(
     (a, b) => b.score - a.score || a.company.name.localeCompare(b.company.name),
@@ -200,7 +210,7 @@ export function spotlight(
     if (chosen.length === count) break;
     const { segment, city, province } = spot.company;
     const key = `${segment}/${city}/${province}`;
-    if ((seen.get(key) ?? 0) >= ALIKE) continue;
+    if (!isAsked && (seen.get(key) ?? 0) >= ALIKE) continue;
     seen.set(key, (seen.get(key) ?? 0) + 1);
     chosen.push(spot);
   }

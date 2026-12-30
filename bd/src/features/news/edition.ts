@@ -30,6 +30,7 @@ export const COUNTS = {
   calls: "Calls",
   visits: "Visits",
   messages: "Direct messages",
+  talks: "Conversations",
   replies: "Replies",
   meetings: "Meetings",
   clients: "New clients",
@@ -38,7 +39,7 @@ type Counts = Record<keyof typeof COUNTS, number>;
 
 type Place = { companyId: string; company: string };
 export type Story = Place & {
-  kind: "client" | "meeting" | "reply" | "no";
+  kind: "client" | "meeting" | "talk" | "reply" | "no";
   headline: string;
   city: string | null;
   sentences: string[];
@@ -84,10 +85,11 @@ const quote = (text: string) =>
     ? ` The log says: “${text.length > QUOTE ? `${text.slice(0, QUOTE).trimEnd()}…` : text}”.`
     : "";
 
-const RANK = ["client", "meeting", "reply", "no"] as const;
+const RANK = ["client", "meeting", "reply", "talk", "no"] as const;
 const HEADLINES: Record<Story["kind"], (company: string) => string> = {
   client: (company) => `${company} is now a client`,
   meeting: (company) => `${company} agrees to meet`,
+  talk: (company) => `${company} talks with us`,
   reply: (company) => `${company} writes back`,
   no: (company) => `${company} is not a fit`,
 };
@@ -98,11 +100,14 @@ function count(events: readonly OutreachEvent[]): Counts {
   const companies = (list: OutreachEvent[]) =>
     new Set(list.map(({ companyId }) => companyId)).size;
   return {
-    contacted: companies(of("email", "call", "visit", "dm", "linkedin")),
+    contacted: companies(
+      of("email", "call", "visit", "dm", "linkedin", "talk"),
+    ),
     emails: of("email").length,
     calls: of("call").length,
     visits: of("visit").length,
     messages: of("dm", "linkedin").length,
+    talks: of("talk").length,
     replies: of("reply").length,
     meetings: of("meeting").length,
     clients: companies(of("client")),
@@ -144,6 +149,11 @@ function tell(
   if (reply)
     sentences.push(
       `They replied on ${dayName(dayOf(reply.at))}.${quote(reply.text)}`,
+    );
+  const talk = last("talk");
+  if (talk)
+    sentences.push(
+      `We talked with them on ${dayName(dayOf(talk.at))}.${quote(talk.text)}`,
     );
   const meeting = last("meeting");
   if (meeting && kind !== "no")

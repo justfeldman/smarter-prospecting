@@ -16,7 +16,7 @@ import { DueList } from "@/features/outreach/due-list";
 import { store } from "@/data/store";
 import { listTitle, today } from "@/data/today";
 
-export const metadata: Metadata = { title: "Outbound" };
+export const metadata: Metadata = { title: "Today’s 100" };
 
 const STAGES = [
   ["Source", "Pick 100 companies on the map"],
@@ -59,16 +59,16 @@ export default async function OutboundPage() {
   const first = top[0] ?? companies[0]?.id;
   // With nothing picked, the steps in between have nowhere to go but the map.
   const targets = [
-    "/",
-    first ? "#today" : "/",
-    first ? "#today" : "/",
-    first ? `/companies/${first}` : "/",
+    "/map",
+    first ? "#today" : "/map",
+    first ? "#today" : "/map",
+    first ? `/companies/${first}` : "/map",
     "/email",
-    "/clients",
+    "/pipeline",
   ];
   return (
     <Page
-      title="Outbound Command Centre"
+      title="Today’s 100"
       intro={listTitle({ name, isDaily: true })}
       action={
         <div className="flex flex-wrap gap-2">
@@ -77,7 +77,7 @@ export default async function OutboundPage() {
               Export call list
             </a>
           )}
-          <Link href="/" className={quietButton}>
+          <Link href="/map" className={quietButton}>
             Pick on the map
           </Link>
         </div>
@@ -127,7 +127,7 @@ export default async function OutboundPage() {
           top={top}
         />
       ) : (
-        <NextStep href="/" action="Pick on the map">
+        <NextStep href="/map" action="Pick on the map">
           Nothing picked yet today. Press “Add the best 100 to today” on the
           map.
         </NextStep>

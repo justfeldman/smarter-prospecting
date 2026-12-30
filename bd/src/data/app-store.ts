@@ -65,6 +65,7 @@ import {
   type InstagramAccount,
   type InstagramReview,
   type LinkedInMessage,
+  type Member,
   type Question,
   type RecordSummary,
   type Research,
@@ -81,10 +82,15 @@ const HISTORY = 20;
 const INSTAGRAM = "review.instagram";
 const LINKEDIN = "message.linkedin";
 
-/** Our companies with the id that the map knows them by. $1 is the organization. */
 /** A company we do something with. A prospect that became a client has no open prospect status. */
 const IN_PLAY = `r.ended_on IS NULL
   AND (r.kind = 'client' OR r.kind = 'prospect' AND r.status <> 'new')`;
+/** The open relationship with a company, also when nobody has judged it yet. */
+const ON_THE_BOOKS = "r.ended_on IS NULL AND r.kind IN ('client', 'prospect')";
+/** What passes between a company and us, as the database calls it. */
+const OUTREACH_TYPES =
+  "'email', 'call', 'visit', 'dm', 'linkedin', 'talk', 'reply', 'meeting'";
+/** Our companies with the id that the map knows them by. $1 is the organization. */
 const COMPANIES = `(SELECT c.*, coalesce(i.external_id, c.id::text) AS map_id
   FROM companies c LEFT JOIN LATERAL (
     SELECT external_id FROM company_identifiers
@@ -266,18 +272,22 @@ export class Store {
         lists,
         memberOf: [],
         history: [],
+        ownerId: null,
+        members: await this.members(),
       };
     const [own] = await this.rows<{
       notes: string | null;
       answers: Answers | null;
       status: string | null;
       next: string | null;
+      owner: string | null;
       lists: string[];
     }>(
       `SELECT c.notes,
          (SELECT jsonb_object_agg(substr(kind, 8), content) FROM facts
           WHERE company_id = c.id AND kind LIKE 'answer.%') AS answers,
-         r.status, r.next_step_on AS next,
+         r.status, r.next_step_on AS next, (SELECT r.owner_id FROM company_relationships r
+          WHERE r.company_id = c.id AND r.owner_id IS NOT NULL AND ${ON_THE_BOOKS} LIMIT 1) AS owner,
          ARRAY(SELECT prospect_list_id::text FROM prospect_list_entries
           WHERE company_id = c.id AND deleted_at IS NULL) AS lists
        FROM companies c LEFT JOIN company_relationships r ON r.company_id = c.id AND ${IN_PLAY}
@@ -306,6 +316,8 @@ export class Store {
       lists,
       memberOf: own.lists,
       history: await this.history(companyId),
+      ownerId: own.owner,
+      members: await this.members(),
     };
   }
 
@@ -316,7 +328,7 @@ export class Store {
       `SELECT occurred_at AS at, type, summary AS text, details ->> 'to' AS to,
          user_id IS NOT NULL AS "byUser",
          (SELECT name FROM users WHERE id = user_id AND user_id <> $3) AS "by"
-       FROM activities WHERE organization_id = $1 AND company_id = $2
+       FROM activities WHERE organization_id = $1 AND company_id = $2 AND removed_at IS NULL
        ORDER BY occurred_at DESC, created_at DESC LIMIT ${HISTORY}`,
       companyId,
       this.userId,
@@ -752,7 +764,7 @@ export class Store {
   private async touches(companyId?: string): Promise<Map<string, Touches>> {
     const rows = await this.rows<{ company: string; kind: OutreachKind }>(
       `SELECT company_id AS company, type AS kind FROM activities
-       WHERE organization_id = $1 AND type IN ('email', 'call', 'visit', 'dm', 'linkedin', 'reply', 'meeting')
+       WHERE organization_id = $1 AND removed_at IS NULL AND type IN (${OUTREACH_TYPES})
          AND ($2::uuid IS NULL OR company_id = $2)
        ORDER BY occurred_at, created_at`,
       companyId ?? null,
@@ -793,6 +805,12 @@ export class Store {
           nextStepOn: followUp,
         });
       }
+      // Whoever reaches them first looks after them, until somebody says otherwise.
+      await db.query(
+        `UPDATE company_relationships r SET owner_id = $3
+         WHERE organization_id = $1 AND company_id = $2 AND owner_id IS NULL AND ${ON_THE_BOOKS}`,
+        [this.organization, companyId, this.userId],
+      );
       await record(
         db,
         this.session,
@@ -806,9 +824,9 @@ export class Store {
 
   private async outreach(companyId: string): Promise<OutreachItem[]> {
     return this.rows<OutreachItem>(
-      `SELECT occurred_at AS at, type AS kind, coalesce(details ->> 'text', summary) AS text
+      `SELECT id, occurred_at AS at, type AS kind, coalesce(details ->> 'text', summary) AS text
        FROM activities WHERE organization_id = $1 AND company_id = $2
-         AND type IN ('email', 'call', 'visit', 'dm', 'linkedin', 'reply', 'meeting')
+         AND removed_at IS NULL AND type IN (${OUTREACH_TYPES})
        ORDER BY occurred_at DESC, created_at DESC`,
       companyId,
     );
@@ -818,7 +836,7 @@ export class Store {
   async emailedSince(moment: string): Promise<string[]> {
     const rows = await this.rows<{ id: string }>(
       `SELECT c.map_id AS id FROM activities a JOIN ${COMPANIES} c ON c.id = a.company_id
-       WHERE a.organization_id = $1 AND a.type = 'email' AND a.occurred_at >= $2`,
+       WHERE a.organization_id = $1 AND a.removed_at IS NULL AND a.type = 'email' AND a.occurred_at >= $2`,
       moment,
     );
     return rows.map(({ id }) => id);
@@ -829,7 +847,7 @@ export class Store {
     return this.rows<Touch>(
       `SELECT c.map_id AS "companyId", a.occurred_at AS at, a.type AS kind
        FROM activities a JOIN ${COMPANIES} c ON c.id = a.company_id
-       WHERE a.organization_id = $1 AND a.type IN ('email', 'call', 'visit', 'dm', 'linkedin', 'reply', 'meeting')
+       WHERE a.organization_id = $1 AND a.removed_at IS NULL AND a.type IN (${OUTREACH_TYPES})
        ORDER BY a.occurred_at, a.created_at`,
     );
   }
@@ -930,30 +948,175 @@ export class Store {
 
   /** Null clears the status and its follow-up. */
   saveStage(id: string, stage: Stage | null): Promise<void> {
-    return this.change(id, async (db, companyId) => {
-      if (stage === "client") {
-        // The sale is won, and the relationship with a client begins.
-        const won = { status: "won", nextStepOn: null } as const;
-        await setRelationship(db, this.session, companyId, {
-          kind: "prospect",
-          ...won,
-        });
-        return setRelationship(db, this.session, companyId, {
-          kind: "client",
-          status: "active",
-        });
-      }
-      if (await this.isClient(db, companyId))
-        await setRelationship(db, this.session, companyId, {
-          kind: "client",
-          status: "ended",
-        });
+    return this.change(id, (db, companyId) =>
+      this.putStage(db, companyId, stage),
+    );
+  }
+
+  private async putStage(
+    db: Db,
+    companyId: string,
+    stage: Stage | null,
+  ): Promise<void> {
+    if (stage === "client") {
+      // The sale is won, and the relationship with a client begins.
+      const won = { status: "won", nextStepOn: null } as const;
       await setRelationship(db, this.session, companyId, {
         kind: "prospect",
-        ...(stage
-          ? { status: statusOf(stage) as "qualified" }
-          : { status: "new", nextStepOn: null }),
+        ...won,
       });
+      return setRelationship(db, this.session, companyId, {
+        kind: "client",
+        status: "active",
+      });
+    }
+    if (await this.isClient(db, companyId))
+      await setRelationship(db, this.session, companyId, {
+        kind: "client",
+        status: "ended",
+      });
+    await setRelationship(db, this.session, companyId, {
+      kind: "prospect",
+      ...(stage
+        ? { status: statusOf(stage) as "qualified" }
+        : { status: "new", nextStepOn: null }),
+    });
+  }
+
+  /**
+   * Takes back an entry that was wrong. It leaves the counts and the card, and the status goes back to what the
+   * entries before it say. A status that somebody chose apart from it stays.
+   */
+  removeOutreach(id: string, itemId: string): Promise<void> {
+    return this.change(id, async (db, companyId) => {
+      const key = [this.organization, companyId];
+      const { rows } = await db.query<{ at: string; kind: OutreachKind }>(
+        `UPDATE activities SET removed_at = now()
+         WHERE organization_id = $1 AND company_id = $2 AND id = $3 AND removed_at IS NULL
+           AND type IN (${OUTREACH_TYPES})
+         RETURNING occurred_at AS at, type AS kind`,
+        [...key, isUuid(itemId) ? itemId : null],
+      );
+      if (!rows[0]) throw notFound("entry");
+      const [{ at, kind }] = rows;
+      await record(
+        db,
+        this.session,
+        companyId,
+        "change",
+        `Entry taken back: ${OUTREACH[kind].done}`,
+      );
+      const left = await db.query<{ kind: OutreachKind; isLater: boolean }>(
+        `SELECT type AS kind, occurred_at > $3 AS "isLater" FROM activities
+         WHERE organization_id = $1 AND company_id = $2 AND removed_at IS NULL
+           AND type IN (${OUTREACH_TYPES}) ORDER BY occurred_at, created_at`,
+        [...key, at],
+      );
+      if (left.rows.some(({ isLater }) => isLater)) return;
+      // The same press may have made them a client, a no or a conversation.
+      const press = await db.query<{ to: string }>(
+        `UPDATE activities SET removed_at = CASE WHEN details ->> 'to' IN ('won', 'not_a_fit') THEN now() END
+         WHERE organization_id = $1 AND company_id = $2 AND type = 'status_change' AND removed_at IS NULL
+           AND occurred_at BETWEEN $3::timestamptz - interval '1 minute' AND $3::timestamptz + interval '1 minute'
+         RETURNING details ->> 'to' AS to`,
+        [...key, at],
+      );
+      const now = await db.query<{ status: string }>(
+        `SELECT status FROM company_relationships r
+         WHERE organization_id = $1 AND company_id = $2 AND ${IN_PLAY}`,
+        key,
+      );
+      const stage = now.rows[0] ? stageOf(now.rows[0].status) : null;
+      const ending = { client: "won", notFit: "not_a_fit" }[stage as string];
+      if (ending && !press.rows.some(({ to }) => to === ending)) return;
+      const chosen = await db.query<{ to: string }>(
+        `SELECT details ->> 'to' AS to FROM activities
+         WHERE organization_id = $1 AND company_id = $2 AND type = 'status_change'
+           AND removed_at IS NULL AND details ->> 'kind' = 'prospect'
+           AND details ->> 'to' IN ('research', 'qualified', 'contact', 'ready')
+         ORDER BY occurred_at DESC, created_at DESC LIMIT 1`,
+        key,
+      );
+      await this.putStage(
+        db,
+        companyId,
+        left.rows.reduce(
+          (before: Stage | null, item) => stageAfter(item.kind, before),
+          chosen.rows[0] ? stageOf(chosen.rows[0].to) : null,
+        ),
+      );
+      // The day to come back belonged to the entry.
+      if (!left.rows.length)
+        await db.query(
+          `UPDATE company_relationships r SET next_step_on = NULL
+           WHERE organization_id = $1 AND company_id = $2 AND ${IN_PLAY}`,
+          key,
+        );
+    });
+  }
+
+  /** Corrects the words of an entry. */
+  changeOutreach(id: string, itemId: string, text: string): Promise<void> {
+    return this.change(id, async (db, companyId) => {
+      const { rows } = await db.query<{ kind: OutreachKind }>(
+        `SELECT type AS kind FROM activities WHERE organization_id = $1 AND company_id = $2
+           AND id = $3 AND removed_at IS NULL AND type IN (${OUTREACH_TYPES})`,
+        [this.organization, companyId, isUuid(itemId) ? itemId : null],
+      );
+      if (!rows[0]) throw notFound("entry");
+      await db.query(
+        `UPDATE activities SET summary = $2, details = details || jsonb_build_object('text', $3::text)
+         WHERE id = $1`,
+        [
+          itemId,
+          [OUTREACH[rows[0].kind].done, text].filter(Boolean).join(": "),
+          text,
+        ],
+      );
+    });
+  }
+
+  /** Who works here, for choosing who looks after a prospect. */
+  members(): Promise<Member[]> {
+    return this.rows<Member>(
+      `SELECT u.id, u.name FROM organization_members m JOIN users u ON u.id = m.user_id
+       WHERE m.organization_id = $1 ORDER BY m.created_at, u.id`,
+    );
+  }
+
+  /** Who looks after each prospect. */
+  async owners(): Promise<Record<string, string>> {
+    const rows = await this.rows<{ id: string; owner: string }>(
+      `SELECT c.map_id AS id, r.owner_id AS owner
+       FROM company_relationships r JOIN ${COMPANIES} c ON c.id = r.company_id
+       WHERE r.organization_id = $1 AND r.owner_id IS NOT NULL AND ${ON_THE_BOOKS}`,
+    );
+    return Object.fromEntries(rows.map(({ id, owner }) => [id, owner]));
+  }
+
+  async saveOwner(id: string, userId: string | null): Promise<void> {
+    // Read before the change: inside it, a second question would wait for ever.
+    const members = await this.members();
+    return this.change(id, async (db, companyId) => {
+      const member = userId && members.find((one) => one.id === userId);
+      if (userId && !member) throw notFound("member");
+      const update = () =>
+        db.query(
+          `UPDATE company_relationships r SET owner_id = $3
+           WHERE organization_id = $1 AND company_id = $2 AND ${ON_THE_BOOKS}`,
+          [this.organization, companyId, userId],
+        );
+      if (!(await update()).rowCount) {
+        await this.putStage(db, companyId, null);
+        await update();
+      }
+      await record(
+        db,
+        this.session,
+        companyId,
+        "change",
+        member ? `${member.name} looks after them` : "Nobody looks after them",
+      );
     });
   }
 

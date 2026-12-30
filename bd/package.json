@@ -47,5 +47,9 @@
     "sql.js": "^1.17.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "overrides": {
+    "css-what": "^8.1.0",
+    "parse5": "^8.1.1"
   }
 }

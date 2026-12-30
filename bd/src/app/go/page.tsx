@@ -14,13 +14,13 @@ import { centreOf } from "@/features/notices/notices";
 import { isTry } from "@/features/outreach/plan";
 import { COUNTRIES, COUNTRY_KEYS, isCountry } from "@/lib/countries";
 
-export const metadata: Metadata = { title: "To do" };
+export const metadata: Metadata = { title: "Reach out" };
 
 /** Enough for an outing. More follow as these are done. */
 const SHOWN = 25;
 const HISTORY = 5;
 
-/** The phone's first page: what to do next, without the map. */
+/** Whom to contact next, one at a time. */
 export default async function GoPage({ searchParams }: PageProps<"/go">) {
   await connection();
   const wanted = String((await searchParams).country ?? "");
@@ -41,6 +41,9 @@ export default async function GoPage({ searchParams }: PageProps<"/go">) {
     messages,
     pipelines,
     daily: list ? ((await saved.list(list.id))?.companies ?? []) : [],
+    ready: (await saved.savedCompanies()).filter(
+      ({ id }) => pipelines[id]?.stage === "ready",
+    ),
     companies: await saved.companies(country),
     fits,
     refused: (id) => !!summaries[id]?.refusesEmail,
@@ -73,7 +76,8 @@ export default async function GoPage({ searchParams }: PageProps<"/go">) {
   const done = events.filter(({ at, kind }) => at >= start && isTry(kind));
   return (
     <Page
-      title="To do"
+      section="reach"
+      title="Reach out"
       intro={
         <span className="tabular-nums">
           {todos.length} waiting, {done.length} done today

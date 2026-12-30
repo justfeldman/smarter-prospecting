@@ -46,7 +46,7 @@ function said(error: unknown): string {
   return "That did not work. Try again.";
 }
 
-/** Runs something that signs in, then opens the map. */
+/** Runs something that signs in, then opens the first page: on a phone, what is close by. */
 async function enter(work: () => Promise<string>): Promise<Answer> {
   try {
     checkAddress(await headers());
@@ -54,7 +54,8 @@ async function enter(work: () => Promise<string>): Promise<Answer> {
   } catch (error) {
     return { error: said(error) };
   }
-  redirect("/");
+  const isPhone = /\bMobile\b/.test((await headers()).get("user-agent") ?? "");
+  redirect(isPhone ? "/near" : "/");
 }
 
 export async function enterAccount(form: FormData): Promise<Answer> {

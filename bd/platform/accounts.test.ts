@@ -203,6 +203,44 @@ for (const [name, open] of DATABASES)
       );
     });
 
+    test("one person looks after a prospect, and a wrong entry can be taken back", async () => {
+      const mine = new Store(db, owner);
+      const [, member] = await progress(db, owner, "2020-01-01T00:00:00Z");
+      const { rows } = await db.query<{ id: string }>(
+        "INSERT INTO companies (organization_id, name) VALUES ($1, 'Thistlewick') RETURNING id",
+        [owner.organizationId],
+      );
+      const [{ id }] = rows;
+      const card = async () => (await mine.record(id))!;
+      const before = (await outreachEvents(db, owner)).length;
+      const had = (await card()).outreach.length;
+
+      await mine.saveOwner(id, member.userId);
+      assert.equal((await card()).ownerId, member.userId);
+      await assert.rejects(mine.saveOwner(id, id), code("not_found"));
+
+      await mine.logOutreach(id, "visit", "", null);
+      await mine.logOutreach(id, "talk", "Liked the samples", "2027-01-05");
+      await mine.saveStage(id, "notFit");
+      assert.equal((await card()).pipeline?.stage, "notFit");
+      // Reaching out does not take a prospect from whoever looks after it.
+      assert.equal((await card()).ownerId, member.userId);
+
+      const [talk, visit] = (await card()).outreach;
+      await mine.changeOutreach(id, talk.id, "Liked two samples");
+      assert.equal((await card()).outreach[0].text, "Liked two samples");
+      await mine.removeOutreach(id, talk.id);
+      assert.equal((await card()).pipeline?.stage, "contacted");
+      await mine.removeOutreach(id, visit.id);
+      assert.equal((await card()).outreach.length, had);
+      assert.equal((await card()).pipeline?.followUp ?? null, null);
+      assert.equal((await outreachEvents(db, owner)).length, before);
+      await assert.rejects(
+        mine.removeOutreach(id, visit.id),
+        code("not_found"),
+      );
+    });
+
     test("a new password signs out, and removing ends access at once", async () => {
       const [, member] = await progress(db, owner, "2020-01-01T00:00:00Z");
       const old = await signIn(db, dana.email, dana.password);

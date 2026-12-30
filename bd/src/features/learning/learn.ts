@@ -24,7 +24,7 @@ import {
   type Segment,
   SEGMENTS,
 } from "../../lib/segments.ts";
-import { isTry } from "../outreach/plan.ts";
+import { isAnswer, isTry } from "../outreach/plan.ts";
 import type { Fits } from "../map/filters.ts";
 
 /** Days without an answer before we count it as none. */
@@ -143,14 +143,12 @@ export function outcomes(
     const from = all.findIndex(({ kind }) => isTry(kind));
     // Somebody who came to us tells nothing about our outreach.
     if (from < 0 || all.slice(0, from).length) return [];
-    const reply = all.findIndex(
-      ({ kind }) => kind === "reply" || kind === "meeting",
-    );
+    const reply = all.findIndex(({ kind }) => isAnswer(kind));
     const stage = pipelines[company.id]?.stage;
     const answer: Answer =
       stage === "notFit"
         ? "no"
-        : reply >= 0 ||
+        : all.some(({ kind }) => kind === "reply" || kind === "meeting") ||
             stage === "replied" ||
             stage === "meeting" ||
             stage === "client"

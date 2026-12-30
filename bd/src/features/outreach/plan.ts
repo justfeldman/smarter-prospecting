@@ -7,6 +7,7 @@ export const OUTREACH: Record<OutreachKind, { button: string; done: string }> =
     visit: { button: "Visited", done: "Visited" },
     dm: { button: "Sent a DM", done: "Messaged on Instagram" },
     linkedin: { button: "Sent on LinkedIn", done: "Messaged on LinkedIn" },
+    talk: { button: "We talked", done: "Talked with them" },
     reply: { button: "They replied", done: "They replied" },
     meeting: { button: "Meeting booked", done: "Meeting booked" },
   };
@@ -15,6 +16,10 @@ export const OUTREACH_KEYS = Object.keys(OUTREACH) as OutreachKind[];
 /** Whether we did this, and not they. */
 export const isTry = (kind: OutreachKind | "client" | "no"): boolean =>
   ["email", "call", "visit", "dm", "linkedin"].includes(kind);
+
+/** Whether they did something in return. A conversation is not a written reply, so the two are counted apart. */
+export const isAnswer = (kind: OutreachKind | "client" | "no"): boolean =>
+  ["talk", "reply", "meeting"].includes(kind);
 
 /** Days to wait after the first, second and third try without an answer. */
 const WAITS = [3, 4, 7];
@@ -28,7 +33,11 @@ export function nextFollowUp(
   today: string,
 ): string | null {
   const wait =
-    kind === "reply" ? 1 : kind === "meeting" ? null : WAITS[triesBefore];
+    kind === "reply" || kind === "talk"
+      ? 1
+      : kind === "meeting"
+        ? null
+        : WAITS[triesBefore];
   if (!wait) return null;
   const date = new Date(`${today}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + wait);
@@ -37,11 +46,14 @@ export function nextFollowUp(
   return date.toISOString().slice(0, 10);
 }
 
-/** The status after something happened. A booked meeting is not undone by another email. */
+/**
+ * The status after something happened. A booked meeting is not undone by another email. Talking alone is not interest:
+ * whoever logs it says so by choosing the status.
+ */
 export const stageAfter = (kind: OutreachKind, before?: Stage | null): Stage =>
   before === "client"
     ? "client"
-    : kind === "reply"
+    : kind === "reply" || (kind === "talk" && before === "replied")
       ? "replied"
       : kind === "meeting" || before === "meeting"
         ? "meeting"
@@ -76,7 +88,7 @@ export const PINS: Record<PinKind, { label: string; color: string }> = {
   called: { label: "Called", color: "#c25a00" },
   visited: { label: "Visited", color: "#0b7285" },
   messaged: { label: "Sent a message", color: "#b3246b" },
-  replied: { label: "They replied", color: "#7b3fc4" },
+  replied: { label: "In conversation", color: "#7b3fc4" },
   meeting: { label: "Meeting booked", color: "#1c7a3e" },
   client: { label: "Client", color: "#8a6500" },
   closed: { label: "Not a fit", color: "#2b3533" },
@@ -90,9 +102,11 @@ export function pinOf(pipeline?: Pipeline | null): PinKind {
         ? "called"
         : pipeline.last === "visit"
           ? "visited"
-          : pipeline.last === "dm" || pipeline.last === "linkedin"
-            ? "messaged"
-            : "emailed";
+          : pipeline.last === "talk"
+            ? "replied"
+            : pipeline.last === "dm" || pipeline.last === "linkedin"
+              ? "messaged"
+              : "emailed";
     case "replied":
       return "replied";
     case "meeting":

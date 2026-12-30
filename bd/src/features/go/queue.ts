@@ -31,6 +31,7 @@ export function todosOf({
   messages,
   pipelines,
   daily,
+  ready,
   companies,
   fits,
   refused,
@@ -44,6 +45,8 @@ export function todosOf({
   pipelines: Record<string, Pipeline>;
   /** Today's list. When there is none, the best fit of `companies` stands in. */
   daily: readonly Company[];
+  /** Prospects somebody marked as ready to contact. */
+  ready: readonly Company[];
   companies: readonly Company[];
   fits: Record<string, FitSummary>;
   refused: (companyId: string) => boolean;
@@ -117,6 +120,15 @@ export function todosOf({
             Number(hasName(b.id)) - Number(hasName(a.id)) ||
             fits[b.id].score! - fits[a.id].score!,
         );
+  for (const { id } of ready
+    .filter(isNew)
+    .toSorted(
+      (a, b) =>
+        Number(isAwake(b)) - Number(isAwake(a)) ||
+        (fits[b.id]?.score ?? 0) - (fits[a.id]?.score ?? 0),
+    )
+    .slice(0, NEW_CALLS))
+    add(id, "call", "You put them in the pipeline.");
   for (const { id } of best
     .filter(isNew)
     .toSorted((a, b) => Number(isAwake(b)) - Number(isAwake(a)))

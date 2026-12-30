@@ -3,6 +3,7 @@ import { Source_Serif_4 } from "next/font/google";
 import Link from "next/link";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
+import { Tabs } from "@/components/ui";
 import { store } from "@/data/store";
 import { today } from "@/data/today";
 import {
@@ -54,6 +55,7 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0">
+      <Tabs of="performance" />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 print:hidden">
         <nav aria-label="Period" className="flex gap-4">
           {Object.entries(PERIODS).map(([key, { label }]) => (
@@ -261,7 +263,7 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
             </div>
             {paper.more > 0 && (
               <p className="mt-3 text-muted">
-                {number(paper.more)} more did not fit on the page. The Clients
+                {number(paper.more)} more did not fit on the page. The Pipeline
                 page shows everybody.
               </p>
             )}

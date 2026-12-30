@@ -8,7 +8,7 @@ export default function NotFound() {
       intro="This page, company or list does not exist."
     >
       <Link href="/" className={quietButton}>
-        Back to the map
+        Back to the start
       </Link>
     </Page>
   );

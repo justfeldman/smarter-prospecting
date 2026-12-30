@@ -110,6 +110,35 @@ export async function saveStage(companyId: string, stage: Stage | null) {
   refresh();
 }
 
+/** Who looks after a prospect. Null for nobody. */
+export async function saveOwner(companyId: string, userId: string | null) {
+  await (
+    await store()
+  ).saveOwner(String(companyId), userId === null ? null : String(userId));
+  refresh();
+}
+
+/** Takes back an entry that was wrong. */
+export async function removeOutreach(companyId: string, id: string) {
+  await (await store()).removeOutreach(String(companyId), String(id));
+  refresh();
+}
+
+export async function changeOutreach(
+  companyId: string,
+  id: string,
+  text: string,
+) {
+  await (
+    await store()
+  ).changeOutreach(
+    String(companyId),
+    String(id),
+    String(text).trim().slice(0, 500),
+  );
+  refresh();
+}
+
 export async function saveFollowUp(companyId: string, date: string | null) {
   if (date !== null && !/^\d{4}-\d\d-\d\d$/.test(date))
     throw new Error("That is not a date");

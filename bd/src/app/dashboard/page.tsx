@@ -9,7 +9,7 @@ import { STAGES } from "@/features/pipeline/stages";
 import { COUNTRIES, COUNTRY_KEYS, isCountry } from "@/lib/countries";
 import { SEGMENTS } from "@/lib/segments";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "Our list" };
 
 const number = (value: number) => value.toLocaleString("en-CA");
 const share = (part: number, whole: number) =>
@@ -41,19 +41,20 @@ export default async function DashboardPage({
     ["High priority", total.high],
     ["With an ad tag", total.adTag],
     ["Decision-maker named", total.decisionMaker],
-    ["Ready for outreach", count("ready")],
+    ["Ready to contact", count("ready")],
   ] as const;
   const now = today();
   return (
     <Page
-      title="Dashboard"
+      section="performance"
+      title="Our list"
       intro={
         best
           ? `${SEGMENTS[best[0]].label} fit best so far: ${share(best[1].high, best[1].checked)} of those checked are high priority.`
           : "Check the fit of some companies on the map to see where to spend your time."
       }
       action={
-        <Link href="/" className={quietButton}>
+        <Link href="/map" className={quietButton}>
           Open the map
         </Link>
       }
@@ -158,7 +159,7 @@ export default async function DashboardPage({
               </ul>
             </Panel>
           ) : (
-            <NextStep href="/go" action="Open To do">
+            <NextStep href="/go" action="Reach out">
               None set. Reach somebody, then choose the day to go back to them.
             </NextStep>
           )}

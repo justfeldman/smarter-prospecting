@@ -1,30 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { textLink } from "@/components/ui";
 import type { CompanyRecord } from "@/data/model";
+import { canDecide } from "@/data/seniority";
+import { CompanyFit } from "@/features/fit/company-fit";
+import { FitBadge } from "@/features/fit/fit-badge";
+import { MarketingProfile } from "@/features/fit/marketing-profile";
+import { scoreFit } from "@/features/fit/score";
+import { CompanyLinkedIn } from "@/features/linkedin/editor";
+import { CompanyEmail } from "@/features/outreach/composer";
+import { LogOutreach } from "@/features/outreach/log-outreach";
+import { NextStepBar } from "@/features/pipeline/next-step";
+import { SEGMENTS } from "@/lib/segments";
 import { CompanyActions } from "./company-actions";
 import { CompanyContacts } from "./company-contacts";
 import { CompanyDetails } from "./company-details";
-import { canDecide } from "@/data/seniority";
-import { MarketingProfile } from "@/features/fit/marketing-profile";
-import { StagePicker } from "@/features/pipeline/stage-picker";
-import { CompanyEmail } from "@/features/outreach/composer";
-import { LogOutreach } from "@/features/outreach/log-outreach";
-import { CompanyFit } from "@/features/fit/company-fit";
-import { CompanyLinkedIn } from "@/features/linkedin/editor";
 import { CompanyHistory } from "./company-history";
 import { CompanyNotes } from "./company-notes";
 import { CompanyResearch } from "./company-research";
+import { describe } from "./company-table";
+import { CompanyWhy } from "./company-why";
 
-const TABS = [
-  "Overview",
-  "Outreach",
-  "Marketing",
-  "Contacts",
-  "Research",
-] as const;
-
-/** The shared company record. The map panel and the company page both show exactly this. */
+/** The shared company record. The map panel and the company page both show exactly this, in the order of the work. */
 export function CompanyProfile({
   id,
   initial = null,
@@ -36,7 +34,6 @@ export function CompanyProfile({
 }) {
   const [record, setRecord] = useState(initial);
   const [failed, setFailed] = useState(false);
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
 
   const reload = useCallback(async () => {
     try {
@@ -72,41 +69,139 @@ export function CompanyProfile({
     );
   }
   const { company, research, check, answers, contacts, pipeline } = record;
+  const hasDecisionMaker = contacts.some(({ title }) => canDecide(title));
+  const fit =
+    check?.status === "done" || Object.keys(answers).length
+      ? scoreFit(
+          company,
+          check?.status === "done" ? check.evidence : [],
+          answers,
+          hasDecisionMaker,
+        )
+      : null;
+  const { opener } = SEGMENTS[company.segment];
   return (
-    <div className="grid gap-5">
-      <div
-        role="tablist"
-        aria-label="Company card"
-        className="grid grid-cols-5 border-b border-line"
-      >
-        {TABS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            id={`tab-${name}`}
-            aria-selected={tab === name}
-            aria-controls="company-tab"
-            onClick={() => setTab(name)}
-            className={`h-11 border-b-2 text-[13px] font-medium sm:text-sm ${
-              tab === name
-                ? "border-accent text-accent-strong"
-                : "border-transparent text-muted hover:text-ink"
-            }`}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      <div
-        role="tabpanel"
-        id="company-tab"
-        aria-labelledby={`tab-${tab}`}
-        className="grid gap-6"
-      >
-        {tab === "Overview" && (
-          <>
-            <StagePicker companyId={id} pipeline={pipeline} onChange={reload} />
+    <div className="@container">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+        <header className="grid gap-2">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <FitBadge
+              fit={{
+                status: check?.status ?? null,
+                score: fit?.score ?? null,
+                priority: fit?.priority ?? null,
+                adTag: false,
+              }}
+            />
+            {describe(company)}
+          </p>
+          <p className="flex flex-wrap gap-x-5 gap-y-1">
+            {company.phone && (
+              <a
+                className={`${textLink} tabular-nums`}
+                href={`tel:${company.phone.replace(/[^\d+]/g, "")}`}
+              >
+                {company.phone}
+              </a>
+            )}
+            {company.website && (
+              <a
+                className={textLink}
+                href={company.website}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {company.website
+                  .replace(/^https?:\/\/(www\.)?/, "")
+                  .replace(/\/$/, "")}
+              </a>
+            )}
+            <a
+              className={textLink}
+              href={`https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: `${company.name}, ${company.address}` })}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {company.address || "Find on Google Maps"}
+            </a>
+          </p>
+        </header>
+        <NextStepBar record={record} todayName={todayName} onChange={reload} />
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-7 @3xl:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
+            <Part title="Why this business">
+              <CompanyWhy record={record} />
+              <More title="How the score adds up">
+                <CompanyFit
+                  company={company}
+                  check={check}
+                  answers={answers}
+                  hasDecisionMaker={hasDecisionMaker}
+                  onChange={reload}
+                />
+              </More>
+              <More title="Their marketing">
+                <MarketingProfile
+                  company={company}
+                  check={check}
+                  answers={answers}
+                  instagram={record.instagram}
+                />
+              </More>
+              <More title="What we read on their website">
+                <CompanyResearch
+                  company={company}
+                  research={research}
+                  contacts={contacts}
+                  onChange={reload}
+                />
+              </More>
+            </Part>
+            <Part title="Who to contact">
+              <CompanyContacts
+                companyId={id}
+                companyName={company.name}
+                contacts={contacts}
+                researched={research?.status === "done"}
+                onChange={reload}
+              />
+            </Part>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-7">
+            <Part title="What to say">
+              {opener && (
+                <p>
+                  <span className="text-muted">Ask:</span> “{opener}”
+                </p>
+              )}
+              <CompanyNotes companyId={id} notes={record.notes} />
+              <CompanyLinkedIn
+                companyId={id}
+                company={company.name}
+                message={record.linkedin}
+                contacts={contacts}
+                onChange={reload}
+              />
+              <CompanyEmail
+                record={record}
+                todayName={todayName}
+                onChange={reload}
+              />
+            </Part>
+            <Part title="What happened">
+              <LogOutreach
+                companyId={id}
+                pipeline={pipeline}
+                items={record.outreach}
+                todayName={todayName}
+                onChange={reload}
+              />
+              <CompanyHistory items={record.history} />
+            </Part>
+          </div>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t border-line pt-4">
+          <More title="Lists">
             <CompanyActions
               companyId={id}
               lists={record.lists}
@@ -114,69 +209,33 @@ export function CompanyProfile({
               todayName={todayName}
               onChange={reload}
             />
+          </More>
+          <More title="Directory facts">
             <CompanyDetails company={company} />
-          </>
-        )}
-        {tab === "Outreach" && (
-          <>
-            <LogOutreach
-              companyId={id}
-              pipeline={pipeline}
-              items={record.outreach}
-              todayName={todayName}
-              onChange={reload}
-            />
-            <CompanyLinkedIn
-              companyId={id}
-              company={company.name}
-              message={record.linkedin}
-              contacts={contacts}
-              onChange={reload}
-            />
-            <CompanyEmail
-              record={record}
-              todayName={todayName}
-              onChange={reload}
-            />
-          </>
-        )}
-        {tab === "Marketing" && (
-          <MarketingProfile
-            company={company}
-            check={check}
-            answers={answers}
-            instagram={record.instagram}
-          />
-        )}
-        {tab === "Contacts" && (
-          <CompanyContacts
-            companyId={id}
-            companyName={company.name}
-            contacts={contacts}
-            researched={research?.status === "done"}
-            onChange={reload}
-          />
-        )}
-        {tab === "Research" && (
-          <>
-            <CompanyFit
-              company={company}
-              check={check}
-              answers={answers}
-              hasDecisionMaker={contacts.some(({ title }) => canDecide(title))}
-              onChange={reload}
-            />
-            <CompanyResearch
-              company={company}
-              research={research}
-              contacts={contacts}
-              onChange={reload}
-            />
-            <CompanyNotes companyId={id} notes={record.notes} />
-            <CompanyHistory items={record.history} />
-          </>
-        )}
+          </More>
+        </div>
       </div>
     </div>
+  );
+}
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <h2 className="border-b border-line pb-2 text-lg font-semibold">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** Kept out of the way until somebody wants it. */
+function More({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details>
+      <summary className="cursor-pointer py-1 font-medium">{title}</summary>
+      <div className="pb-2 pt-3">{children}</div>
+    </details>
   );
 }

@@ -55,22 +55,12 @@ export function MapLegend({
       </li>
     </ul>
   );
-  const box =
-    "absolute left-3 top-3 z-10 rounded-md border border-line bg-surface";
   return (
-    <>
-      <section
-        aria-label="Colours"
-        className={`${box} hidden w-52 p-1.5 lg:block`}
-      >
-        {list}
-      </section>
-      <details className={`${box} lg:hidden`}>
-        <summary className="flex h-10 cursor-pointer list-none items-center px-3 font-medium [&::-webkit-details-marker]:hidden">
-          Colours{chosen.size > 0 && ` (${chosen.size})`}
-        </summary>
-        <div className="w-52 border-t border-line p-1.5">{list}</div>
-      </details>
-    </>
+    <details className="absolute left-3 top-3 z-10 rounded-md border border-line bg-surface">
+      <summary className="flex h-10 cursor-pointer list-none items-center px-3 font-medium [&::-webkit-details-marker]:hidden">
+        Colours{chosen.size > 0 && ` (${chosen.size})`}
+      </summary>
+      <div className="w-52 border-t border-line p-1.5">{list}</div>
+    </details>
   );
 }

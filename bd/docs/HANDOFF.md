@@ -2,6 +2,26 @@
 
 Read this first, then `README.md`. Update this file at the end of every session.
 
+## Structure
+
+The app is for outreach: whom to contact, why, what to say, and what happened. The user decided this on 2026-12-30. Four
+sections and Settings are in the menu; everything else is a view inside them or works in the background.
+
+| Section | Pages |
+|---|---|
+| Find | `/` best prospects and a request in words, `/map`, `/near`, `/companies` lists, `/contacts` people |
+| Reach out | `/go` next in line, `/check-in` feedback, `/linkedin` approve, `/instagram` |
+| Pipeline | `/pipeline`, one status for each prospect. The rules are in `src/features/pipeline/steps.ts` |
+| Performance | `/performance`, `/news` one-page report, `/dashboard` numbers of our list |
+| Settings | `/email`, `/connections`, `/team`, `/ai`, `/reader`, `/email/campaign`, `/outbound` |
+
+- **A request in words:** `src/features/find/ask.ts` reads it by fixed rules, not AI, and the page shows what was understood.
+  Employees are not known, and it says so.
+- **Events are counted apart:** a call, a visit, a conversation (`talk`) and a written reply (`reply`). Never merge them.
+- **Assigned person:** `company_relationships.owner_id`. Whoever first logs something gets the prospect if nobody has it.
+- **A wrong entry** can be corrected or taken back on the card. It stays in the database with `removed_at`.
+- An individual prospect is the record. A campaign is a way to work on a group of them.
+
 ## What works
 
 - **Map:** about 50,000 businesses in Canada and 43,000 in Australia, one country at a time. Filter by
@@ -9,16 +29,15 @@ Read this first, then `README.md`. Update this file at the end of every session.
   contact details. Clicking a pin opens the company card.
 - **Pin colours:** not contacted, emailed, called, replied, meeting, not a fit, and a red ring when a
   follow-up is due. The legend filters. Definitions are in `features/outreach/plan.ts`.
-- **Company card:** `CompanyProfile`, with five tabs, on the map and at `/companies/[id]`.
+- **Company card:** `CompanyProfile`, one page in the order of the work: next step, why, who, what to
+  say, what happened. The map shows the same card.
 - **Fit:** a check of the home page, up to 200 companies at a time, scored on five questions.
 - **Outreach:** every email, call, reply and meeting is logged with a follow-up date. Tries count up
   until they answer, four at most.
 - **Email:** four templates that fill themselves in, a test to yourself, and one email at a time to a
-  company from its Outreach tab. See "Sending email".
+  company from its card. See "Sending email".
 - **Campaign:** `/email/campaign` picks the first 1,000 (600 in Australia, 400 in Canada) into a normal
   list, prepares each day's emails and sends them one by one after one approval.
-- **Clients:** `/clients` shows clients, meetings, replies and everyone who has not answered, with the
-  person and the next step.
 - **Accounts:** optional. `/team` makes them, invites people and shows progress. See "Accounts".
 - **Connections:** `/connections`: Outlook with calendar and OneDrive, Gmail, Calendly, Hunter and Apollo, for each user.
 - **Check in:** `/check-in`, for somebody with no time. Fixed rules in `src/features/checkin/understand.ts` turn a
@@ -27,24 +46,24 @@ Read this first, then `README.md`. Update this file at the end of every session.
 - **Notification Centre:** the bell in the corner, `src/features/notices`. It is made from the outreach log and looks
   every 30 seconds; what is new is kept for each member (`organization_members.notices_seen_at`). Outlook replies
   reach it through the engine. It sends nothing outside the app.
-- **Instagram messages:** the card over the map, `src/features/instagram/{messages,messenger}`. A person copies and
+- **Instagram messages:** under Instagram on `/go`, `src/features/instagram/{messages,messenger}`. A person copies and
   sends each one, at most 20 a day, one reminder. The step is logged as `dm`. Instagram's API cannot write to somebody
   who has not written first, so do not try to automate the first message.
 - **LinkedIn:** `/linkedin` drafts and approves, `/go` sends. `src/features/linkedin/write.ts` writes by fixed rules from
   recent news or their website, at most 200 characters. One message for each company, a fact of kind `message.linkedin`:
   draft, approved, sent, accepted, done. Steps are logged as `linkedin`. Never read LinkedIn or send there by machine.
-- **To do:** `/go`, one task at a time, no map. The order is in `src/features/go/queue.ts`.
-  Phones install it from `src/app/manifest.ts`. The preview starts there on a phone, and takes over what the same
+- **Reach out:** `/go`, one task at a time, no map. The order is in `src/features/go/queue.ts`.
+  Phones install it from `src/app/manifest.ts`. The preview takes over what the same
   person did on another device (`pull` in `preview/saved.ts`).
 - **Near me:** `/near`, the phone's first page, made for a salesperson who travels. Businesses around a town, a postcode or
   the phone's own location (`src/features/near/places.ts`), with whom to ask for, directions and a call. "My list" is the
   ordinary list named On the road, so anybody can add to it. Feedback is logged as a `visit` or a `call`; with a day to go
   back it moves to Later. The location is used for the answer and never kept. claude.ai has no location for pages, so the
   preview offers towns and postcodes only.
-- **Spotlight:** floats over the map on a computer. `src/features/spotlight/rank.ts` gives up to 100 points for fit, news,
+- **Spotlight:** the ranking behind Find. `src/features/spotlight/rank.ts` gives up to 100 points for fit, news,
   the person known, what our outreach taught us, size and reach, each with its reason. The chips are wishes that must all
   be true. Weights are at the top of the file.
-- **Next Call:** a full-screen run through the calls in To do, `src/features/go/next-call.tsx`. It counts down from five,
+- **Next Call:** a full-screen run through the calls in Reach out, `src/features/go/next-call.tsx`. It counts down from five,
   opens the phone's dialler, and the answer to "How did it go?" starts the next. A website is not told when a call ends
   or whether somebody answered, so that tap has to stay. Only in working hours there (`hours.ts`). The iPhone app in
   `../ios` has the same name and its own lists; it is a separate product.
@@ -267,18 +286,18 @@ organizations picks one with the header `x-organization-id`.
   sites counts as two.
 - Many sites name nobody with a job title. Some of the people found are not staff. Confirm a name.
 - The website reader ignores `crawl-delay`, does not run JavaScript, and its words for titles and refusals are English.
-- `npm audit` reports `cheerio`, which reads websites: a page built for it could make reading slow or
-  stop it. No fixed release exists yet as of 2026-12-28. It exposes no data. Check again.
+- `npm audit` still reports `domutils` through `cheerio`, which reads websites: a page built for it could make reading
+  slow or stop it. It exposes no data. `css-what` and `parse5` are pinned to fixed versions in `package.json`; a newer
+  `domutils` or `css-select` breaks `cheerio` 1.2.0 (tried on 2026-12-30). Check for a new `cheerio`.
 
 ## Next session
 
-**No new features until 20 real interactions by the co-founder are logged** (visits, calls, messages with an outcome; see
-Team and Clients). The user decided this on 2026-12-30. Fix what is broken, help with the shared copy on Render, and add
-businesses and names. Keep the look, the database and the workflows as they are.
+The user's stages of 2026-12-30: 1 four sections and 2 one page for each prospect are built, and so is one pipeline (5).
+Next, each after their go-ahead: 3 research that finds the decision-maker, 4 personal messages at the centre, 6 agents
+behind the pages (no AI provider is chosen), 7 more analytics. Nothing is sent without a person's approval.
 
-The loop to protect: Spotlight or the map finds a business, its Marketing tab says what they do, the pitch goes in the
-notes on its Research tab, "Add to On the road" gives it to whoever is travelling, and their feedback comes back to the
-card, the bell, Team and Clients.
+The loop to protect: Find shows a business, "Add to pipeline" makes it ready and puts it first on `/go`, an assigned person
+reaches out and says what happened, and that comes back to the card, the bell, Pipeline and Performance.
 
 The engine needs outcomes: the first batches of the campaign. The user's direction is
 `INDUSTRY-MAP.md`; its first stage waits for their go-ahead. The aim is their

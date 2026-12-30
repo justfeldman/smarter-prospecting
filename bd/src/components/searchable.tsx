@@ -2,7 +2,7 @@
 
 import { type ReactNode, useDeferredValue, useState } from "react";
 import { fits } from "@/lib/search";
-import { control, Panel } from "./ui";
+import { control, Panel, quietButton } from "./ui";
 
 export type Row = {
   key: string;
@@ -11,9 +11,13 @@ export type Row = {
   row: ReactNode;
 };
 
+/** More come with a button, so that a long list stays quick on a phone. */
+const SHOWN = 50;
+
 /** Rows with a search box above them. */
 export function Searchable({ label, rows }: { label: string; rows: Row[] }) {
   const [typed, setTyped] = useState("");
+  const [shown, setShown] = useState(SHOWN);
   const wanted = useDeferredValue(typed);
   const found = rows.filter(({ text }) => fits(text, wanted));
   return (
@@ -22,7 +26,10 @@ export function Searchable({ label, rows }: { label: string; rows: Row[] }) {
         <input
           type="search"
           value={typed}
-          onChange={(event) => setTyped(event.target.value)}
+          onChange={(event) => {
+            setTyped(event.target.value);
+            setShown(SHOWN);
+          }}
           aria-label={label}
           placeholder={label}
           autoComplete="off"
@@ -35,10 +42,22 @@ export function Searchable({ label, rows }: { label: string; rows: Row[] }) {
       {found.length ? (
         <Panel>
           <ul className="divide-y divide-line">
-            {found.map(({ key, row }) => (
+            {found.slice(0, shown).map(({ key, row }) => (
               <li key={key}>{row}</li>
             ))}
           </ul>
+          {found.length > shown && (
+            <div className="border-t border-line p-3">
+              <button
+                type="button"
+                className={`${quietButton} w-full`}
+                onClick={() => setShown(shown + SHOWN)}
+              >
+                Show {Math.min(SHOWN, found.length - shown)} more of{" "}
+                {(found.length - shown).toLocaleString("en-CA")}
+              </button>
+            </div>
+          )}
         </Panel>
       ) : (
         <p className="text-muted">

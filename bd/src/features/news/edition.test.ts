@@ -90,6 +90,7 @@ test("puts the best news first and tells each company's whole story", () => {
     calls: 1,
     visits: 0,
     messages: 0,
+    talks: 0,
     replies: 2,
     meetings: 1,
     clients: 0,

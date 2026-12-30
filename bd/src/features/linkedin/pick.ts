@@ -80,15 +80,22 @@ export function resultsOf(
 ): Results {
   const all = Object.values(messages);
   const written = new Set<string>();
-  const after = { reply: new Set<string>(), meeting: new Set<string>() };
+  const after = {
+    talk: new Set<string>(),
+    reply: new Set<string>(),
+    meeting: new Set<string>(),
+  };
   for (const { companyId, kind } of touches)
     if (kind === "linkedin") written.add(companyId);
-    else if ((kind === "reply" || kind === "meeting") && written.has(companyId))
+    else if (
+      (kind === "talk" || kind === "reply" || kind === "meeting") &&
+      written.has(companyId)
+    )
       after[kind].add(companyId);
   return {
     sent: written.size,
     accepted: all.filter(({ acceptedAt }) => acceptedAt).length,
-    replied: after.reply.size,
+    replied: after.reply.union(after.talk).size,
     meetings: after.meeting.size,
   };
 }

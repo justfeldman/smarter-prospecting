@@ -7,7 +7,7 @@ import { NextStep, Page, Panel, quietButton } from "@/components/ui";
 import { store } from "@/data/store";
 import { listTitle } from "@/data/today";
 
-export const metadata: Metadata = { title: "Companies" };
+export const metadata: Metadata = { title: "Lists" };
 
 export default async function CompaniesPage() {
   await connection();
@@ -16,11 +16,12 @@ export default async function CompaniesPage() {
   const companies = await saved.savedCompanies();
   return (
     <Page
-      title="Companies"
-      intro="Every business you have picked from the map. Each one has a single record, shared by every page."
+      section="find"
+      title="Lists"
+      intro="Every business you have picked, by list and all together."
       action={
         <Link href="/" className={quietButton}>
-          Find more on the map
+          Find more
         </Link>
       }
     >
@@ -62,7 +63,7 @@ export default async function CompaniesPage() {
           hasSearch
         />
       ) : (
-        <NextStep href="/" action="Pick on the map">
+        <NextStep href="/" action="Find prospects">
           Nothing saved yet. Businesses you pick appear here.
         </NextStep>
       )}

@@ -218,6 +218,7 @@ test("the phone shows who waits for us first, each company once", () => {
       gone: pipeline({ stage: "notFit" }),
     },
     daily: [],
+    ready: [],
     companies: [company("n"), company("mute", { phone: null }), company("no")],
     fits: { n: high, mute: high, no: high },
     refused: (id: string) => id === "no",

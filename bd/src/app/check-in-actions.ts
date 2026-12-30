@@ -84,48 +84,54 @@ export async function saveCheckIn(
   if (!Object.hasOwn(WHAT, what)) return { error: "Choose what happened." };
   if (followUp !== null && !/^\d{4}-\d\d-\d\d$/.test(followUp))
     return { error: "That is not a date." };
-  // A call that led to something is two steps: that is how the learning knows what a call brings.
+  // A call and what was said are two steps: that is how the learning knows what a call brings.
   const talk = entry.isVisit ? "visit" : "call";
   const isTalk = entry.byPhone || entry.isVisit;
+  const answer = isTalk ? "talk" : "reply";
   const called = async () => {
     if (isTalk) await saved.logOutreach(id, talk, "", null);
   };
   switch (what) {
-    case "noAnswer":
     case "call":
+      await called();
+      await saved.logOutreach(id, "talk", text, followUp);
+      break;
+    case "noAnswer":
     case "email":
     case "dm":
     case "linkedin":
       await saved.logOutreach(
         id,
-        what === "noAnswer" || what === "call" ? talk : what,
+        what === "noAnswer" ? talk : what,
         text,
         followUp,
       );
       break;
     case "later":
-      // On the phone it stays a call: "not now" is not interest.
-      await saved.logOutreach(id, isTalk ? talk : "reply", text, followUp);
+      await called();
+      await saved.logOutreach(id, answer, text, followUp);
       break;
     case "interested":
     case "meeting":
       await called();
       await saved.logOutreach(
         id,
-        what === "meeting" ? "meeting" : "reply",
+        what === "meeting" ? "meeting" : answer,
         text,
         followUp,
       );
+      // In a conversation the status does not move by itself.
+      if (what === "interested" && isTalk) await saved.saveStage(id, "replied");
       break;
     case "client":
       await called();
-      await saved.logOutreach(id, "reply", text, null);
+      await saved.logOutreach(id, answer, text, null);
       await saved.saveStage(id, "client");
       if (followUp) await saved.saveFollowUp(id, followUp);
       break;
     case "no":
       await called();
-      await saved.logOutreach(id, "reply", text, null);
+      await saved.logOutreach(id, answer, text, null);
       await saved.saveStage(id, "notFit");
       break;
     case "note": {

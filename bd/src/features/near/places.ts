@@ -1,6 +1,7 @@
 /** Where somebody is, and which businesses are close by. */
 import type { Company } from "../../data/model.ts";
 import { COUNTRIES, COUNTRY_KEYS, type Country } from "../../lib/countries.ts";
+import { plain } from "../../lib/search.ts";
 
 export type Point = { lat: number; lng: number };
 export type Place = Point & { label: string };
@@ -62,12 +63,6 @@ export const countriesAt = ({ lat, lng }: Point): Country[] =>
     return lng >= west && lng <= east && lat >= south && lat <= north;
   });
 
-const plain = (text: string) =>
-  text
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f.'’]/g, "")
-    .toLowerCase()
-    .trim();
 const titled = (city: string) =>
   city === city.toUpperCase()
     ? city

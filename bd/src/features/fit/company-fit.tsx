@@ -5,7 +5,6 @@ import { checkFit, saveAnswer } from "@/app/actions";
 import { quietButton, Source, textLink } from "@/components/ui";
 import type { Answers, Check, Company, Question } from "@/data/model";
 import { READS_WEB } from "@/lib/environment";
-import { SEGMENTS } from "@/lib/segments";
 import { FitBadge } from "./fit-badge";
 import { adLibraryUrl } from "./links";
 import { type Criterion, QUESTIONS, scoreFit } from "./score";
@@ -40,11 +39,10 @@ export function CompanyFit({
           hasDecisionMaker,
         )
       : null;
-  const { opener } = SEGMENTS[company.segment];
   return (
     <section className="grid gap-3">
       <div className="flex items-center gap-2">
-        <h3 className="font-semibold">Do they need us?</h3>
+        <h4 className="font-semibold">Do they need us?</h4>
         <FitBadge
           fit={{
             status: check?.status ?? null,
@@ -108,15 +106,6 @@ export function CompanyFit({
           </CriterionRow>
         ))}
       </ul>
-      {opener && (
-        <div className="rounded-md bg-accent-soft px-4 py-3">
-          <h4 className="font-semibold">Opening question</h4>
-          <p>“{opener}”</p>
-          <p className="mt-1 text-xs text-muted">
-            Our suggestion for {SEGMENTS[company.segment].label.toLowerCase()}.
-          </p>
-        </div>
-      )}
       <p className="text-xs text-muted">
         The points are our estimate from what their site shows. Your answers
         replace it.

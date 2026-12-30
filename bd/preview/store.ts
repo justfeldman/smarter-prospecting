@@ -215,6 +215,8 @@ export class Store implements Like<AppStore> {
       memberOf: this.memberships()[id] ?? [],
       // The page keeps what the user decided, not when.
       history: [],
+      ownerId: null,
+      members: [],
     };
   }
 
@@ -465,11 +467,39 @@ export class Store implements Like<AppStore> {
   private outreach(companyId: string): OutreachItem[] {
     return this.db
       .prepare(
-        "SELECT at, kind, text FROM outreach WHERE company_id = ? ORDER BY at DESC",
+        "SELECT at AS id, at, kind, text FROM outreach WHERE company_id = ? ORDER BY at DESC",
       )
       .all(companyId)
       .map((row) => ({ ...row }) as OutreachItem);
   }
+
+  removeOutreach(companyId: string, id: string): void {
+    this.transaction(() => {
+      const items = this.outreach(companyId);
+      this.db
+        .prepare("DELETE FROM outreach WHERE company_id = ? AND at = ?")
+        .run(companyId, id);
+      if (items[0]?.id !== id) return;
+      const left = items.slice(1).toReversed();
+      this.saveStage(
+        companyId,
+        left.reduce(
+          (before: Stage | null, { kind }) => stageAfter(kind, before),
+          null,
+        ),
+      );
+    });
+  }
+
+  changeOutreach(companyId: string, id: string, text: string): void {
+    this.db
+      .prepare("UPDATE outreach SET text = ? WHERE company_id = ? AND at = ?")
+      .run(text, companyId, id);
+  }
+
+  members = () => [];
+  owners = (): Record<string, string> => ({});
+  saveOwner = (): void => {};
 
   /** There is only one user. */
   readonly userId = "preview";

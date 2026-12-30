@@ -24,7 +24,7 @@ export function DueList({
     );
   if (!due.length)
     return (
-      <NextStep href="/go" action="Open To do">
+      <NextStep href="/go" action="Reach out">
         Nobody to go back to today. Start with somebody new.
       </NextStep>
     );
@@ -70,7 +70,7 @@ export function DueList({
         {due.length > limit && (
           <li>
             <Link
-              href="/outbound"
+              href="/pipeline"
               className="block px-4 py-2.5 text-muted hover:underline"
             >
               {due.length - limit} more

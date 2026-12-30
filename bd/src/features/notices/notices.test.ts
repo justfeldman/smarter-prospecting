@@ -62,7 +62,13 @@ test("tallies answers and who waits for us", () => {
     ],
   );
   assert.equal(centre.unseen, 3);
-  assert.deepEqual(centre.week, { reply: 2, meeting: 1, client: 1, no: 1 });
+  assert.deepEqual(centre.week, {
+    talk: 0,
+    reply: 2,
+    meeting: 1,
+    client: 1,
+    no: 1,
+  });
   assert.deepEqual([centre.answered, centre.contacted], [3, 4]);
   assert.deepEqual(
     centre.waiting.map(({ companyId }) => companyId),

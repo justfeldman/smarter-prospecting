@@ -33,8 +33,7 @@ import { describe } from "@/features/companies/company-table";
 import type { Bounds } from "./business-map";
 import { CompanyProfile } from "@/features/companies/company-profile";
 import { COUNTRIES, type Country } from "@/lib/countries";
-import { Messenger } from "@/features/instagram/messenger";
-import { Spotlight } from "@/features/spotlight/panel";
+import { FIND, SectionTabs } from "@/components/section-tabs";
 import { MapLegend } from "./map-legend";
 import { pinLooks } from "./pin-looks";
 import { FilterBar } from "./filter-bar";
@@ -43,7 +42,7 @@ import { Button, control, quietButton } from "@/components/ui";
 const BusinessMap = dynamic(() => import("./business-map"), { ssr: false });
 const ROWS = 100;
 
-// Kept while the app is open, so a visit to Outbound does not lose your place.
+// Kept while the app is open, so a visit to another page does not lose your place.
 type Loaded = Partial<Record<Country, CompaniesResponse>>;
 const fresh = (): { data: Loaded; country: Country; filters: Filters } => ({
   data: {},
@@ -80,13 +79,6 @@ export function MapExplorer({
   const [place, setPlace] = useState<string[] | null>(null);
   const [rows, setRows] = useState(ROWS);
   const [phoneView, setPhoneView] = useState<"map" | "list">("map");
-
-  // One at a time: together they would hide the map. A phone has no Spotlight.
-  const [floating, setFloating] = useState<"spotlight" | "messages" | null>(
-    "spotlight",
-  );
-  const toggle = (which: "spotlight" | "messages") =>
-    setFloating(floating === which ? null : which);
 
   useEffect(() => {
     // An empty country may have been opened since.
@@ -176,6 +168,7 @@ export function MapExplorer({
   return (
     <div className="flex h-full flex-col">
       <h1 className="sr-only">Prospecting map</h1>
+      <SectionTabs label="Find" tabs={FIND} isFlush />
       <FilterBar
         country={country}
         onCountry={changeCountry}
@@ -219,20 +212,6 @@ export function MapExplorer({
             chosen={filters.pins}
             onChange={(pins) => changeFilters({ ...filters, pins })}
           />
-          <div className="pointer-events-none absolute bottom-10 right-3 z-10 flex max-h-[calc(100%-7.5rem)] w-80 max-w-[calc(100%-1.5rem)] flex-col items-end gap-2">
-            <Spotlight
-              country={country}
-              isOpen={floating === "spotlight"}
-              onToggle={() => toggle("spotlight")}
-              onShow={(id) => pick([id])}
-            />
-            <Messenger
-              key={country}
-              country={country}
-              isOpen={floating === "messages"}
-              onToggle={() => toggle("messages")}
-            />
-          </div>
           {!data && (
             <div
               role="status"
@@ -275,7 +254,7 @@ export function MapExplorer({
               href="/outbound"
               className="text-accent-strong underline underline-offset-4"
             >
-              Open in Outbound
+              Open the list
             </Link>
           </p>
           {selected ? (
@@ -404,7 +383,7 @@ export function MapExplorer({
                   <li className="px-4 py-6 text-muted">
                     {data.readAt
                       ? "No businesses match. Clear a filter to see more."
-                      : "No state is open yet. The engine on the AI tab opens them one by one."}
+                      : "No state is open yet. Settings, Finding new businesses opens them one by one."}
                   </li>
                 )}
               </ul>

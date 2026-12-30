@@ -9,7 +9,7 @@ import ContactsPage from "@/app/contacts/page";
 import DashboardPage from "@/app/dashboard/page";
 import EmailPage from "@/app/email/page";
 import ListPage from "@/app/lists/[id]/page";
-import MapPage from "@/app/page";
+import MapPage from "@/app/map/page";
 import NewsPage from "@/app/news/page";
 import CheckInPage from "@/app/check-in/page";
 import GoPage from "@/app/go/page";
@@ -19,7 +19,10 @@ import InstagramPage from "@/app/instagram/page";
 import NotFoundPage from "@/app/not-found";
 import OutboundPage from "@/app/outbound/page";
 import CampaignPage from "@/app/email/campaign/page";
-import ClientsPage from "@/app/clients/page";
+import PipelinePage from "@/app/pipeline/page";
+import PerformancePage from "@/app/performance/page";
+import SettingsPage from "@/app/settings/page";
+import FindPage from "@/app/page";
 import AiPage from "@/app/ai/page";
 import { MainNav } from "@/components/main-nav";
 import type { Listing } from "@/data/directory";
@@ -180,7 +183,11 @@ const regionOf = (id: string) => {
 };
 
 const PAGES: [RegExp, PageFunction][] = [
-  [/^\/$/, MapPage as PageFunction],
+  [/^\/$/, FindPage as PageFunction],
+  [/^\/map$/, MapPage as PageFunction],
+  [/^\/pipeline$/, PipelinePage as unknown as PageFunction],
+  [/^\/performance$/, PerformancePage as unknown as PageFunction],
+  [/^\/settings$/, (async () => SettingsPage()) as PageFunction],
   [/^\/dashboard$/, DashboardPage as PageFunction],
   [/^\/companies$/, CompaniesPage as PageFunction],
   [/^\/companies\/(?<id>\w+)$/, CompanyPage as unknown as PageFunction],
@@ -189,7 +196,6 @@ const PAGES: [RegExp, PageFunction][] = [
   [/^\/outbound$/, OutboundPage as PageFunction],
   [/^\/lists\/(?<id>\d+)$/, ListPage as unknown as PageFunction],
   [/^\/email\/campaign$/, CampaignPage as PageFunction],
-  [/^\/clients$/, ClientsPage as PageFunction],
   [/^\/ai$/, AiPage as PageFunction],
   [/^\/check-in$/, CheckInPage as unknown as PageFunction],
   [/^\/go$/, GoPage as unknown as PageFunction],

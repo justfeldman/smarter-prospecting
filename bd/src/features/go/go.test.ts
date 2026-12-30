@@ -40,7 +40,7 @@ test("the first words say only what we know", () => {
     /^Hi, is Dana Whitlock there\?\nHi Dana, it’s Kit from Sample Studio\. We turn footage/,
   );
   assert.match(
-    openingOf(store, null, null, { at: "", kind: "email", text: "" }),
+    openingOf(store, null, null, { id: "1", at: "", kind: "email", text: "" }),
     /^Hi, who looks after your marketing\?\nHi\. I sent you an email/,
   );
 });

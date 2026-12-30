@@ -122,10 +122,18 @@ export type Pipeline = {
   last: OutreachKind | null;
 };
 
+/** Somebody on the team. */
+export type Member = { id: string; name: string };
+
 /** What passes between a company and us. We log it; nothing here is sent by the app. */
 export type OutreachKind =
-  "email" | "call" | "visit" | "dm" | "linkedin" | "reply" | "meeting";
-export type OutreachItem = { at: string; kind: OutreachKind; text: string };
+  "email" | "call" | "visit" | "dm" | "linkedin" | "talk" | "reply" | "meeting";
+export type OutreachItem = {
+  id: string;
+  at: string;
+  kind: OutreachKind;
+  text: string;
+};
 /** Who our emails come from. */
 export type Sender = {
   name: string;
@@ -261,6 +269,9 @@ export type CompanyRecord = {
   memberOf: string[];
   /** What happened lately, newest first. */
   history: HistoryItem[];
+  /** Who looks after them. */
+  ownerId: string | null;
+  members: Member[];
 };
 
 /** The parts of a record that fit in one row of a table. */

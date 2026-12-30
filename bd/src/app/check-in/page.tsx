@@ -12,7 +12,7 @@ import { byCompany, CAMPAIGN } from "@/features/outreach/campaign";
 import { DueList } from "@/features/outreach/due-list";
 import { OUTREACH } from "@/features/outreach/plan";
 
-export const metadata: Metadata = { title: "Check in" };
+export const metadata: Metadata = { title: "Say what happened" };
 
 const DUE = 5;
 const LATEST = 8;
@@ -53,7 +53,8 @@ export default async function CheckInPage() {
   const latest = events.toReversed().slice(0, LATEST);
   return (
     <Page
-      title="Check in"
+      section="reach"
+      title="Say what happened"
       intro="Say what happened with any business. We file it, plan the next step and learn from it."
     >
       <CheckIn today={today()} />

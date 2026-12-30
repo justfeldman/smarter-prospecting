@@ -135,7 +135,7 @@ export function InvitationEditor({
         )}
         {isApproved && isSame && (
           <p role="status" className="font-medium text-positive">
-            Approved. It is in To do on your phone.
+            Approved. It is in Reach out on your phone.
           </p>
         )}
         <button
@@ -174,7 +174,7 @@ export function CompanyLinkedIn({
   const { pending, problem, run } = useAction(onChange);
   const chosen = person || contacts[0]?.name;
   return (
-    <section className="grid gap-2">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <h3 className="font-semibold">LinkedIn</h3>
       {message ? (
         <>
@@ -208,7 +208,7 @@ export function CompanyLinkedIn({
         <div className="flex flex-wrap gap-2">
           <select
             aria-label="Whom to write to"
-            className={`${control} min-w-0 max-w-full`}
+            className={`${control} min-w-0 flex-[1_1_12rem]`}
             value={chosen}
             onChange={(event) => setPerson(event.target.value)}
           >

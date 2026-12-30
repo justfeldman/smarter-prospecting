@@ -217,9 +217,11 @@ export async function setRelationship(
            ended_on = CASE WHEN $7 THEN current_date END
          WHERE organization_id = $1 AND company_id = $2 AND kind = $3 AND ended_on IS NULL`
       : `INSERT INTO company_relationships
-           (organization_id, company_id, kind, status, next_step_on, ended_on)
+           (organization_id, company_id, kind, status, next_step_on, ended_on, owner_id)
          VALUES ($1, $2, $3, $4, CASE WHEN $6 THEN $5::date END,
-           CASE WHEN $7 THEN current_date END)`,
+           CASE WHEN $7 THEN current_date END,
+           (SELECT owner_id FROM company_relationships
+            WHERE organization_id = $1 AND company_id = $2 ORDER BY created_at DESC LIMIT 1))`,
     [...key, status, nextStepOn ?? null, nextStepOn !== undefined, closes],
   );
   const from = before.rows[0]?.status;

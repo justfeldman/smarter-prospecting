@@ -1,5 +1,16 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
+import { FIND, PERFORMANCE, REACH, SectionTabs } from "./section-tabs";
+
+const SECTIONS = {
+  find: ["Find", FIND],
+  reach: ["Reach out", REACH],
+  performance: ["Performance", PERFORMANCE],
+} as const;
+export function Tabs({ of }: { of: keyof typeof SECTIONS }) {
+  const [label, tabs] = SECTIONS[of];
+  return <SectionTabs label={label} tabs={tabs} />;
+}
 
 /* 16px text on phones stops iOS zooming in when a field is focused. */
 export const control =
@@ -22,15 +33,19 @@ export function Page({
   title,
   intro,
   action,
+  section,
   children,
 }: {
   title: string;
   intro?: ReactNode;
   action?: ReactNode;
+  /** Shows the other views of the section above the title. */
+  section?: keyof typeof SECTIONS;
   children?: ReactNode;
 }) {
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+      {section && <Tabs of={section} />}
       {/* The corner belongs to the bell. */}
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3 pr-10 xl:pr-0">
         <div>

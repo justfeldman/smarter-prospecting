@@ -19,7 +19,7 @@ const RESULTS = [
   ["meetings", "Meetings"],
 ] as const;
 
-/** Read and approve the messages here. Sending is done by hand, from To do on the phone. */
+/** Read and approve the messages here. Sending is done by hand, from Reach out on the phone. */
 export default async function LinkedInPage() {
   await connection();
   const saved = await store();
@@ -38,8 +38,9 @@ export default async function LinkedInPage() {
   const later = of("accepted", "sent", "done");
   return (
     <Page
-      title="LinkedIn"
-      intro="Approve messages here, then send them by hand from To do on your phone. Nothing is read from LinkedIn or sent by the app."
+      section="reach"
+      title="Approve LinkedIn messages"
+      intro="Approve messages here, then send them by hand from Reach out on your phone. Nothing is read from LinkedIn or sent by the app."
     >
       <div className="grid gap-8">
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

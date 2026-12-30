@@ -10,20 +10,12 @@ Picking up the work? Start with `docs/HANDOFF.md`. The database behind every pag
 
 | Page | Question it answers | State |
 |---|---|---|
-| Map (home) | Where are the businesses? | Built |
-| Company card | What do we know, and do they need us? Overview, Outreach, Marketing, Contacts, Research | Built |
-| Dashboard | Where should we spend our time? | Built |
-| Companies, Contacts | Everything picked, and who decides | Built |
-| Outbound | What are we doing about it? Today's 100, in six stages | Built |
-| Email | Four templates, a test to yourself, and the campaign to the first 1,000 | Built |
-| Clients | Who are we in touch with, and what comes next? | Built |
-| Check in | Say or type what happened with any business; it files it, sets the follow-up and shows what was learned | Built |
-| Instagram | Which accounts should we look at next? A person opens each one, writes down what they see and saves it as a good lead, a maybe or not for us | Built |
-| News | What happened with the companies we contacted? A one-page newspaper to print, for a day, a week or a month | Built |
-| Web reader | What is in the news about our companies, who is that a reason to write to, and what do we read? | Built |
-| Connections | Which of my own tools are signed in? Outlook, Gmail, Calendly, Hunter, Apollo | Built |
-| Team | Who works here, and how is it going? | Built |
-| AI | What works, where does the engine look next, and what did it find? | Built |
+| Find | Whom should we contact next? Ask in your own words, or use the map, what is near, lists and people | Built |
+| Prospect | Why them, who decides, what to say, what happened and what comes next, on one page | Built |
+| Reach out | Who is next in line? Calls, LinkedIn, Instagram, messages to approve, and feedback by voice or text | Built |
+| Pipeline | Where does each prospect stand, who has it, and what comes next? | Built |
+| Performance | What came of it, and what works? With a one-page report to print | Built |
+| Settings | Email, connections and team; what works in the background; the campaign and Today's 100 | Built |
 
 ## How fit is scored
 
@@ -39,7 +31,7 @@ where. Agencies are read for what they sell, because their own site does not sho
 Rules that later work keeps:
 
 - **One company, one record.** Everything hangs off `companies.id`.
-- **The map stays clean.** It finds, checks and picks. Campaign work is in Outbound.
+- **The map stays clean.** It finds, checks and picks. Everything after that is in Reach out and Pipeline.
 - **Today's 100 is a shared list.** The top 10 get a personal pitch.
 - Nothing is sent without a person approving it, and not before consent and unsubscribe rules
   (CASL in Canada, the Spam Act in Australia) are handled.
@@ -152,7 +144,7 @@ its headline gets a suggested email. A person reads and sends it. "Check how we 
 
 ## The engine
 
-The AI tab grows the database by itself. Turn it on there and leave the app running. A round learns from the
+Settings, Finding new businesses grows the database by itself. Turn it on there and leave the app running. A round learns from the
 answers and the websites so far, chooses an area, opens it when it is new, reads up to 200 websites and passes the
 best companies to the campaign. Every fourth round goes where we know least. It never sends an email.
 

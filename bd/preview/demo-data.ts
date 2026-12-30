@@ -1,5 +1,5 @@
 /** The made-up business and article that the demo plays with, and the switch that keeps email off. */
-import type { Company } from "../src/data/model.ts";
+import type { Company, Evidence } from "../src/data/model.ts";
 import type { NewsItem } from "../src/features/news/suggest.ts";
 import type { Country } from "../src/lib/countries.ts";
 
@@ -24,6 +24,19 @@ export const PERSON = {
   title: "Marketing Manager",
   email: "mara@quillmont.example",
 };
+/** What a check of their made-up home page would have found. */
+export const EVIDENCE: Evidence[] = [
+  ["metaTag", "connect.facebook.net/en_US/fbevents.js"],
+  ["googleAds", "googletagmanager.com/gtag/js?id=AW-1"],
+  ["shop", "cdn.shopify.com"],
+  ["analytics", "googletagmanager.com/gtm.js"],
+  ["video", "<video src="],
+  ["instagram", "instagram.com/quillmont.example"],
+].map(([kind, quote]) => ({
+  kind: kind as Evidence["kind"],
+  quote,
+  url: "https://quillmont.example",
+}));
 export const SENDER = {
   name: "Kit Sample",
   email: "kit@samplestudio.example",

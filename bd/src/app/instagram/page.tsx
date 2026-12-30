@@ -54,6 +54,7 @@ export default async function InstagramPage({
   ] as [string, string, number][];
   return (
     <Page
+      section="reach"
       title="Instagram"
       intro="Accounts from the companies’ own websites, best fit first. Open one, write down what you see, and go to the next."
       action={

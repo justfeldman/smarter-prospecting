@@ -41,7 +41,7 @@ export default async function NearPage() {
       .map(({ companyId }) => companyId),
   ).size;
   return (
-    <Page title="Near me">
+    <Page section="find" title="Near me">
       <Near items={items} today={today()} done={done} />
     </Page>
   );

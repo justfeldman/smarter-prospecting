@@ -13,8 +13,8 @@ npm run preview -- <database> <folder>
 A page may hold a file of 32 MB at most. With Canada, Australia and California the list of businesses is 31 MB, so
 more states need the app itself.
 
-`demo.tsx` is the terminal at the bottom. Run demo presses the app's own buttons for a made-up business: map, news,
-email, reply, meeting, newspaper. While it is on, `demo.isOn` keeps every email and every saved change off. Clear demo
+`demo.tsx` is the terminal at the bottom. Run demo presses the app's own buttons for a made-up business: ask, pipeline,
+news, email, reply, meeting, report. While it is on, `demo.isOn` keeps every email and every saved change off. Clear demo
 takes the business out again. If a button changes its words, run the demo.
 
 The folder then holds the page and real companies, so keep it out of this public repository.

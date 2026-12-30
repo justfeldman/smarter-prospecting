@@ -27,7 +27,7 @@ function Templates({
     <div
       role="group"
       aria-label="Template"
-      className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-2"
+      className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2"
     >
       {TEMPLATES.map(({ name, use }, index) => (
         <button

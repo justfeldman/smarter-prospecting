@@ -27,8 +27,10 @@ export function navigate(href: string) {
 const NESTED = /^(companies|lists|email)-(.+)$/;
 const NEWS = /^news(?:-(day|week|month))?(-1)?$/;
 const INSTAGRAM = /^instagram(?:-(\w+))?$/;
+const PIPELINE = /^pipeline-(\w+?)(?:-me)?$/;
+const PERFORMANCE = /^performance-(\w+)$/;
 const COUNTRY = /^(?:dashboard|go)-([A-Z]{2})$/;
-/** A phone starts with what is close by; the map is one tap away. */
+/** A phone starts with what is close by; the search is one tap away. */
 const START = () => (matchMedia("(max-width: 1023px)").matches ? "/near" : "/");
 export function readHash() {
   const name = location.hash.slice(1);
@@ -36,20 +38,25 @@ export function readHash() {
   query = {
     show: name === "contacts-all" ? "all" : INSTAGRAM.exec(name)?.[1],
     country: COUNTRY.exec(name)?.[1],
-    period: NEWS.exec(name)?.[1],
+    period: NEWS.exec(name)?.[1] ?? PERFORMANCE.exec(name)?.[1],
+    step: PIPELINE.exec(name)?.[1],
     sample: NEWS.exec(name)?.[2] && "1",
   };
   current = !name
     ? START()
-    : name === "map"
+    : name === "find"
       ? "/"
       : NEWS.test(name)
         ? "/news"
         : INSTAGRAM.test(name)
           ? "/instagram"
-          : nested
-            ? `/${nested[1]}/${nested[2]}`
-            : `/${name.replace(/-(all|[A-Z]{2})$/, "")}`;
+          : PIPELINE.test(name)
+            ? "/pipeline"
+            : PERFORMANCE.test(name)
+              ? "/performance"
+              : nested
+                ? `/${nested[1]}/${nested[2]}`
+                : `/${name.replace(/-(all|[A-Z]{2})$/, "")}`;
 }
 
 export type PageFunction = (props: {

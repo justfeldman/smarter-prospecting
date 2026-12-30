@@ -8,7 +8,7 @@ import { linkedInUrl } from "@/features/fit/links";
 import { READS_WEB } from "@/lib/environment";
 import { FindPeople } from "./find-people";
 
-const SHOWN = 5;
+const SHOWN = 3;
 
 export function CompanyContacts({
   companyId,
@@ -98,7 +98,7 @@ export function CompanyContacts({
 
   return (
     <section>
-      <h3 className="font-semibold">Contacts</h3>
+      <h3 className="sr-only">People</h3>
       {!contacts.length && editing !== "new" && (
         <p className="mt-1 text-muted">
           {researched

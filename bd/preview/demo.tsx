@@ -5,12 +5,22 @@
 import { InstallButton } from "./install";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { today } from "@/data/today";
+import { forgetFind } from "@/features/find/workspace";
 import { forgetMap } from "@/features/map/map-explorer";
 import { matchNews } from "@/features/news/match";
 import { type NewsItem, suggest } from "@/features/news/suggest";
 import { topicOf, TOPICS } from "@/features/news/topics";
 import { pinOf, PINS } from "@/features/outreach/plan";
-import { ARTICLE, COMPANY, demo, directory, PERSON, SENDER } from "./demo-data";
+import { STAGES } from "@/features/pipeline/stages";
+import {
+  ARTICLE,
+  COMPANY,
+  demo,
+  directory,
+  EVIDENCE,
+  PERSON,
+  SENDER,
+} from "./demo-data";
 import { navigate, refresh } from "./router";
 import { local as store } from "./store";
 
@@ -110,32 +120,20 @@ async function choose(selector: string, value: string) {
   fill(field, value);
   show({ ring: null });
 }
-/** On a phone the map and the list take turns. */
-async function turnTo(label: "Map" | "List") {
-  const button = [
-    ...document.querySelectorAll<HTMLElement>(
-      '#app [aria-label="View"] button',
-    ),
-  ].find((element) => element.textContent === label);
-  if (button && isVisible(button)) {
-    button.click();
-    await pause(400);
-  }
-}
-
 const pipeline = () => store().pipelines()[COMPANY.id];
-async function showPin() {
-  await turnTo("Map");
+function showStatus() {
+  const { stage, followUp } = pipeline();
   const { label, color } = PINS[pinOf(pipeline())];
-  print(`Pin on the map: ${label}`, "info", color);
-  await pause(1800);
-  await turnTo("List");
+  print(`Status: ${STAGES[stage!].label}. Pin: ${label}`, "info", color);
+  if (followUp) print(`Next step on ${followUp}`);
 }
-async function log(button: string, note: string) {
+async function log(button: string, note: string, isInterested = false) {
   await press('[aria-label="Log outreach"] button', button);
   await type('input[aria-label="Note"]', note, 15);
+  if (isInterested) await choose("select[name=mood]", "replied");
   await press('button[type="submit"]', "Save");
-  await showPin();
+  await pause(700);
+  showStatus();
 }
 
 const day = () => {
@@ -144,31 +142,41 @@ const day = () => {
   return date.toISOString().slice(0, 10);
 };
 
+const QUESTION = "Sportswear in Melbourne, several locations";
 const STEPS: { code: string; run: () => Promise<void> }[] = [
   {
-    code: 'Map.Search "Australia", "melbourne sportswear"',
+    code: `Find.Ask "${QUESTION}"`,
     run: async () => {
-      await choose('[aria-label="Country"]', "AU");
-      await turnTo("List");
-      await find("li button", "", 90);
-      const all = store().companies("AU").length;
-      print(`${all.toLocaleString("en-CA")} businesses in Australia`);
-      await type(
-        '[aria-label="Search businesses"]',
-        "melbourne sportswear",
-        12,
-      );
-      await pause(1500);
-      const count = await find('p[aria-live="polite"]');
-      print(`${count.textContent} match`);
+      await type("#ask", QUESTION, 12);
+      await press('button[type="submit"]', "Find prospects");
+      await find("h2", "What fits best", 60);
+      const row = await find("main ol > li", COMPANY.name, 30);
+      print(`${COMPANY.name}: ask for ${PERSON.name}, ${PERSON.title}`);
+      await pointAt(row);
+      await pause(1200);
     },
   },
   {
-    code: `Map.Open "${COMPANY.name}"`,
+    code: "Pipeline.Add",
     run: async () => {
-      await press("li button", COMPANY.name);
-      print(`${COMPANY.address}. ${PERSON.name}, ${PERSON.title}`);
-      await showPin();
+      const row = await find("main ol > li", COMPANY.name);
+      const button = [...row.querySelectorAll("button")].find(
+        ({ textContent }) => textContent === "Add to pipeline",
+      )!;
+      await pointAt(button);
+      button.click();
+      await find("main ol button", "In the pipeline");
+      showStatus();
+    },
+  },
+  {
+    code: `Prospect.Open "${COMPANY.name}"`,
+    run: async () => {
+      await press("main ol a", COMPANY.name);
+      await find("h2", "Why this business");
+      show({ ring: null });
+      print("Why them, whom to contact, what to say, what happened: one page");
+      await pause(2500);
     },
   },
   {
@@ -223,7 +231,6 @@ const STEPS: { code: string; run: () => Promise<void> }[] = [
       if ("reason" in answer) throw new Error(answer.reason);
       const { draft } = answer.email;
       print(`Good moment to write to ${PERSON.name}. Writing the email`);
-      await press('[role="tab"]', "Outreach");
       await press("button", "Template 1");
       await type('input[id$="-subject"]', draft.subject, 15);
       await type("textarea", draft.body, 60);
@@ -237,20 +244,18 @@ const STEPS: { code: string; run: () => Promise<void> }[] = [
       await press("button", `Send to ${PERSON.email}`);
       await find('[role="status"]', "Sent to");
       print("Sent, as a rehearsal: no email left this page", "good");
-    },
-  },
-  {
-    code: "Pin.UpdateColour",
-    run: async () => {
-      await showPin();
-      print(`Next follow-up: ${pipeline().followUp}`);
+      showStatus();
     },
   },
   {
     code: 'Log.Reply "Yes, show me"',
     run: async () => {
       print("Now suppose Mara answers");
-      await log("They replied", "Yes, show me with our store opening clips");
+      await log(
+        "They replied",
+        "Yes, show me with our store opening clips",
+        true,
+      );
     },
   },
   {
@@ -258,14 +263,14 @@ const STEPS: { code: string; run: () => Promise<void> }[] = [
     run: () => log("Meeting booked", "Video call with Mara"),
   },
   {
-    code: "Tracking.Show",
+    code: "Pipeline.Show",
     run: async () => {
-      navigate("/clients");
+      navigate("/pipeline?step=meeting");
       await find("main li", COMPANY.name);
       // The page draws itself twice when it opens.
       await pause(500);
       const row = await find("main li", COMPANY.name);
-      print("Clients keeps everybody by status, with what comes next");
+      print("The pipeline keeps everybody by status, with what comes next");
       await pointAt(row);
       await pause(1800);
       show({ ring: null });
@@ -276,7 +281,7 @@ const STEPS: { code: string; run: () => Promise<void> }[] = [
     run: async () => {
       navigate("/news");
       await find("article h2", COMPANY.name);
-      print("Today’s newspaper leads with it", "good");
+      print("Today’s report leads with it", "good");
       await pause(800);
     },
   },
@@ -300,11 +305,14 @@ let borrowedSender = false;
 /** Leaves the map, so that it reads the businesses again when it comes back. */
 async function changeBusinesses(change: () => void) {
   navigate("/dashboard");
-  while (document.querySelector('#app [aria-label="Search businesses"]'))
+  while (
+    document.querySelector('#app [aria-label="Search businesses"], #app #ask')
+  )
     await new Promise((resolve) => setTimeout(resolve, 50));
   change();
   delete directory.AU;
   forgetMap();
+  forgetFind();
 }
 
 const remove = () => {
@@ -329,6 +337,11 @@ function add() {
   db.prepare(
     "INSERT INTO contacts (company_id, name, title, email, is_edited) VALUES (?, ?, ?, ?, 1)",
   ).run(COMPANY.id, PERSON.name, PERSON.title, PERSON.email);
+  db.prepare("INSERT INTO checks VALUES (?, 'done', ?, NULL, ?)").run(
+    COMPANY.id,
+    new Date().toISOString(),
+    JSON.stringify(EVIDENCE),
+  );
   if (!store().sender()) {
     store().saveSender(SENDER);
     borrowedSender = true;

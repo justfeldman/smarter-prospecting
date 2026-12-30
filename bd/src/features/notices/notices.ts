@@ -3,8 +3,9 @@ import type { Pipeline } from "../../data/model.ts";
 import type { OutreachEvent } from "../news/edition.ts";
 import { isTry } from "../outreach/plan.ts";
 
-export type NoticeKind = "reply" | "meeting" | "client" | "no";
+export type NoticeKind = "talk" | "reply" | "meeting" | "client" | "no";
 export const NOTICES: Record<NoticeKind, { says: string; tally: string }> = {
+  talk: { says: "talked with us", tally: "Conversations" },
   reply: { says: "replied", tally: "Replies" },
   meeting: { says: "booked a meeting", tally: "Meetings" },
   client: { says: "became a client", tally: "New clients" },
@@ -51,7 +52,7 @@ export function noticesOf(events: readonly OutreachEvent[]): Notice[] {
       isNotice(kind) ? [{ companyId, company, at, kind, text, by }] : [],
   );
   const replies = Map.groupBy(
-    notices.filter(({ kind }) => kind === "reply"),
+    notices.filter(({ kind }) => kind === "reply" || kind === "talk"),
     ({ companyId }) => companyId,
   );
   /** Told already by the reply beside it, or not worth telling. */
@@ -86,7 +87,7 @@ export function centreOf(
 ): Centre {
   const all = noticesOf(events);
   const since = Date.parse(now) - 7 * DAY;
-  const week = { reply: 0, meeting: 0, client: 0, no: 0 };
+  const week = { talk: 0, reply: 0, meeting: 0, client: 0, no: 0 };
   for (const { at, kind } of all) if (Date.parse(at) >= since) week[kind]++;
   const contacted = new Set(
     events.filter(({ kind }) => isTry(kind)).map(({ companyId }) => companyId),
@@ -105,9 +106,9 @@ export function centreOf(
       .filter(({ companyId, kind }) => {
         const pipeline = pipelines[companyId];
         return (
-          kind === "reply" &&
+          (kind === "reply" || kind === "talk") &&
           pipeline?.stage === "replied" &&
-          pipeline.last === "reply" &&
+          pipeline.last === kind &&
           (!pipeline.followUp || pipeline.followUp <= soon.slice(0, 10))
         );
       })

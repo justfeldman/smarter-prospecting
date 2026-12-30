@@ -6,7 +6,7 @@ import { NextStep, Page, Source } from "@/components/ui";
 import { seniority } from "@/data/seniority";
 import { store } from "@/data/store";
 
-export const metadata: Metadata = { title: "Contacts" };
+export const metadata: Metadata = { title: "People" };
 
 export default async function ContactsPage({
   searchParams,
@@ -32,7 +32,8 @@ export default async function ContactsPage({
     }`;
   return (
     <Page
-      title="Contacts"
+      section="find"
+      title="People"
       intro="People named on company websites, or added by you. Each links to the company’s record."
     >
       <nav aria-label="Which contacts" className="mb-3 flex gap-5">

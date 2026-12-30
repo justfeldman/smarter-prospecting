@@ -18,13 +18,16 @@ export default async function CompanyPage({ params }: Props) {
   if (!record) notFound();
   return (
     <Page title={record.company.name}>
-      <div className="max-w-2xl">
-        <Panel>
-          <div className="p-5">
-            <CompanyProfile id={id} initial={record} todayName={today()} />
-          </div>
-        </Panel>
-      </div>
+      <Panel>
+        <div className="p-4 sm:p-6">
+          <CompanyProfile
+            key={id}
+            id={id}
+            initial={record}
+            todayName={today()}
+          />
+        </div>
+      </Panel>
     </Page>
   );
 }

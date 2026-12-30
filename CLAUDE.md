@@ -26,7 +26,7 @@ engine design, open decisions and milestones.
 - `backend/` (FastAPI, worker), `research/`, `ai/`: Python packages in one uv workspace.
 - `ios/`: NextCall, a separate product: an iPhone calling app (SwiftUI) over the `CallQueueCore` Swift
   package. It has its own lists; never feed it Smarter Prospecting data.
-- `bd/`: Prospect Map, a separate product: the map-first app that finds buyers of video ad creative (Next.js and
+- `bd/`: Prospect Map, a separate product: the outreach app that finds and contacts buyers of video ad creative (Next.js and
   PostgreSQL, which runs inside the app). It has its own data; never feed it Smarter Prospecting data. Read
   `bd/docs/HANDOFF.md` first and update it at the end of a session.
 - `database/migrations/`: PostgreSQL, plain SQL. Never edit an applied migration; add a new one.
@@ -139,6 +139,8 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-30 | Prospect Map's phone view starts on Near me: places, one list and feedback; a location is never stored |
 | 2026-12-30 | Prospect Map's Spotlight ranks by fixed, visible points; a visit is logged as its own kind |
 | 2026-12-30 | Prospect Map gets no new features until its first 20 real prospect interactions are logged |
+| 2026-12-30 | Prospect Map is for outreach: Find, Reach out, Pipeline, Performance; the rest works in the background. This replaces the freeze above |
+| 2026-12-30 | Prospect Map's record is the individual prospect; a campaign is a group of them. A conversation and a written reply are counted apart |
 | 2026-12-29 | Prospect Map's shared copy is one container with the database inside, planned on Render |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
