@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
 
-/** Added to a phone's home screen, the app opens on what to do next. */
+/** Added to a phone's home screen, the app opens on what is close by. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Prospect Map",
     short_name: "Prospects",
-    start_url: "/go",
+    start_url: "/near",
     display: "standalone",
     background_color: "#f3f6f5",
     theme_color: "#0e2925",

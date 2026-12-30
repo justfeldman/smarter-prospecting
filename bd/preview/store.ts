@@ -44,7 +44,7 @@ import {
   type Touches,
 } from "../src/features/outreach/plan.ts";
 import type { Reason } from "../src/features/outreach/templates.ts";
-import { compareFit, scoreFit } from "../src/features/fit/score.ts";
+import { compareFit, scoreFit, seenIn } from "../src/features/fit/score.ts";
 
 /** The same methods, which may answer at once. */
 type Like<T> = {
@@ -529,9 +529,7 @@ export class Store implements Like<AppStore> {
         status: check?.status ?? null,
         score: fit?.score ?? null,
         priority: fit?.priority ?? null,
-        adTag: evidence.some(({ kind }) =>
-          ["metaTag", "tiktokTag", "googleAds"].includes(kind),
-        ),
+        ...seenIn(evidence),
       };
     }
     return result;

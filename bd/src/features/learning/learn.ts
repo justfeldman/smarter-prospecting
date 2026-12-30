@@ -112,7 +112,7 @@ export function trends(cases: readonly Case[]): Trend[] {
   );
 }
 
-const traitsOf = (company: Company) => ({
+export const traitsOf = (company: Company) => ({
   "Type of business": SEGMENTS[company.segment].label,
   Region: `${regionName(company.country, company.province) || "Not known"}, ${COUNTRIES[company.country].label}`,
   Size: REACH[reachOf(company.locations)].label,
@@ -189,11 +189,13 @@ export function contactTrends(
           "First contact":
             first === "call"
               ? "Call"
-              : first === "dm"
-                ? "Instagram message"
-                : first === "linkedin"
-                  ? "LinkedIn message"
-                  : "Email",
+              : first === "visit"
+                ? "Visit"
+                : first === "dm"
+                  ? "Instagram message"
+                  : first === "linkedin"
+                    ? "LinkedIn message"
+                    : "Email",
         },
       })),
   );

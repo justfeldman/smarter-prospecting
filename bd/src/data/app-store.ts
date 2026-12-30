@@ -24,7 +24,12 @@ import {
 } from "../../platform/research.ts";
 import type { Session } from "../../platform/session.ts";
 import { stageOf, statusOf } from "../../platform/stages.ts";
-import { compareFit, QUESTIONS, scoreFit } from "../features/fit/score.ts";
+import {
+  compareFit,
+  QUESTIONS,
+  scoreFit,
+  seenIn,
+} from "../features/fit/score.ts";
 import {
   countTouch,
   NO_TOUCHES,
@@ -75,7 +80,6 @@ import { canDecide, seniority } from "./seniority.ts";
 const HISTORY = 20;
 const INSTAGRAM = "review.instagram";
 const LINKEDIN = "message.linkedin";
-const AD_TAGS: EvidenceKind[] = ["metaTag", "tiktokTag", "googleAds"];
 
 /** Our companies with the id that the map knows them by. $1 is the organization. */
 /** A company we do something with. A prospect that became a client has no open prospect status. */
@@ -747,7 +751,7 @@ export class Store {
   private async touches(companyId?: string): Promise<Map<string, Touches>> {
     const rows = await this.rows<{ company: string; kind: OutreachKind }>(
       `SELECT company_id AS company, type AS kind FROM activities
-       WHERE organization_id = $1 AND type IN ('email', 'call', 'dm', 'linkedin', 'reply', 'meeting')
+       WHERE organization_id = $1 AND type IN ('email', 'call', 'visit', 'dm', 'linkedin', 'reply', 'meeting')
          AND ($2::uuid IS NULL OR company_id = $2)
        ORDER BY occurred_at, created_at`,
       companyId ?? null,
@@ -803,7 +807,7 @@ export class Store {
     return this.rows<OutreachItem>(
       `SELECT occurred_at AS at, type AS kind, coalesce(details ->> 'text', summary) AS text
        FROM activities WHERE organization_id = $1 AND company_id = $2
-         AND type IN ('email', 'call', 'dm', 'linkedin', 'reply', 'meeting')
+         AND type IN ('email', 'call', 'visit', 'dm', 'linkedin', 'reply', 'meeting')
        ORDER BY occurred_at DESC, created_at DESC`,
       companyId,
     );
@@ -824,7 +828,7 @@ export class Store {
     return this.rows<Touch>(
       `SELECT c.map_id AS "companyId", a.occurred_at AS at, a.type AS kind
        FROM activities a JOIN ${COMPANIES} c ON c.id = a.company_id
-       WHERE a.organization_id = $1 AND a.type IN ('email', 'call', 'dm', 'linkedin', 'reply', 'meeting')
+       WHERE a.organization_id = $1 AND a.type IN ('email', 'call', 'visit', 'dm', 'linkedin', 'reply', 'meeting')
        ORDER BY a.occurred_at, a.created_at`,
     );
   }
@@ -1047,7 +1051,7 @@ export class Store {
             status,
             score: fit?.score ?? null,
             priority: fit?.priority ?? null,
-            adTag: evidence.some(({ kind }) => AD_TAGS.includes(kind)),
+            ...seenIn(evidence),
           },
         ];
       }),

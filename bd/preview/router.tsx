@@ -28,8 +28,8 @@ const NESTED = /^(companies|lists|email)-(.+)$/;
 const NEWS = /^news(?:-(day|week|month))?(-1)?$/;
 const INSTAGRAM = /^instagram(?:-(\w+))?$/;
 const COUNTRY = /^(?:dashboard|go)-([A-Z]{2})$/;
-/** A phone starts with what to do; the map is one tap away. */
-const START = () => (matchMedia("(max-width: 1023px)").matches ? "/go" : "/");
+/** A phone starts with what is close by; the map is one tap away. */
+const START = () => (matchMedia("(max-width: 1023px)").matches ? "/near" : "/");
 export function readHash() {
   const name = location.hash.slice(1);
   const nested = NESTED.exec(name);

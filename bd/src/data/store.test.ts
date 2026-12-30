@@ -276,6 +276,8 @@ for (const [name, open] of STORES) {
       score: null,
       priority: null,
       adTag: false,
+      footage: false,
+      offers: false,
     });
     // Only a site that could not be read is worth another try.
     assert.equal(await store.queueChecks(ids), 1);

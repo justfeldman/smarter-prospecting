@@ -114,7 +114,7 @@ server with 2 GB of memory in Oregon and a 4 GB disk, about $26 US a month in De
 A new version goes live when you press Manual Deploy; the app is away for a minute meanwhile. Run one server only: the
 database is inside it. `TZ` in `render.yaml` says whose midnight starts a new day.
 
-**On a phone:** open the address in Safari or Chrome and choose "Add to Home Screen". It opens on To do.
+**On a phone:** open the address in Safari or Chrome and choose "Add to Home Screen". It opens on Near me.
 
 **Copies:** every night the app makes a copy of the database and keeps three. The owner downloads the latest on Team.
 Render also keeps a daily snapshot of the disk for a week. To go back to a copy, stop the app, unpack the file and put
@@ -122,6 +122,13 @@ its `platform` folder in place of the one in `/data`. Mailbox keys are not in it
 
 Another host works too: run `Dockerfile` on one server that is always on, with a disk at `/data`, HTTPS in front that
 passes on the `Host` header, and `APP_URL` set to the address. With an address set, nobody gets in without signing in.
+
+## On the road
+
+**Near me** is the first page on a phone. Type a town or postcode, or press "Use my location", and it lists the closest
+businesses with the person to ask for, directions and a call button. Add the good ones to My list. After a visit, tap how
+it went and write what they said: it is saved on the company's card for the whole team, and comes back on the day you
+choose. The team can fill the same list from a computer: it is the list named On the road.
 
 ## LinkedIn and the phone
 

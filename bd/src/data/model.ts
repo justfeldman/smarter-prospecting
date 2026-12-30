@@ -116,7 +116,7 @@ export type Stage =
 export type Pipeline = {
   stage: Stage;
   followUp: string | null;
-  /** Emails and calls since they last answered. */
+  /** Emails, calls, visits and messages since they last answered. */
   tries: number;
   /** The latest thing between us, or null when nothing was logged. */
   last: OutreachKind | null;
@@ -124,7 +124,7 @@ export type Pipeline = {
 
 /** What passes between a company and us. We log it; nothing here is sent by the app. */
 export type OutreachKind =
-  "email" | "call" | "dm" | "linkedin" | "reply" | "meeting";
+  "email" | "call" | "visit" | "dm" | "linkedin" | "reply" | "meeting";
 export type OutreachItem = { at: string; kind: OutreachKind; text: string };
 /** Who our emails come from. */
 export type Sender = {
@@ -174,6 +174,10 @@ export type FitSummary = {
   priority: Priority | null;
   /** Their site carries a Meta, TikTok or Google ad tag. */
   adTag: boolean;
+  /** Their site shows video or customer stories. */
+  footage?: boolean;
+  /** Their site has changing offers or new products. */
+  offers?: boolean;
 };
 
 /** What research read. Everything here states its page. */

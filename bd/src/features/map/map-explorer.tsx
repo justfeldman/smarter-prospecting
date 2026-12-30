@@ -34,6 +34,7 @@ import type { Bounds } from "./business-map";
 import { CompanyProfile } from "@/features/companies/company-profile";
 import { COUNTRIES, type Country } from "@/lib/countries";
 import { Messenger } from "@/features/instagram/messenger";
+import { Spotlight } from "@/features/spotlight/panel";
 import { MapLegend } from "./map-legend";
 import { pinLooks } from "./pin-looks";
 import { FilterBar } from "./filter-bar";
@@ -79,6 +80,13 @@ export function MapExplorer({
   const [place, setPlace] = useState<string[] | null>(null);
   const [rows, setRows] = useState(ROWS);
   const [phoneView, setPhoneView] = useState<"map" | "list">("map");
+
+  // One at a time: together they would hide the map. A phone has no Spotlight.
+  const [floating, setFloating] = useState<"spotlight" | "messages" | null>(
+    "spotlight",
+  );
+  const toggle = (which: "spotlight" | "messages") =>
+    setFloating(floating === which ? null : which);
 
   useEffect(() => {
     // An empty country may have been opened since.
@@ -211,7 +219,20 @@ export function MapExplorer({
             chosen={filters.pins}
             onChange={(pins) => changeFilters({ ...filters, pins })}
           />
-          <Messenger key={country} country={country} />
+          <div className="pointer-events-none absolute bottom-10 right-3 z-10 flex max-h-[calc(100%-7.5rem)] w-80 max-w-[calc(100%-1.5rem)] flex-col items-end gap-2">
+            <Spotlight
+              country={country}
+              isOpen={floating === "spotlight"}
+              onToggle={() => toggle("spotlight")}
+              onShow={(id) => pick([id])}
+            />
+            <Messenger
+              key={country}
+              country={country}
+              isOpen={floating === "messages"}
+              onToggle={() => toggle("messages")}
+            />
+          </div>
           {!data && (
             <div
               role="status"

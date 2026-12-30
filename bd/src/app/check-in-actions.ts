@@ -66,6 +66,8 @@ export type Confirmed = {
   text: string;
   what: What;
   byPhone: boolean;
+  /** They went there. Then it is not a call. */
+  isVisit?: boolean;
   followUp: string | null;
 };
 
@@ -83,8 +85,10 @@ export async function saveCheckIn(
   if (followUp !== null && !/^\d{4}-\d\d-\d\d$/.test(followUp))
     return { error: "That is not a date." };
   // A call that led to something is two steps: that is how the learning knows what a call brings.
+  const talk = entry.isVisit ? "visit" : "call";
+  const isTalk = entry.byPhone || entry.isVisit;
   const called = async () => {
-    if (entry.byPhone) await saved.logOutreach(id, "call", "", null);
+    if (isTalk) await saved.logOutreach(id, talk, "", null);
   };
   switch (what) {
     case "noAnswer":
@@ -94,19 +98,14 @@ export async function saveCheckIn(
     case "linkedin":
       await saved.logOutreach(
         id,
-        what === "noAnswer" ? "call" : what,
+        what === "noAnswer" || what === "call" ? talk : what,
         text,
         followUp,
       );
       break;
     case "later":
       // On the phone it stays a call: "not now" is not interest.
-      await saved.logOutreach(
-        id,
-        entry.byPhone ? "call" : "reply",
-        text,
-        followUp,
-      );
+      await saved.logOutreach(id, isTalk ? talk : "reply", text, followUp);
       break;
     case "interested":
     case "meeting":

@@ -6,6 +6,7 @@ const LAST: Partial<Record<OutreachItem["kind"], string>> = {
   email: "I sent you an email and wanted to follow up.",
   dm: "I sent you a message on Instagram and wanted to follow up.",
   linkedin: "I wrote to you on LinkedIn and wanted to follow up.",
+  visit: "I came by before and wanted to follow up.",
   call: "I tried you before and wanted to follow up.",
   reply: "Thank you for getting back to me.",
 };

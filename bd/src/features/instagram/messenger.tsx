@@ -18,13 +18,15 @@ import { accountUrl } from "./queue";
 export function Messenger({
   country,
   isFlat = false,
+  isOpen = true,
+  onToggle,
 }: {
   country: Country;
   /** Part of a page, and not floating over the map. */
   isFlat?: boolean;
+  isOpen?: boolean;
+  onToggle?: () => void;
 }) {
-  // Null until the user chooses: open beside a wide map, closed on a phone.
-  const [isOpen, setIsOpen] = useState<boolean | null>(isFlat || null);
   const [loaded, setLoaded] = useState<Messages | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -51,28 +53,15 @@ export function Messenger({
   return (
     <section
       aria-label="Instagram messages"
-      className={`flex flex-col rounded-lg border border-line bg-surface ${
-        isFlat
-          ? ""
-          : `absolute bottom-10 right-3 z-10 max-h-[calc(100%-7.5rem)] ${
-              isOpen
-                ? "w-80 max-w-[calc(100%-1.5rem)]"
-                : isOpen === null
-                  ? "lg:w-80"
-                  : ""
-            }`
+      className={`pointer-events-auto flex flex-col rounded-lg border border-line bg-surface ${
+        isFlat ? "" : isOpen ? "min-h-0 w-full" : "shrink-0 lg:w-full"
       }`}
     >
       <button
         type="button"
-        aria-expanded={!!isOpen}
-        onClick={(event) =>
-          setIsOpen(
-            isOpen === null
-              ? !event.currentTarget.nextElementSibling?.checkVisibility()
-              : !isOpen,
-          )
-        }
+        aria-expanded={isOpen}
+        disabled={!onToggle}
+        onClick={onToggle}
         className="flex h-11 shrink-0 items-center gap-2 px-3 font-semibold"
       >
         <MessageCircle aria-hidden className="size-4 text-accent-strong" />
@@ -83,15 +72,15 @@ export function Messenger({
             <span className="sr-only"> sent today</span>
           </span>
         )}
-        <ChevronDown
-          aria-hidden
-          className={`size-4 shrink-0 ${isOpen === false ? "rotate-180" : isOpen === null ? "max-lg:rotate-180" : ""}`}
-        />
+        {onToggle && (
+          <ChevronDown
+            aria-hidden
+            className={`size-4 shrink-0 ${isOpen ? "" : "rotate-180"}`}
+          />
+        )}
       </button>
       <div
-        className={`min-h-0 overflow-y-auto border-t border-line p-3 ${
-          isOpen ? "" : isOpen === null ? "max-lg:hidden" : "hidden"
-        }`}
+        className={`min-h-0 overflow-y-auto border-t border-line p-3 ${isOpen ? "" : "hidden"}`}
       >
         {failed ? (
           <button

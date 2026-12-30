@@ -23,6 +23,7 @@ const COUNTS = [
   ["companies", "Companies contacted"],
   ["emails", "Emails"],
   ["calls", "Calls"],
+  ["visits", "Visits"],
   ["messages", "Direct messages"],
   ["replies", "Replies"],
   ["meetings", "Meetings"],

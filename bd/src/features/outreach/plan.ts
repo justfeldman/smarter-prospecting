@@ -4,6 +4,7 @@ export const OUTREACH: Record<OutreachKind, { button: string; done: string }> =
   {
     email: { button: "Emailed", done: "Emailed" },
     call: { button: "Called", done: "Called" },
+    visit: { button: "Visited", done: "Visited" },
     dm: { button: "Sent a DM", done: "Messaged on Instagram" },
     linkedin: { button: "Sent on LinkedIn", done: "Messaged on LinkedIn" },
     reply: { button: "They replied", done: "They replied" },
@@ -13,7 +14,7 @@ export const OUTREACH_KEYS = Object.keys(OUTREACH) as OutreachKind[];
 
 /** Whether we did this, and not they. */
 export const isTry = (kind: OutreachKind | "client" | "no"): boolean =>
-  ["email", "call", "dm", "linkedin"].includes(kind);
+  ["email", "call", "visit", "dm", "linkedin"].includes(kind);
 
 /** Days to wait after the first, second and third try without an answer. */
 const WAITS = [3, 4, 7];
@@ -63,6 +64,7 @@ export type PinKind =
   | "none"
   | "emailed"
   | "called"
+  | "visited"
   | "messaged"
   | "replied"
   | "meeting"
@@ -72,6 +74,7 @@ export const PINS: Record<PinKind, { label: string; color: string }> = {
   none: { label: "Not contacted", color: "#8a9a96" },
   emailed: { label: "Emailed", color: "#1f6fd1" },
   called: { label: "Called", color: "#c25a00" },
+  visited: { label: "Visited", color: "#0b7285" },
   messaged: { label: "Sent a message", color: "#b3246b" },
   replied: { label: "They replied", color: "#7b3fc4" },
   meeting: { label: "Meeting booked", color: "#1c7a3e" },
@@ -85,9 +88,11 @@ export function pinOf(pipeline?: Pipeline | null): PinKind {
     case "contacted":
       return pipeline.last === "call"
         ? "called"
-        : pipeline.last === "dm" || pipeline.last === "linkedin"
-          ? "messaged"
-          : "emailed";
+        : pipeline.last === "visit"
+          ? "visited"
+          : pipeline.last === "dm" || pipeline.last === "linkedin"
+            ? "messaged"
+            : "emailed";
     case "replied":
       return "replied";
     case "meeting":

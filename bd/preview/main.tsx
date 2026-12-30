@@ -13,6 +13,7 @@ import MapPage from "@/app/page";
 import NewsPage from "@/app/news/page";
 import CheckInPage from "@/app/check-in/page";
 import GoPage from "@/app/go/page";
+import NearPage from "@/app/near/page";
 import LinkedInPage from "@/app/linkedin/page";
 import InstagramPage from "@/app/instagram/page";
 import NotFoundPage from "@/app/not-found";
@@ -192,6 +193,7 @@ const PAGES: [RegExp, PageFunction][] = [
   [/^\/ai$/, AiPage as PageFunction],
   [/^\/check-in$/, CheckInPage as unknown as PageFunction],
   [/^\/go$/, GoPage as unknown as PageFunction],
+  [/^\/near$/, NearPage as PageFunction],
   [/^\/linkedin$/, LinkedInPage as PageFunction],
   [/^\/instagram$/, InstagramPage as unknown as PageFunction],
   [/^\/news$/, NewsPage as PageFunction],

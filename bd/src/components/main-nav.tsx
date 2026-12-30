@@ -9,6 +9,7 @@ import {
   ListTodo,
   Mail,
   Map,
+  MapPin,
   Menu,
   MessageSquareText,
   Newspaper,
@@ -27,6 +28,7 @@ import { READS_WEB } from "@/lib/environment";
 const ITEMS = [
   { href: "/", label: "Map", icon: Map },
   { href: "/go", label: "To do", icon: ListTodo },
+  { href: "/near", label: "Near me", icon: MapPin },
   { href: "/check-in", label: "Check in", icon: MessageSquareText },
   { href: "/dashboard", label: "Dashboard", icon: BarChart3 },
   { href: "/companies", label: "Companies", icon: Building2 },
@@ -48,7 +50,7 @@ const ITEMS = [
     : []),
 ];
 /** What a phone shows without opening the menu. */
-const FIRST = ["/go", "/check-in", "/linkedin", "/"];
+const FIRST = ["/near", "/go", "/check-in", "/"];
 
 const tab =
   "flex h-14 w-full flex-col items-center justify-center gap-1 text-[11px] font-medium -outline-offset-2";

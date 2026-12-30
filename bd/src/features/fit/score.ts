@@ -198,3 +198,16 @@ export function compareFit(a?: FitSummary, b?: FitSummary): number {
     fit?.score ?? (fit?.status === "unavailable" ? -2 : -1);
   return rank(b) - rank(a);
 }
+
+/** What a list says about a site beside its score. */
+export function seenIn(
+  evidence: readonly Pick<Evidence, "kind">[],
+): Pick<FitSummary, "adTag" | "footage" | "offers"> {
+  const has = (...kinds: EvidenceKind[]) =>
+    evidence.some(({ kind }) => kinds.includes(kind));
+  return {
+    adTag: has("metaTag", "tiktokTag", "googleAds"),
+    footage: has("video", "stories"),
+    offers: has("offers"),
+  };
+}

@@ -113,7 +113,7 @@ export default async function NewsPage({ searchParams }: PageProps<"/news">) {
           </p>
         </header>
 
-        <dl className="grid grid-cols-2 gap-y-3 border-b border-ink py-3 text-center sm:grid-cols-4 lg:grid-cols-7 print:grid-cols-7">
+        <dl className="grid grid-cols-2 gap-y-3 border-b border-ink py-3 text-center sm:grid-cols-4 lg:grid-cols-4 print:grid-cols-8">
           {(Object.keys(COUNTS) as (keyof typeof COUNTS)[]).map((key) => (
             <div key={key} className="flex flex-col-reverse justify-end px-1">
               <dt className="text-sm print:text-[8pt]">

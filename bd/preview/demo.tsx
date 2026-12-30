@@ -25,7 +25,7 @@ type View = {
 };
 let view: View = {
   // A phone has no room for it until it runs.
-  open: innerWidth >= 640,
+  open: false,
   state: "ready",
   step: -1,
   lines: [],

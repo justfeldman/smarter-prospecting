@@ -33,9 +33,17 @@ Read this first, then `README.md`. Update this file at the end of every session.
 - **LinkedIn:** `/linkedin` drafts and approves, `/go` sends. `src/features/linkedin/write.ts` writes by fixed rules from
   recent news or their website, at most 200 characters. One message for each company, a fact of kind `message.linkedin`:
   draft, approved, sent, accepted, done. Steps are logged as `linkedin`. Never read LinkedIn or send there by machine.
-- **To do:** `/go`, the phone's first page: one task at a time, no map. The order is in `src/features/go/queue.ts`.
+- **To do:** `/go`, one task at a time, no map. The order is in `src/features/go/queue.ts`.
   Phones install it from `src/app/manifest.ts`. The preview starts there on a phone, and takes over what the same
   person did on another device (`pull` in `preview/saved.ts`).
+- **Near me:** `/near`, the phone's first page, made for a salesperson who travels. Businesses around a town, a postcode or
+  the phone's own location (`src/features/near/places.ts`), with whom to ask for, directions and a call. "My list" is the
+  ordinary list named On the road, so anybody can add to it. Feedback is logged as a `visit` or a `call`; with a day to go
+  back it moves to Later. The location is used for the answer and never kept. claude.ai has no location for pages, so the
+  preview offers towns and postcodes only.
+- **Spotlight:** floats over the map on a computer. `src/features/spotlight/rank.ts` gives up to 100 points for fit, news,
+  the person known, what our outreach taught us, size and reach, each with its reason. The chips are wishes that must all
+  be true. Weights are at the top of the file.
 - **Next Call:** a full-screen run through the calls in To do, `src/features/go/next-call.tsx`. It counts down from five,
   opens the phone's dialler, and the answer to "How did it go?" starts the next. A website is not told when a call ends
   or whether somebody answered, so that tap has to stay. Only in working hours there (`hours.ts`). The iPhone app in

@@ -26,7 +26,8 @@ export type NewsItem = {
   matchedBy: string;
 };
 
-const GOOD: ReadonlySet<Topic> = new Set([
+/** News that is a reason to write. */
+export const GOOD_NEWS: ReadonlySet<Topic> = new Set([
   "opening",
   "launch",
   "money",
@@ -108,7 +109,7 @@ export function suggest(
     return {
       reason: "The article only mentions them, so it is not their news.",
     };
-  if (!GOOD.has(item.topic))
+  if (!GOOD_NEWS.has(item.topic))
     return { reason: "Nothing in it gives a reason to write." };
   if (age > FRESH) return { reason: "Too old to write about." };
   if (lastEmail && lastEmail.slice(0, 10) >= item.seenOn)
