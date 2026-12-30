@@ -36,7 +36,7 @@ import {
   type Stage,
   TOP_TARGET,
 } from "../src/data/model.ts";
-import { canDecide, seniority } from "../src/data/seniority.ts";
+import { canDecide, readable, seniority } from "../src/data/seniority.ts";
 import {
   countTouch,
   NO_TOUCHES,
@@ -840,7 +840,7 @@ function toContact(row: Record<string, unknown>): Contact {
     id: String(row.id),
     companyId: row.company_id as string,
     name,
-    title,
+    title: readable(title),
     email,
     phone,
     sourceUrl: row.source_url as string | null,

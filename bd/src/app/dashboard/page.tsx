@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Page, Panel, quietButton } from "@/components/ui";
+import { NextStep, Page, Panel, quietButton } from "@/components/ui";
 import { store } from "@/data/store";
 import { today } from "@/data/today";
 import { summarise, type Tally } from "@/features/dashboard/summarise";
@@ -158,9 +158,9 @@ export default async function DashboardPage({
               </ul>
             </Panel>
           ) : (
-            <p className="text-muted">
-              None set. Give a company a status, then a date to follow up.
-            </p>
+            <NextStep href="/go" action="Open To do">
+              None set. Reach somebody, then choose the day to go back to them.
+            </NextStep>
           )}
         </section>
       </div>

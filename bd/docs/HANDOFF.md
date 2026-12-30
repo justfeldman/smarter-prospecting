@@ -272,6 +272,14 @@ organizations picks one with the header `x-organization-id`.
 
 ## Next session
 
+**No new features until 20 real interactions by the co-founder are logged** (visits, calls, messages with an outcome; see
+Team and Clients). The user decided this on 2026-12-30. Fix what is broken, help with the shared copy on Render, and add
+businesses and names. Keep the look, the database and the workflows as they are.
+
+The loop to protect: Spotlight or the map finds a business, its Marketing tab says what they do, the pitch goes in the
+notes on its Research tab, "Add to On the road" gives it to whoever is travelling, and their feedback comes back to the
+card, the bell, Team and Clients.
+
 The engine needs outcomes: the first batches of the campaign. The user's direction is
 `INDUSTRY-MAP.md`; its first stage waits for their go-ahead. The aim is their
 co-founder's move to Australia, to sell the product there.

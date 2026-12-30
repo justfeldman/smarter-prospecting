@@ -17,9 +17,10 @@ import { FitBadge } from "@/features/fit/fit-badge";
 import { telOf } from "@/features/go/next-call";
 import { useAction } from "@/features/linkedin/editor";
 import { LOGGED } from "@/features/notices/bell";
+import { COUNTRIES, COUNTRY_KEYS } from "@/lib/countries";
 import { READS_WEB } from "@/lib/environment";
 import type { NearCard } from "./card";
-import { kmBetween, kmText, type Place, REACH_KM } from "./places";
+import { CITIES, kmBetween, kmText, type Place, REACH_KM } from "./places";
 
 export type Item = NearCard & {
   opening: string;
@@ -189,10 +190,19 @@ export function Near({
             {now.length} to do, {done} done today
           </p>
           {!items.length && (
-            <p>
-              Nothing here yet. Under Nearby, choose where you are and add the
-              businesses you want to see.
-            </p>
+            <div className="grid gap-3 rounded-lg border border-line bg-surface p-4">
+              <p>
+                Nothing here yet. Choose where you are and add the businesses
+                you want to see.
+              </p>
+              <button
+                type="button"
+                className={wide}
+                onClick={() => setTab("near")}
+              >
+                Find businesses nearby
+              </button>
+            </div>
           )}
           <ul className="grid gap-3">
             {now.map((item) => (
@@ -358,6 +368,28 @@ function Where({
           ))}
         </div>
       )}
+      {!kept.length &&
+        !place &&
+        !choices.length &&
+        COUNTRY_KEYS.toSorted(
+          (a, b) => Number(b === "AU") - Number(a === "AU"),
+        ).map((country) => (
+          <section key={country} className="grid gap-2">
+            <h2 className="font-semibold">{COUNTRIES[country].label}</h2>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {CITIES[country].map((city) => (
+                <button
+                  key={city.label}
+                  type="button"
+                  className={wide}
+                  onClick={() => choose(city)}
+                >
+                  {city.label.split(",")[0]}
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
       {(kept.length > 0 || place) && (
         <div
           role="group"

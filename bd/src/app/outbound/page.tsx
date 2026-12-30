@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { CompanyTable } from "@/features/companies/company-table";
-import { Page, quietButton } from "@/components/ui";
+import { NextStep, Page, quietButton } from "@/components/ui";
 import {
   DAILY_TARGET,
   type RecordSummary,
@@ -11,6 +11,7 @@ import {
 } from "@/data/model";
 import { ResearchProgress } from "@/features/research/research-progress";
 import { SuggestTopButton } from "@/features/fit/top-buttons";
+import { Step } from "@/features/outreach/step";
 import { DueList } from "@/features/outreach/due-list";
 import { store } from "@/data/store";
 import { listTitle, today } from "@/data/today";
@@ -55,6 +56,16 @@ export default async function OutboundPage() {
     `${working("contacted")} contacted, waiting for an answer`,
     `${working("replied")} replied, ${working("meeting")} with a meeting`,
   ];
+  const first = top[0] ?? companies[0]?.id;
+  // With nothing picked, the steps in between have nowhere to go but the map.
+  const targets = [
+    "/",
+    first ? "#today" : "/",
+    first ? "#today" : "/",
+    first ? `/companies/${first}` : "/",
+    "/email",
+    "/clients",
+  ];
   return (
     <Page
       title="Outbound Command Centre"
@@ -74,14 +85,16 @@ export default async function OutboundPage() {
     >
       <ol className="mb-6 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
         {STAGES.map(([title, text], index) => (
-          <li key={title} className="bg-surface px-4 py-3">
-            <h2 className="font-semibold">
-              {index + 1}. {title}
-            </h2>
-            <p className="text-muted">{text}</p>
-            <p className="mt-1 text-xs tabular-nums">
-              <strong className="font-semibold">{progress[index]}</strong>
-            </p>
+          <li key={title}>
+            <Step to={targets[index]}>
+              <h2 className="font-semibold">
+                {index + 1}. {title}
+              </h2>
+              <p className="text-muted">{text}</p>
+              <p className="mt-1 text-xs tabular-nums">
+                <strong className="font-semibold">{progress[index]}</strong>
+              </p>
+            </Step>
           </li>
         ))}
       </ol>
@@ -93,7 +106,9 @@ export default async function OutboundPage() {
           today={name}
         />
       </div>
-      <h2 className="mb-2 font-semibold">Today’s {DAILY_TARGET}</h2>
+      <h2 id="today" tabIndex={-1} className="mb-2 font-semibold">
+        Today’s {DAILY_TARGET}
+      </h2>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         {top.length < TOP_TARGET && scored > top.length && (
           <SuggestTopButton listId={daily!.id} />
@@ -112,10 +127,10 @@ export default async function OutboundPage() {
           top={top}
         />
       ) : (
-        <p className="text-muted">
-          Nothing picked yet today. Add companies from the map and they appear
-          here.
-        </p>
+        <NextStep href="/" action="Pick on the map">
+          Nothing picked yet today. Press “Add the best 100 to today” on the
+          map.
+        </NextStep>
       )}
     </Page>
   );

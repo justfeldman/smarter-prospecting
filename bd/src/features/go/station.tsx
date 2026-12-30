@@ -6,7 +6,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { saveCheckIn } from "@/app/check-in-actions";
 import { linkedInStep } from "@/app/linkedin-actions";
-import { Button, control, quietButton, textLink } from "@/components/ui";
+import {
+  Button,
+  control,
+  NextStep,
+  quietButton,
+  textLink,
+} from "@/components/ui";
 import type { FitSummary, LinkedInMessage, OutreachItem } from "@/data/model";
 import { followUpFor, type What } from "@/features/checkin/understand";
 import { FitBadge } from "@/features/fit/fit-badge";
@@ -222,10 +228,9 @@ export function Station({
           )}
         </>
       ) : (
-        <p className="flex items-center gap-2 py-6 text-base">
-          <Check aria-hidden className="size-5 text-positive" />
+        <NextStep href="/near" action="Find businesses nearby">
           Nothing left to do here.
-        </p>
+        </NextStep>
       )}
     </div>
   );

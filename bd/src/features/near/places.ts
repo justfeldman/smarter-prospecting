@@ -10,6 +10,28 @@ export const ROAD = "On the road";
 /** Further than this is another trip. */
 export const REACH_KM = 100;
 
+/** To start from with one tap. The points are the city centres. */
+export const CITIES: Record<Country, Place[]> = {
+  AU: [
+    { label: "Sydney, NSW, Australia", lat: -33.869, lng: 151.209 },
+    { label: "Melbourne, VIC, Australia", lat: -37.814, lng: 144.963 },
+    { label: "Brisbane, QLD, Australia", lat: -27.47, lng: 153.025 },
+    { label: "Gold Coast, QLD, Australia", lat: -28.017, lng: 153.4 },
+    { label: "Perth, WA, Australia", lat: -31.953, lng: 115.857 },
+    { label: "Adelaide, SA, Australia", lat: -34.929, lng: 138.601 },
+  ],
+  CA: [
+    { label: "Toronto, ON, Canada", lat: 43.653, lng: -79.383 },
+    { label: "Vancouver, BC, Canada", lat: 49.283, lng: -123.121 },
+    { label: "Montréal, QC, Canada", lat: 45.502, lng: -73.567 },
+    { label: "Calgary, AB, Canada", lat: 51.045, lng: -114.072 },
+  ],
+  US: [
+    { label: "Los Angeles, CA, United States", lat: 34.052, lng: -118.244 },
+    { label: "San Diego, CA, United States", lat: 32.716, lng: -117.161 },
+  ],
+};
+
 const EARTH_KM = 6371;
 const rad = (degrees: number) => (degrees * Math.PI) / 180;
 

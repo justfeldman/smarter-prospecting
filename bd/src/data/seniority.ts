@@ -20,5 +20,19 @@ export function seniority(title: string | null): 1 | 2 | 3 {
     : 3;
 }
 
+const SHORT =
+  /^(ceo|coo|cfo|cmo|cto|cpo|cro|vp|svp|evp|gm|hr|it|pr|seo|rn|np|md|tcm|bc|ab|sk|mb|on|qc|ns|nb|nsw|vic|qld|wa|sa|tas|nt|act)$/i;
+const SMALL = /^(and|or|of|the|for|at|in|to)$/i;
+
+/** Some websites shout: FOUNDER & CEO reads Founder & CEO. A title in ordinary letters stays as it is. */
+export function readable(title: string | null): string | null {
+  if (!title || title !== title.toUpperCase()) return title;
+  return title.replace(/\p{L}[\p{L}\p{M}'’]*/gu, (word, at: number) => {
+    if (SHORT.test(word)) return word;
+    const small = word.toLowerCase();
+    return at && SMALL.test(word) ? small : word[0] + small.slice(1);
+  });
+}
+
 /** Runs the company, or the part of it we sell to. */
 export const canDecide = (title: string | null) => seniority(title) <= 2;

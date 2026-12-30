@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Page, Panel, Source } from "@/components/ui";
+import { Searchable } from "@/components/searchable";
+import { NextStep, Page, Source } from "@/components/ui";
 import { seniority } from "@/data/seniority";
 import { store } from "@/data/store";
 
@@ -51,13 +52,19 @@ export default async function ContactsPage({
         </Link>
       </nav>
       {shown.length ? (
-        <Panel>
-          <ul className="divide-y divide-line">
-            {shown.map((contact) => (
-              <li
-                key={contact.id}
-                className="grid gap-x-4 px-4 py-2.5 md:grid-cols-3"
-              >
+        <Searchable
+          key={everyone ? "all" : "deciders"}
+          label="Search person, title or company"
+          rows={shown.map((contact) => ({
+            key: contact.id,
+            text: [
+              contact.name,
+              contact.title,
+              names[contact.companyId],
+              contact.email,
+            ].join(" "),
+            row: (
+              <div className="grid gap-x-4 px-4 py-2.5 md:grid-cols-3">
                 <div>
                   <p className="font-medium">{contact.name}</p>
                   <p className="text-muted">
@@ -89,18 +96,15 @@ export default async function ContactsPage({
                   )}
                   {!contact.email && !contact.phone && "No direct details"}
                 </div>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+              </div>
+            ),
+          }))}
+        />
       ) : (
-        <p className="text-muted">
-          Nobody yet. Research today’s list in{" "}
-          <Link href="/outbound" className="underline underline-offset-4">
-            Outbound
-          </Link>
-          , or add people on a company’s record.
-        </p>
+        <NextStep href="/outbound" action="Open today’s list">
+          Nobody yet. Research today’s list, or add people on a company’s
+          record.
+        </NextStep>
       )}
     </Page>
   );

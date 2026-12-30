@@ -103,8 +103,9 @@ npm run platform -- link
 For people on other computers and phones. `../render.yaml` describes the copy for [render.com](https://render.com): one
 server with 2 GB of memory in Oregon and a 4 GB disk, about $26 US a month in December 2026.
 
-1. On Render, make an account, choose New, then Blueprint, and connect this repository. It finds `render.yaml`. Choose
-   the branch to run and apply it. The first start takes a few minutes.
+1. Open [render.com/deploy](https://render.com/deploy?repo=https://github.com/justfeldman/smarter-prospecting), make an
+   account and apply what it shows. It reads `render.yaml` from the default branch. If the link does not work, choose
+   New, then Blueprint, and connect this repository. The first start takes a few minutes.
 2. Open the service's Logs and look for "Make the owner's account here". Open that link and choose a password. The link
    works once; until there is an account, every start prints a new one.
 3. On Team, add your `prospects.db` file under "Your data". It goes straight to your server, never through GitHub.

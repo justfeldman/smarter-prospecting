@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Panel } from "@/components/ui";
+import { NextStep, Panel } from "@/components/ui";
 import type { Company, Pipeline } from "@/data/model";
 import { isDue, PINS, pinOf } from "./plan";
 import { PinIcon } from "./pin-icon";
@@ -22,7 +22,12 @@ export function DueList({
     .toSorted((a, b) =>
       pipelines[a.id].followUp! < pipelines[b.id].followUp! ? -1 : 1,
     );
-  if (!due.length) return <p className="text-muted">Nobody today.</p>;
+  if (!due.length)
+    return (
+      <NextStep href="/go" action="Open To do">
+        Nobody to go back to today. Start with somebody new.
+      </NextStep>
+    );
   return (
     <Panel>
       <ul className="divide-y divide-line">

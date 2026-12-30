@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
 /* 16px text on phones stops iOS zooming in when a field is focused. */
@@ -48,6 +49,26 @@ export function Panel({ children }: { children: ReactNode }) {
     <section className="rounded-lg border border-line bg-surface">
       {children}
     </section>
+  );
+}
+
+/** Instead of an empty section: why it is empty, and the one thing to do about it. */
+export function NextStep({
+  href,
+  action,
+  children,
+}: {
+  href: string;
+  action: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3">
+      <p className="max-w-prose text-muted">{children}</p>
+      <Link href={href} className={quietButton}>
+        {action}
+      </Link>
+    </div>
   );
 }
 

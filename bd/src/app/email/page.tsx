@@ -23,13 +23,16 @@ export default async function EmailPage() {
     <Page
       title="Email"
       intro="Pick a template, read it, send it. Nothing goes out until you press Send."
-    >
-      <p className="mb-6">
+      action={
         <Link href="/email/campaign" className={quietButton}>
           Open the campaign: the first 1,000
         </Link>
-      </p>
+      }
+    >
       <div className="grid gap-6">
+        <Section title="About you">
+          <SenderForm sender={sender} />
+        </Section>
         <Section title="Your email account">
           {OWN_PASSWORD && !connected ? (
             <p>
@@ -47,9 +50,6 @@ export default async function EmailPage() {
         </Section>
         <Section title="Replies">
           <Replies outlook={!!(await outlookAddress(saved.userId))} />
-        </Section>
-        <Section title="About you">
-          <SenderForm sender={sender} />
         </Section>
         <Section title="Send yourself a test">
           <TestEmail sender={sender} connected={!!connected} />

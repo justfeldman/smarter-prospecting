@@ -75,7 +75,7 @@ import {
 } from "./model.ts";
 import { VERDICTS } from "../features/instagram/queue.ts";
 import { LINKEDIN_STATUS } from "../features/linkedin/write.ts";
-import { canDecide, seniority } from "./seniority.ts";
+import { canDecide, readable, seniority } from "./seniority.ts";
 
 const HISTORY = 20;
 const INSTAGRAM = "review.instagram";
@@ -438,6 +438,7 @@ export class Store {
        ORDER BY p.created_at, p.id`,
       companyId,
     );
+    for (const row of rows) row.title = readable(row.title);
     return rows.sort((a, b) => seniority(a.title) - seniority(b.title));
   }
 

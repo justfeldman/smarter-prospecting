@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { DeleteListButton } from "@/features/companies/company-actions";
 import { CompanyTable } from "@/features/companies/company-table";
-import { Page, Panel, quietButton } from "@/components/ui";
+import { NextStep, Page, Panel, quietButton } from "@/components/ui";
 import { store } from "@/data/store";
 import { listTitle } from "@/data/today";
 
@@ -59,11 +59,12 @@ export default async function CompaniesPage() {
           companies={companies}
           summaries={await saved.summaries()}
           fits={await saved.fits()}
+          hasSearch
         />
       ) : (
-        <p className="text-muted">
-          Nothing saved yet. Pick businesses on the map and they appear here.
-        </p>
+        <NextStep href="/" action="Pick on the map">
+          Nothing saved yet. Businesses you pick appear here.
+        </NextStep>
       )}
     </Page>
   );
