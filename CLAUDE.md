@@ -148,6 +148,7 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-30 | Prospect Map v1 (`bd/v1/`) is a light version for testing beside the full app: two screens in one file, with its own saved data |
 | 2026-12-29 | Prospect Map's shared copy is one container with the database inside, planned on Render |
 | 2026-12-31 | Sales board (`sales/`) is a separate product: finds leads in OpenStreetMap, reads their websites by fixed rules, and puts them on a kanban |
+| 2026-12-31 | The kanban is the Sales board's whole front end: no other pages; a person says what happened and the card moves |
 | 2026-12-31 | The Sales board's rules live in the database: only the team reads or changes leads, and the server holds no secret key |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 

@@ -30,6 +30,9 @@ create table public.leads (
   owner text references public.team (name) on update cascade on delete set null,
   due date,
   value integer check (value between 0 and 10000000),
+  lost_reason text check (length(lost_reason) <= 80),
+  -- What somebody says happened. It goes into the history at once, and is empty again after that.
+  happened text check (length(happened) <= 80),
   note text not null default '' check (length(note) <= 4000),
   log jsonb not null default '[]',
   created_at timestamptz not null default now(),
@@ -54,10 +57,13 @@ begin
     new.log := old.log;
     new.created_at := old.created_at;
     new.moved_at := old.moved_at;
-    if new.stage = old.stage then return new; end if;
+    if new.stage = old.stage and new.happened is null then return new; end if;
   end if;
-  new.moved_at := now();
-  new.log := new.log || jsonb_build_object('at', now(), 'stage', new.stage, 'by', who);
+  if tg_op = 'INSERT' or new.stage <> old.stage then new.moved_at := now(); end if;
+  if new.stage <> 'lost' then new.lost_reason := null; end if;
+  new.log := new.log || jsonb_strip_nulls(
+    jsonb_build_object('at', now(), 'stage', new.stage, 'by', who, 'what', new.happened));
+  new.happened := null;
   return new;
 end $$;
 create trigger note_stage before insert or update on public.leads

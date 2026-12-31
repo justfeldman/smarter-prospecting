@@ -12,17 +12,9 @@
   </head>
   <body>
     <header>
-      <div class="top">
-        <h1>Sales board</h1>
-        <div class="row">
-          <p id="sum"></p>
-          <button type="button" id="me" hidden></button>
-        </div>
-      </div>
-      <nav aria-label="Pages">
-        <button type="button" id="tBoard">Board</button
-        ><button type="button" id="tFind">Find leads</button>
-      </nav>
+      <h1>Sales board</h1>
+      <p id="sum"></p>
+      <button type="button" id="me" hidden></button>
     </header>
     <main>
       <p id="problem" class="bad" role="alert"></p>
@@ -40,23 +32,34 @@
         /></label>
         <button class="main">Sign in</button>
       </form>
-      <div id="pBoard" hidden>
-        <div class="row">
-          <select id="who" aria-label="Whose leads"></select>
-          <button type="button" id="due" aria-pressed="false">
-            Follow up now: 0
+      <div id="pipeline" hidden>
+        <div class="row" id="bar">
+          <button type="button" id="today" aria-pressed="false">
+            Today: 0
           </button>
-          <button type="button" id="add">Add by hand</button>
+          <select id="who" aria-label="Whose leads"></select>
+          <input
+            id="q"
+            type="search"
+            placeholder="Search the board"
+            aria-label="Search the board"
+          />
         </div>
+        <nav id="jump" aria-label="Stages"></nav>
         <div id="board" tabindex="0" role="region" aria-label="Pipeline"></div>
       </div>
-      <div id="pFind" hidden>
+    </main>
+    <dialog id="finder" aria-labelledby="finderName">
+      <div class="dhead">
+        <h2 id="finderName">Find leads</h2>
+        <button type="button" id="finderClose">Close</button>
+      </div>
+      <div class="find">
         <form id="search" class="search">
           <label>Kind of business<select id="kind"></select></label>
-          <label
+          <label id="townLabel"
             >Town or city<input
               id="town"
-              required
               minlength="2"
               maxlength="80"
               placeholder="Brisbane"
@@ -64,8 +67,8 @@
           <label>Country<select id="country"></select></label>
           <label
             >How many<select id="many">
-              <option>10</option>
-              <option selected>25</option>
+              <option selected>10</option>
+              <option>25</option>
               <option>50</option>
             </select></label
           >
@@ -75,7 +78,18 @@
             person</label
           >
         </form>
-        <details>
+        <section id="learned" hidden>
+          <h3>What has worked so far</h3>
+          <ul></ul>
+        </section>
+        <section id="progress" hidden>
+          <div class="row">
+            <p id="state" role="status"></p>
+            <button type="button" id="stop">Stop</button>
+          </div>
+          <ul id="found"></ul>
+        </section>
+        <details id="pasting">
           <summary>Or paste websites</summary>
           <form id="paste">
             <textarea
@@ -87,7 +101,7 @@
             <button class="main" style="margin-top: 8px">Read these</button>
           </form>
         </details>
-        <details>
+        <details id="bringing">
           <summary>Or bring in a saved list</summary>
           <label
             >A leads file from the first Sales board<input
@@ -96,14 +110,8 @@
               accept=".json,application/json"
           /></label>
         </details>
-        <section id="progress" hidden>
-          <div class="row">
-            <p id="state" role="status"></p>
-            <button type="button" id="stop">Stop</button>
-          </div>
-          <ul id="found"></ul>
-        </section>
-        <p class="soft small" style="margin-top: 28px">
+        <div><button type="button" id="add">Add one by hand</button></div>
+        <p class="soft small" id="credit">
           Businesses are found in
           <a
             href="https://www.openstreetmap.org/copyright"
@@ -113,7 +121,7 @@
           >. The rest is read from each business’s own website.
         </p>
       </div>
-    </main>
+    </dialog>
     <dialog id="box" aria-labelledby="boxName"></dialog>
     <div id="toast" role="status" hidden></div>
   </body>

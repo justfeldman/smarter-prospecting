@@ -65,6 +65,26 @@ test("the database writes the history, and nobody can change it", async () => {
   );
 });
 
+test("what happened goes into the history, also when the card stays", async () => {
+  type Told = {
+    happened: string | null;
+    lost_reason: string | null;
+    log: { what?: string }[];
+  };
+  const tell = (change: string) =>
+    runAs<Told>(db, sam, `update leads set ${change} returning *`).then(
+      ([lead]) => lead,
+    );
+  const again = await tell("happened = 'No answer'");
+  assert.equal(again.happened, null);
+  assert.equal(again.log.at(-1)?.what, "No answer");
+  assert.equal(
+    (await tell("stage = 'lost', lost_reason = 'No budget'")).lost_reason,
+    "No budget",
+  );
+  assert.equal((await tell("stage = 'contacted'")).lost_reason, null);
+});
+
 test("a wrong stage, owner or address is refused", async () => {
   for (const change of [
     "stage = 'maybe'",

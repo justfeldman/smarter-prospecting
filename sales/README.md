@@ -2,12 +2,23 @@
 
 Finds businesses, reads their websites, and puts them on a kanban board the whole team shares.
 
-1. **Find leads**: choose a kind of business and a town, or paste websites. Businesses come from OpenStreetMap. Each
-   one's own website is read for ad tags, video, a phone number and who runs it.
-2. **Board**: every lead starts in New lead, then moves to Contacted, Replied, Meeting, Won or Lost.
-3. **One lead**: who to ask for, what to say, owner, follow-up date, worth, notes, and history.
+**The board is the whole app.** Everything happens on a column or on a card:
 
-It sends nothing by itself. Everything is found by fixed rules, not AI, and each reason links to the page it came from.
+| Column    | What it is for                                                           | What moves a card on  |
+| --------- | ------------------------------------------------------------------------ | --------------------- |
+| New lead  | "Find leads" fills it: a kind of business and a town, or pasted websites | Call or write to them |
+| Contacted | Trying until they answer. Each try sets the next date and is counted     | They replied          |
+| Replied   | Booking a meeting                                                        | Meeting booked        |
+| Meeting   | Showing samples                                                          | Won it                |
+| Won       | Writes the brief for the people who make the videos                      |                       |
+| Lost      | Keeps the reason. "Try again in 3 months" brings it back                 |                       |
+
+On a card a person presses what happened, and the card moves, gets its next date and keeps the history. **Today** shows only the
+cards that need somebody now. Each column says how many go on, and "Find leads" shows which kinds of business have replied and
+bought, so the next search starts from what works.
+
+It sends nothing by itself. Businesses come from OpenStreetMap, and each one’s own website is read for ad tags, video, a phone
+number and who runs it. Everything is found by fixed rules, not AI, and each reason links to the page it came from.
 
 ## Try it without any account
 
