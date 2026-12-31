@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.vercel/
+.env*
+next-env.d.ts
+*.tsbuildinfo
+# Copied from its package on install.
+public/supabase.js
+# Leads are real companies and people. They live in the database, never here.
+*.csv
+leads*.json

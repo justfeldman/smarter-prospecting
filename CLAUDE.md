@@ -29,6 +29,8 @@ engine design, open decisions and milestones.
 - `bd/`: Prospect Map, a separate product: the outreach app that finds and contacts buyers of video ad creative (Next.js and
   PostgreSQL, which runs inside the app). It has its own data; never feed it Smarter Prospecting data. Read
   `bd/docs/HANDOFF.md` first and update it at the end of a session.
+- `sales/`: Sales board, a separate product: the team's hosted lead finder and sales pipeline (Next.js on Vercel, Supabase). It
+  has its own data; never feed it Smarter Prospecting data. Read `sales/README.md` first.
 - `database/migrations/`: PostgreSQL, plain SQL. Never edit an applied migration; add a new one.
 
 ## Commands
@@ -50,6 +52,8 @@ npm run build
 
 In `bd/`, run `npm run check` and `npm run build`. With `PLATFORM_TEST_DATABASE_URL`, an empty scratch
 database, its tests run on a PostgreSQL server too.
+
+In `sales/`, run `npm run check` and `npm run build`. `npm run demo` starts it without any account.
 
 For `ios/`, run `swift test --package-path ios/CallQueueCore`. The app itself needs Xcode; the iOS
 workflow builds it and runs the practice loop on every push.
@@ -143,6 +147,8 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-30 | Prospect Map's record is the individual prospect; a campaign is a group of them. A conversation and a written reply are counted apart |
 | 2026-12-30 | Prospect Map v1 (`bd/v1/`) is a light version for testing beside the full app: two screens in one file, with its own saved data |
 | 2026-12-29 | Prospect Map's shared copy is one container with the database inside, planned on Render |
+| 2026-12-31 | Sales board (`sales/`) is a separate product: finds leads in OpenStreetMap, reads their websites by fixed rules, and puts them on a kanban |
+| 2026-12-31 | The Sales board's rules live in the database: only the team reads or changes leads, and the server holds no secret key |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 
 @frontend/AGENTS.md

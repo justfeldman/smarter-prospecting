@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Sales board</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/supabase.js" defer></script>
+    <script src="/app.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <h1>Sales board</h1>
+        <div class="row">
+          <p id="sum"></p>
+          <button type="button" id="me" hidden></button>
+        </div>
+      </div>
+      <nav aria-label="Pages">
+        <button type="button" id="tBoard">Board</button
+        ><button type="button" id="tFind">Find leads</button>
+      </nav>
+    </header>
+    <main>
+      <p id="problem" class="bad" role="alert"></p>
+      <form id="signin" hidden>
+        <h2>Sign in</h2>
+        <label
+          >Email<input id="email" type="email" autocomplete="username" required
+        /></label>
+        <label
+          >Password<input
+            id="password"
+            type="password"
+            autocomplete="current-password"
+            required
+        /></label>
+        <button class="main">Sign in</button>
+      </form>
+      <div id="pBoard" hidden>
+        <div class="row">
+          <select id="who" aria-label="Whose leads"></select>
+          <button type="button" id="due" aria-pressed="false">
+            Follow up now: 0
+          </button>
+          <button type="button" id="add">Add by hand</button>
+        </div>
+        <div id="board" tabindex="0" role="region" aria-label="Pipeline"></div>
+      </div>
+      <div id="pFind" hidden>
+        <form id="search" class="search">
+          <label>Kind of business<select id="kind"></select></label>
+          <label
+            >Town or city<input
+              id="town"
+              required
+              minlength="2"
+              maxlength="80"
+              placeholder="Brisbane"
+          /></label>
+          <label>Country<select id="country"></select></label>
+          <label
+            >How many<select id="many">
+              <option>10</option>
+              <option selected>25</option>
+              <option>50</option>
+            </select></label
+          >
+          <button class="main">Find leads</button>
+          <label class="check"
+            ><input type="checkbox" id="named" /> Only with a named
+            person</label
+          >
+        </form>
+        <details>
+          <summary>Or paste websites</summary>
+          <form id="paste">
+            <textarea
+              id="sites"
+              aria-label="Websites, one on each line"
+              placeholder="One website on each line, 50 at most"
+              required
+            ></textarea>
+            <button class="main" style="margin-top: 8px">Read these</button>
+          </form>
+        </details>
+        <details>
+          <summary>Or bring in a saved list</summary>
+          <label
+            >A leads file from the first Sales board<input
+              type="file"
+              id="file"
+              accept=".json,application/json"
+          /></label>
+        </details>
+        <section id="progress" hidden>
+          <div class="row">
+            <p id="state" role="status"></p>
+            <button type="button" id="stop">Stop</button>
+          </div>
+          <ul id="found"></ul>
+        </section>
+        <p class="soft small" style="margin-top: 28px">
+          Businesses are found in
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener"
+            >OpenStreetMap, © its contributors</a
+          >. The rest is read from each business’s own website.
+        </p>
+      </div>
+    </main>
+    <dialog id="box" aria-labelledby="boxName"></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
