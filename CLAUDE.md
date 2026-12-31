@@ -149,6 +149,9 @@ Run all of these before committing. Check UI changes at desktop width and at 390
 | 2026-12-29 | Prospect Map's shared copy is one container with the database inside, planned on Render |
 | 2026-12-31 | Sales board (`sales/`) is a separate product: finds leads in OpenStreetMap, reads their websites by fixed rules, and puts them on a kanban |
 | 2026-12-31 | The kanban is the Sales board's whole front end: no other pages; a person says what happened and the card moves |
+| 2026-12-31 | The Sales board has two more views, Emails and Learning: Claude may draft, a person approves and sends each email |
+| 2026-12-31 | The Sales board ranks leads by counted outcomes, from 10 on; a lesson joins the playbook only when a person accepts it |
+| 2026-12-31 | Each business we sell for gets its own board and database; banking is never mixed into this one |
 | 2026-12-31 | The Sales board's rules live in the database: only the team reads or changes leads, and the server holds no secret key |
 | 2026-12-25 | Light theme only for now; in-house charts until Peer Analysis |
 

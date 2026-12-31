@@ -13,6 +13,11 @@
   <body>
     <header>
       <h1>Sales board</h1>
+      <nav id="tabs" aria-label="Sales workspace" hidden>
+        <button type="button" id="toPipeline">Pipeline</button>
+        <button type="button" id="toEmails">Emails</button>
+        <button type="button" id="toLearning">Learning</button>
+      </nav>
       <p id="sum"></p>
       <button type="button" id="me" hidden></button>
     </header>
@@ -47,6 +52,49 @@
         </div>
         <nav id="jump" aria-label="Stages"></nav>
         <div id="board" tabindex="0" role="region" aria-label="Pipeline"></div>
+      </div>
+      <div id="emails" class="page" hidden></div>
+      <div id="learning" class="page" hidden>
+        <div id="results"></div>
+        <form id="book">
+          <h2>Playbook: what every email is written from</h2>
+          <label
+            >What we sell<textarea
+              id="p-offer"
+              maxlength="600"
+              required
+            ></textarea>
+          </label>
+          <label
+            >What we learned<textarea
+              id="p-lessons"
+              maxlength="4000"
+              placeholder="Lessons you accept arrive here. You can also write your own."
+            ></textarea>
+          </label>
+          <label
+            >Results we may mention<textarea
+              id="p-wins"
+              maxlength="3000"
+              placeholder="Only real ones the client agreed to. Empty means no email mentions a client."
+            ></textarea>
+          </label>
+          <label
+            >Objections, and what we answer<textarea
+              id="p-objections"
+              maxlength="3000"
+              placeholder="We already have an agency: we work next to them and make the extra versions."
+            ></textarea>
+          </label>
+          <label
+            >Sign-off under every email<textarea
+              id="p-signoff"
+              maxlength="600"
+              placeholder="Your name&#10;Business name&#10;Mailing address&#10;Reply “no thanks” and I won’t write again."
+            ></textarea>
+          </label>
+          <div><button class="main">Save playbook</button></div>
+        </form>
       </div>
     </main>
     <dialog id="finder" aria-labelledby="finderName">

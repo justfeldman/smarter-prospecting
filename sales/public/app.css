@@ -79,6 +79,87 @@ header {
   gap: 4px 24px;
   align-items: baseline;
 }
+#tabs {
+  display: flex;
+  gap: 4px;
+}
+#tabs button {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  color: #c8d2e6;
+  font-weight: 600;
+  padding: 6px 10px;
+}
+#tabs [aria-current] {
+  color: #fff;
+  border-color: var(--gold);
+}
+.page {
+  overflow-y: auto;
+  padding: 6px 3px 30px;
+  display: grid;
+  gap: 30px 40px;
+  align-content: start;
+}
+.page h2 {
+  display: flex;
+  gap: 10px;
+  font-size: 20px;
+}
+.page section {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.page form {
+  align-content: start;
+  display: grid;
+  gap: 16px;
+}
+#results {
+  display: grid;
+  gap: 30px;
+  align-content: start;
+}
+.list li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--line);
+  padding: 10px 4px;
+}
+/* The whole row opens the card. */
+.list:not(.plain) li button {
+  position: absolute;
+  inset: 0;
+  background: none;
+  border: 0;
+}
+.list:not(.plain) li:has(button):hover {
+  background: var(--col);
+}
+#mail {
+  display: grid;
+  gap: 10px;
+}
+#mail h3 {
+  margin: 0;
+}
+#mail .say {
+  margin: 0;
+}
+.side .list li {
+  padding-inline: 0;
+}
+.why {
+  border-inline-start: 4px solid var(--gold);
+  padding-inline-start: 12px;
+}
+.long {
+  min-height: 240px;
+}
 #sum {
   color: #c8d2e6;
   flex: 1;
@@ -278,6 +359,11 @@ textarea {
   padding: 0 7px;
   margin-top: 4px;
 }
+.tag.go {
+  border-color: var(--go);
+  color: var(--go);
+  font-weight: 600;
+}
 .tag.late {
   border-color: var(--bad);
   color: var(--bad);
@@ -429,7 +515,8 @@ summary {
   z-index: 9;
 }
 @media (min-width: 760px) {
-  .body {
+  .body,
+  .page {
     grid-template-columns: 1fr 1fr;
   }
 }
@@ -453,6 +540,11 @@ summary {
     white-space: nowrap;
     font-size: 14px;
     padding: 6px 12px;
+  }
+  #tabs {
+    order: 3;
+    flex-basis: 100%;
+    margin-inline: -10px;
   }
   #q {
     max-width: none;

@@ -1,4 +1,31 @@
 import * as backend from "./backend.js";
+import {
+  addressesOf,
+  ANGLES,
+  factsOf,
+  gmailLink,
+  missingFrom,
+  PLAYBOOK,
+  plainDraft,
+  promptFor,
+  readAnswer,
+  warningsOf,
+  wholeText,
+} from "./email.js";
+import {
+  anglesOf,
+  ENOUGH as LEARNS_FROM,
+  farthest,
+  learn,
+  lessonsPrompt,
+  PROBLEMS,
+  problemsOf,
+  provenOf,
+  rank,
+  readLessons,
+  refusalsOf,
+  toldOf,
+} from "./learn.js";
 
 // ---------- The pipeline: change the stages here, and in supabase/schema.sql ----------
 /** What each column is for. `goesOn` finishes "40% …" once there is enough to say so. */
@@ -41,6 +68,8 @@ const NEXT = {
   won: [],
   lost: ["later"],
 };
+/** How long to wait for an answer to an email. */
+const EMAIL_DAYS = 4;
 /** Where a card goes when somebody drags it, it looks for attention after this many days. */
 const DAYS = { contacted: 3, replied: 1 };
 const REASONS = [
@@ -72,6 +101,7 @@ const FIELDS = [
   "why",
   "call",
   "message",
+  "research",
   "source",
 ];
 
@@ -90,7 +120,7 @@ const el = (tag, props = {}, ...kids) => {
           : k === "value"
             ? (e.value = v)
             : e.setAttribute(k, v === true ? "" : v);
-  e.append(...kids.flat().filter(Boolean));
+  e.append(...kids.flat(Infinity).filter(Boolean));
   return e;
 };
 const button = (text, onclick, more) =>
@@ -163,15 +193,6 @@ function dateText({ stage, due }) {
 }
 const triesOf = (l) =>
   (l.log ?? []).filter(({ what }) => what === HAPPENED.noAnswer.text).length;
-/** How far a lead has ever come, whatever became of it. Anything that happened means they were contacted. */
-const farthest = (l) =>
-  Math.max(
-    WAY.indexOf(l.stage),
-    ...(l.log ?? []).map(({ stage, what }) =>
-      Math.max(WAY.indexOf(stage), what ? 1 : 0),
-    ),
-  );
-
 // ---------- State ----------
 let team = [],
   me = null,
@@ -182,6 +203,10 @@ let team = [],
   draft = "",
   onlyToday = false,
   searching = null,
+  playbook = PLAYBOOK,
+  view = "pipeline",
+  writing = null,
+  learned = learn([]),
   saving = 0;
 const more = new Set();
 let ui = { who: "", kind: "", town: "", country: "" };
@@ -202,7 +227,9 @@ async function load() {
   const before = saving;
   let rows;
   try {
-    rows = await backend.load();
+    let book;
+    [rows, book] = await Promise.all([backend.load(), backend.playbook()]);
+    playbook = { ...PLAYBOOK, ...book };
   } catch (error) {
     console.error(error);
     return problem("The board could not be loaded. Check your connection.");
@@ -222,6 +249,15 @@ async function load() {
   )
     drawBox();
 }
+
+/** An email somebody still has to do something with. */
+const emailState = (l) => (!isOpen(l) ? "" : (l.email?.state ?? ""));
+/** Whether an email could be written to them now. */
+const canWrite = (l) =>
+  isOpen(l) && !l.research?.refusesEmail && !emailState(l);
+
+/** How much a lead is worth contacting: what was seen, changed by how others like it went. */
+const worthOf = (l) => rank(l, learned).score;
 
 /** Shows a change at once, and puts it back if it could not be saved. */
 async function save(id, values, done) {
@@ -300,6 +336,11 @@ async function happened(id, key) {
 // ---------- Board ----------
 function draw() {
   if (!ready) return;
+  learned = learn([...leads.values()]);
+  drawEmails();
+  // Never while somebody types there.
+  if (view === "learning" && !$("learning").contains(document.activeElement))
+    drawLearning();
   const all = [...leads.values()],
     words = ui.q?.trim().toLowerCase();
   const mine = all.filter(
@@ -334,7 +375,7 @@ function draw() {
     .sort(
       (a, b) =>
         date(a).localeCompare(date(b)) ||
-        (a.stage === "new" && (b.score ?? 0) - (a.score ?? 0)) ||
+        (a.stage === "new" && worthOf(b) - worthOf(a)) ||
         String(b.moved_at).localeCompare(a.moved_at),
     );
   const left = $("board").scrollLeft,
@@ -457,6 +498,12 @@ function card(l) {
           class: `tag${isDue(l) || (l.stage === "meeting" && !l.due) ? " late" : ""}`,
           text: when,
         }),
+      emailState(l) &&
+        el("span", {
+          class: "tag go",
+          text:
+            emailState(l) === "approved" ? "Email approved" : "Email to check",
+        }),
       tries > 1 && el("span", { class: "tag", text: `Tried ${tries} times` }),
       l.value > 0 && el("span", { class: "tag", text: money(l.value) }),
       l.stage === "lost" &&
@@ -528,6 +575,8 @@ const briefOf = (l) =>
     l.owner && `Sold by: ${l.owner}`,
     l.why?.length > 0 &&
       `\nSeen on their website:\n${l.why.map(({ text }) => `- ${text}`).join("\n")}`,
+    l.learned?.problem && `\nTheir problem: ${l.learned.problem}`,
+    l.learned?.words && `In their words: “${l.learned.words}”`,
     l.note && `\nNotes:\n${l.note}`,
     "\nStill to get: their footage, their logo, and their OK to use both.",
   ]
@@ -630,6 +679,8 @@ function drawBox() {
             link(sample.url, sample.name),
             el("p", { class: "soft small", text: sample.note }),
           ),
+        farthest(l) >= 2 || l.stage === "lost" ? lessonPart(l) : null,
+        isOpen(l) && emailPart(l),
         words &&
           l.call &&
           el(
@@ -742,7 +793,43 @@ function drawBox() {
             ),
           ),
         ),
-        l.why?.length > 0 &&
+        l.stage === "new" &&
+          learned.ready &&
+          rank(l, learned).because.length > 0 &&
+          el(
+            "section",
+            { id: "because" },
+            el("h3", {
+              text:
+                rank(l, learned).change > 0
+                  ? "Worth contacting sooner"
+                  : rank(l, learned).change < 0
+                    ? "Less likely to answer"
+                    : "How others like them went",
+            }),
+            patternList(rank(l, learned).because.slice(0, 4)),
+          ),
+        twins(l).length > 0 &&
+          el(
+            "section",
+            {},
+            el("h3", { text: "You may already know them" }),
+            el(
+              "ul",
+              {},
+              twins(l).map((t) =>
+                el(
+                  "li",
+                  {},
+                  `${t.name}, ${label(t.stage)}: `,
+                  t.person === l.person
+                    ? `also ${l.person}`
+                    : "same email address",
+                ),
+              ),
+            ),
+          ),
+        seenAt(l).length > 0 &&
           el(
             "section",
             {},
@@ -750,7 +837,7 @@ function drawBox() {
             el(
               "ul",
               {},
-              l.why.map((w) =>
+              seenAt(l).map((w) =>
                 el(
                   "li",
                   {},
@@ -801,6 +888,672 @@ function drawBox() {
     ),
   );
 }
+/** Other cards with the same person or address: probably one owner. */
+const twins = (l) => {
+  const own = addressesOf(l).map(({ address }) => address);
+  return [...leads.values()].filter(
+    (t) =>
+      t.id !== l.id &&
+      ((l.person && t.person === l.person) ||
+        addressesOf(t).some(({ address }) => own.includes(address))),
+  );
+};
+const seenAt = (l) => {
+  const named = (l.why ?? []).filter(
+    ({ text }) => l.person && text.startsWith(l.person),
+  );
+  return [...named, ...factsOf(l, inDays(0))];
+};
+
+const patternList = (patterns) =>
+  el(
+    "ul",
+    { class: "list" },
+    patterns.map(({ trait, n, replied, won, points }) =>
+      el(
+        "li",
+        {},
+        el("b", {
+          text: `${points > 0 ? "▲ " : points < 0 ? "▼ " : ""}${trait}`,
+        }),
+        el("span", {
+          class: "soft",
+          text: `${replied} of ${n} replied${won ? `, ${won} bought` : ""} (${points > 0 ? "+" : ""}${points})`,
+        }),
+      ),
+    ),
+  );
+
+// ---------- What an outcome teaches ----------
+const keepLearned = (id, values, done) =>
+  save(id, { learned: { ...leads.get(id).learned, ...values } }, done);
+function lessonPart(l) {
+  const id = l.id,
+    known = l.learned ?? {},
+    won = l.stage === "won";
+  return el(
+    "section",
+    { id: "lesson", class: "facts-form" },
+    el("h3", {
+      text: won
+        ? "Why did they buy?"
+        : l.stage === "lost"
+          ? "What can we learn?"
+          : "What made them answer?",
+    }),
+    el(
+      "label",
+      { text: "Their problem" },
+      el(
+        "select",
+        {
+          id: "l-problem",
+          onchange: (e) =>
+            keepLearned(id, { problem: e.target.value || null }, "Learned"),
+        },
+        ["", ...PROBLEMS].map((p) =>
+          el("option", {
+            value: p,
+            text: p || "Not known yet",
+            selected: p === (known.problem ?? ""),
+          }),
+        ),
+      ),
+    ),
+    el(
+      "label",
+      { text: "In their words" },
+      el("input", {
+        id: "l-words",
+        maxlength: 300,
+        value: known.words ?? "",
+        placeholder: "Our agency takes three weeks for one ad",
+        onchange: (e) =>
+          keepLearned(id, { words: e.target.value.trim() }, "Learned"),
+      }),
+    ),
+    won &&
+      el(
+        "label",
+        { text: "How did our ads do for them?" },
+        el("input", {
+          id: "l-result",
+          maxlength: 300,
+          value: known.result ?? "",
+          placeholder: "Add it once the ads have run",
+          // New words need a new yes.
+          onchange: (e) => {
+            $("l-agreed").checked = false;
+            keepLearned(
+              id,
+              { result: e.target.value.trim(), agreed: false },
+              "Learned",
+            );
+          },
+        }),
+      ),
+    won &&
+      el(
+        "label",
+        { class: "check" },
+        el("input", {
+          id: "l-agreed",
+          type: "checkbox",
+          checked: !!known.agreed,
+          onchange: (e) =>
+            keepLearned(
+              id,
+              { agreed: e.target.checked },
+              e.target.checked
+                ? "New emails may mention this result"
+                : "New emails leave this out",
+            ),
+        }),
+        "They agreed that we mention this",
+      ),
+  );
+}
+
+// ---------- The email on a card ----------
+/** Saves a change to the email and draws it again. */
+async function keepEmail(id, values, done) {
+  const { email } = leads.get(id);
+  const saved = await save(id, { email: { ...email, ...values } }, done);
+  if (saved && open === id && $("box").open) drawBox();
+  return saved;
+}
+/** Emails of ours that were answered: the best examples there are. */
+const answered = () =>
+  [...leads.values()]
+    .filter((l) => farthest(l) >= 2 && l.email?.past?.length)
+    .sort((a, b) => farthest(b) - farthest(a))
+    .map((l) => l.email.past.at(-1));
+
+/** Writes a draft and saves it. It never goes further than a draft. */
+async function writeEmail(id, plain) {
+  const l = leads.get(id),
+    facts = factsOf(l, inDays(0));
+  const drafted =
+    plain || !backend.askClaude
+      ? plainDraft(l, playbook)
+      : readAnswer(
+          await backend.askClaude(
+            promptFor(l, playbook, facts, {
+              examples: answered(),
+              proven: provenOf([...leads.values()]),
+              problems: problemsOf([...leads.values()]),
+              angles: anglesOf([...leads.values()]),
+            }),
+          ),
+          facts,
+        );
+  const now = leads.get(id);
+  // Somebody wrote one meanwhile, or moved the card.
+  if (!now || emailState(now) || !isOpen(now)) return false;
+  return save(id, {
+    email: {
+      past: now.email?.past ?? [],
+      ...drafted,
+      to: now.email?.past?.at(-1)?.to ?? addressesOf(now)[0]?.address ?? "",
+      state: "draft",
+    },
+  });
+}
+async function writeOne(id, plain) {
+  if (writing) return toast("Another email is being written. One moment.");
+  writing = id;
+  drawBox();
+  let wrong = "";
+  try {
+    await writeEmail(id, plain);
+  } catch (error) {
+    console.error(error);
+    wrong = whyNot(error);
+  }
+  writing = null;
+  draw();
+  if (open === id && $("box").open) drawBox();
+  if (wrong) toast(wrong);
+}
+const whyNot = ({ code, message }) =>
+  code === "rate_limited"
+    ? "Claude is busy. Try again in a few minutes."
+    : code
+      ? "Claude could not be asked here. Use the standard email instead."
+      : message;
+
+function emailPart(l) {
+  const id = l.id,
+    { email } = l,
+    past = email?.past ?? [];
+  const part = (...kids) =>
+    el(
+      "section",
+      { id: "mail" },
+      el("h3", { text: past.length ? "Next email" : "Email" }),
+      kids,
+      past.length > 0 &&
+        el(
+          "details",
+          {},
+          el("summary", {
+            text: `${past.length} sent before, last on ${day(past.at(-1).at)}`,
+          }),
+          past.map((p) =>
+            el("p", { class: "say", text: `${p.subject}\n\n${p.body}` }),
+          ),
+        ),
+    );
+  if (l.research?.refusesEmail)
+    return part(
+      el("p", {
+        text: "Their website asks not to be sent sales email. Call them instead.",
+      }),
+    );
+  if (writing === id)
+    return part(el("p", { role: "status", text: "Writing the email…" }));
+  if (!email?.state)
+    return part(
+      el(
+        "div",
+        { class: "row" },
+        button(
+          past.length ? "Write a follow-up" : "Write the email",
+          () => writeOne(id),
+          { class: "main" },
+        ),
+        backend.askClaude &&
+          button("Use the standard one", () => writeOne(id, true)),
+      ),
+    );
+
+  const facts = factsOf(l, inDays(0)),
+    approved = email.state === "approved";
+  if (approved)
+    return part(
+      el("p", { class: "soft small", text: `To ${email.to}` }),
+      el("p", {
+        class: "say",
+        text: `${email.subject}\n\n${wholeText(email, playbook)}`,
+      }),
+      el("p", {
+        class: "small",
+        text: "Approved. It goes out only when you press Send in Gmail.",
+      }),
+      el(
+        "div",
+        { class: "row" },
+        link(gmailLink(email, playbook), "Open in Gmail", "btn main"),
+        copier(wholeText(email, playbook)),
+        button("I sent it", () => sentIt(id)),
+        button("Change it", () => keepEmail(id, { state: "draft" })),
+      ),
+    );
+
+  const field = (name, key, tag, more) =>
+    el(
+      "label",
+      { text: name },
+      el(tag, {
+        id: `email-${key}`,
+        value: email[key] ?? "",
+        // Saved as it is typed in, so that nothing is lost when the card closes.
+        onchange: (e) =>
+          save(id, {
+            email: { ...leads.get(id).email, [key]: e.target.value.trim() },
+          }),
+        ...more,
+      }),
+    );
+  const from = addressesOf(l).find(({ address }) => address === email.to);
+  const stop = el("p", { class: "bad", role: "alert" });
+  return part(
+    el(
+      "div",
+      { class: "why" },
+      el("b", { text: `Angle: ${ANGLES[email.angle]}` }),
+      email.reason && el("p", { text: email.reason }),
+      email.basis?.length > 0 &&
+        el(
+          "p",
+          { class: "small" },
+          "Based on: ",
+          email.basis
+            .map(({ text, url }, i) => [i ? "; " : "", link(url, text) || text])
+            .flat(),
+        ),
+      el("p", {
+        class: "soft small",
+        text:
+          email.by === "Claude"
+            ? "Written by Claude. Read it before you approve it."
+            : "The standard email, the same for everybody.",
+      }),
+    ),
+    field("To", "to", "input", {
+      type: "email",
+      maxlength: 200,
+      list: "addresses",
+      placeholder: "No address found on their site",
+    }),
+    el(
+      "datalist",
+      { id: "addresses" },
+      addressesOf(l).map(({ address }) => el("option", { value: address })),
+    ),
+    from &&
+      el("p", { class: "small" }, link(from.url, "Where they publish it")),
+    field("Subject", "subject", "input", { maxlength: 150 }),
+    field("Text", "body", "textarea", { maxlength: 3000, class: "long" }),
+    warningsOf(l, email, playbook, facts, provenOf([...leads.values()])).map(
+      (text) => el("p", { class: "bad small", text }),
+    ),
+    el(
+      "div",
+      { class: "row" },
+      button(
+        "Approve",
+        () => {
+          const now = {
+            ...leads.get(id).email,
+            to: $("email-to").value.trim(),
+            subject: $("email-subject").value.trim(),
+            body: $("email-body").value.trim(),
+          };
+          stop.textContent = missingFrom(now, playbook);
+          if (!stop.textContent)
+            keepEmail(id, { ...now, state: "approved" }, "Approved");
+        },
+        { class: "main" },
+      ),
+      button("Throw away", () =>
+        keepEmail(id, { state: null }, "Thrown away. Nothing was sent"),
+      ),
+    ),
+    stop,
+  );
+}
+/** A person says they sent it: it goes into the history and the follow-up gets its date. */
+async function sentIt(id) {
+  const l = leads.get(id),
+    { to, subject, body, angle, past = [] } = l.email;
+  const due = inDays(EMAIL_DAYS);
+  if (
+    await save(
+      id,
+      {
+        stage: l.stage === "new" ? "contacted" : l.stage,
+        // A meeting keeps its day.
+        ...(l.stage !== "meeting" && { due }),
+        note: $("note")?.value ?? l.note,
+        happened: "Sent an email",
+        email: {
+          state: null,
+          past: [
+            ...past,
+            { at: new Date().toISOString(), to, subject, body, angle },
+          ],
+        },
+      },
+      l.stage === "meeting"
+        ? "Sent. The meeting day stays"
+        : `Sent. ${dateText({ stage: "contacted", due })}`,
+    )
+  ) {
+    draft = "";
+    $("box").close();
+  }
+}
+
+// ---------- Emails: what is waiting, in the order to do it ----------
+const AT_ONCE = 5;
+let bulk = null;
+function drawEmails() {
+  const all = [...leads.values()].filter((l) => !ui.who || l.owner === ui.who);
+  const best = (a, b) => worthOf(b) - worthOf(a);
+  const check = all.filter((l) => emailState(l) === "draft").sort(best),
+    send = all.filter((l) => emailState(l) === "approved").sort(best),
+    follow = all.filter(
+      (l) => canWrite(l) && l.email?.past?.length && isDue(l),
+    ),
+    next = all
+      .filter((l) => l.stage === "new" && canWrite(l) && addressesOf(l).length)
+      .sort(best);
+  const waiting = check.length + send.length + follow.length;
+  $("toEmails").textContent = waiting ? `Emails: ${waiting}` : "Emails";
+  if (view !== "emails") return;
+  const row = (what) => (l) =>
+    el(
+      "li",
+      {},
+      button("", () => showEmail(l.id), { "aria-label": `Open ${l.name}` }),
+      el("b", { text: l.name }),
+      el("span", { class: "soft", text: what(l) }),
+    );
+  const group = (title, about, list, what, more) =>
+    el(
+      "section",
+      {},
+      el("h2", {}, title, el("span", { class: "soft", text: list.length })),
+      el("p", { class: "soft", text: about }),
+      more,
+      list.length > 0 &&
+        el("ul", { class: "list" }, list.slice(0, SHOWN).map(row(what))),
+      list.length > SHOWN &&
+        el("p", {
+          class: "soft small",
+          text: `And ${list.length - SHOWN} more`,
+        }),
+    );
+  const n = Math.min(AT_ONCE, next.length);
+  $("emails").replaceChildren(
+    group(
+      "To check",
+      "Read it, change it, approve it or throw it away.",
+      check,
+      (l) => l.email.subject,
+    ),
+    group(
+      "Approved",
+      "Open it in Gmail, send it, then press “I sent it”.",
+      send,
+      (l) => `To ${l.email.to}`,
+    ),
+    group(
+      "Follow-up due",
+      "They were emailed and did not answer yet.",
+      follow,
+      (l) => dateText(l),
+    ),
+    group(
+      "Next to write",
+      "New leads with an address on their own website, best first.",
+      next,
+      (l) => [l.person, l.kind].filter(Boolean).join(", "),
+      n > 0 &&
+        el(
+          "div",
+          { class: "row" },
+          button(
+            bulk ? "Stop" : `Write ${n === 1 ? "one draft" : `${n} drafts`}`,
+            () => (bulk ? (bulk.stop = true) : writeSome(next.slice(0, n))),
+            { class: "main", disabled: !bulk && !!writing },
+          ),
+          bulk && el("span", { role: "status", text: bulk.text }),
+        ),
+    ),
+  );
+}
+const showEmail = (id) => {
+  show(id);
+  $("mail")?.scrollIntoView({ block: "center" });
+};
+async function writeSome(list) {
+  if (writing) return;
+  bulk = { stop: false, text: "" };
+  let done = 0;
+  for (const l of list) {
+    if (bulk.stop) break;
+    bulk.text = `Writing to ${l.name}, ${done + 1} of ${list.length}`;
+    writing = l.id;
+    draw();
+    try {
+      await writeEmail(l.id);
+      done++;
+    } catch (error) {
+      console.error(error);
+      toast(whyNot(error));
+      break;
+    }
+  }
+  bulk = writing = null;
+  draw();
+  if (done) toast(`${done} ready to check. Nothing was sent`);
+}
+
+// ---------- Learning: what came back, and what every email is written from ----------
+let suggested = null;
+function drawLearning() {
+  for (const key of Object.keys(PLAYBOOK)) $(`p-${key}`).value = playbook[key];
+  const all = [...leads.values()],
+    told = toldOf(all).length;
+  const counted = (title, list, text) =>
+    list.length > 0 &&
+    el(
+      "section",
+      {},
+      el("h2", { text: title }),
+      el(
+        "ul",
+        { class: "list" },
+        list.map((x) =>
+          el(
+            "li",
+            {},
+            el("b", { text: x.text }),
+            el("span", { class: "soft", text: text(x) }),
+          ),
+        ),
+      ),
+    );
+  const good = learned.patterns.filter(({ points }) => points > 0),
+    poor = learned.patterns.filter(({ points }) => points < 0).reverse();
+  $("results").replaceChildren(
+    el(
+      "section",
+      {},
+      el("h2", { text: "Who is worth contacting" }),
+      el("p", {
+        class: "soft",
+        text: learned.ready
+          ? `Counted from ${learned.known} businesses that answered, said no or stayed silent for a week. New leads are ordered by this.`
+          : `${learned.known} of ${LEARNS_FROM} outcomes so far. From ${LEARNS_FROM}, new leads are ordered by what worked. Until then the order comes from what is on their website.`,
+      }),
+      learned.ready &&
+        !good.length &&
+        !poor.length &&
+        el("p", { text: "No kind of business stands out yet." }),
+      learned.ready && good.length > 0 && patternList(good.slice(0, 6)),
+      learned.ready && poor.length > 0 && el("h3", { text: "Answer less" }),
+      learned.ready && poor.length > 0 && patternList(poor.slice(0, 4)),
+    ),
+    ...[
+      counted(
+        "Which sales angle works",
+        anglesOf(all),
+        ({ n, replied, won }) => `${n} emailed, ${replied} replied, ${won} won`,
+      ),
+      counted(
+        "Problems they tell us about",
+        problemsOf(all),
+        ({ n }) => `${n}`,
+      ),
+      counted("Why people said no", refusalsOf(all), ({ n }) => `${n}`),
+    ].filter(Boolean),
+    el(
+      "section",
+      {},
+      el("h2", { text: "New lessons" }),
+      el("p", {
+        class: "soft",
+        text:
+          told < 3
+            ? `Needs 3 cards where somebody filled in why they answered, bought or said no. ${told} so far.`
+            : backend.askClaude
+              ? `Claude looks for patterns in ${told} outcomes. You decide what goes into the playbook.`
+              : "Read the outcomes above and add what you learn to the playbook.",
+      }),
+      told >= 3 &&
+        backend.askClaude &&
+        el(
+          "div",
+          {},
+          button("Find lessons", findLessons, {
+            id: "findLessons",
+            class: "main",
+          }),
+        ),
+      suggested &&
+        !suggested.length &&
+        el("p", { text: "No pattern that two outcomes agree on yet." }),
+      suggested?.length > 0 &&
+        el(
+          "ul",
+          { class: "list plain" },
+          suggested.map((lesson) =>
+            el(
+              "li",
+              {},
+              el("b", { text: lesson.text }),
+              el("span", {
+                class: "soft",
+                text: `From ${lesson.from.map(({ name }) => name).join(", ")}`,
+              }),
+              el(
+                "div",
+                { class: "row" },
+                button("Add to playbook", () => answerLesson(lesson, true)),
+                button("No", () => answerLesson(lesson, false)),
+              ),
+            ),
+          ),
+        ),
+    ),
+  );
+}
+async function findLessons() {
+  const b = $("findLessons");
+  b.disabled = true;
+  b.textContent = "Reading the outcomes…";
+  try {
+    const { told, prompt } = lessonsPrompt([...leads.values()], playbook);
+    suggested = readLessons(await backend.askClaude(prompt), told);
+  } catch (error) {
+    console.error(error);
+    toast(
+      error.code === "rate_limited"
+        ? "Claude is busy. Try again in a few minutes."
+        : "Claude could not be asked. Try again later.",
+    );
+  }
+  drawLearning();
+}
+async function answerLesson(lesson, yes) {
+  if (
+    yes &&
+    !(await savePlaybook(
+      {
+        ...playbook,
+        lessons: [playbook.lessons, lesson.text].filter(Boolean).join("\n"),
+      },
+      "Added. The next emails use it",
+    ))
+  )
+    return;
+  suggested = suggested.filter((l) => l !== lesson);
+  if (!suggested.length) suggested = null;
+  drawLearning();
+}
+async function savePlaybook(values, done) {
+  try {
+    await backend.savePlaybook(values);
+    playbook = values;
+    toast(done);
+    return true;
+  } catch (error) {
+    console.error(error);
+    toast("That was not saved. Try again.");
+    return false;
+  }
+}
+$("book").onsubmit = (e) => {
+  e.preventDefault();
+  savePlaybook(
+    Object.fromEntries(
+      Object.keys(PLAYBOOK).map((key) => [key, $(`p-${key}`).value.trim()]),
+    ),
+    "Playbook saved",
+  );
+};
+const VIEWS = {
+  pipeline: "toPipeline",
+  emails: "toEmails",
+  learning: "toLearning",
+};
+function go(to) {
+  view = to;
+  for (const [name, tab] of Object.entries(VIEWS)) {
+    $(name).hidden = name !== to;
+    name === to
+      ? $(tab).setAttribute("aria-current", "page")
+      : $(tab).removeAttribute("aria-current");
+  }
+  draw();
+  if (to === "learning" && ready) drawLearning();
+}
+for (const [name, tab] of Object.entries(VIEWS))
+  $(tab).onclick = () => go(name);
+
 /** A small form in the dialog. `then` gives the message to show, or throws. */
 function form(title, action, fields, then) {
   open = null;
@@ -904,6 +1657,9 @@ async function run(kind, find, most, onlyNamed) {
       .join(", ");
   try {
     const { place, businesses } = await find();
+    // A list made before says what was seen, so the best can be read first.
+    if (!backend.readsTheWeb)
+      businesses.sort((a, b) => worthOf(b) - worthOf(a));
     const queue = businesses.filter(({ website }) => {
       const had = known.has(siteOf(website));
       if (had) n.had++;
@@ -1096,7 +1852,8 @@ async function enter() {
   );
   if (!team.includes(ui.who)) ui.who = "";
   $("who").value = ui.who;
-  $("pipeline").hidden = false;
+  $("tabs").hidden = false;
+  go("pipeline");
   await load();
   backend.watch(load);
 }

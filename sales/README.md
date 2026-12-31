@@ -2,7 +2,7 @@
 
 Finds businesses, reads their websites, and puts them on a kanban board the whole team shares.
 
-**The board is the whole app.** Everything happens on a column or on a card:
+**The board is the front page.** Selling happens on a column or on a card:
 
 | Column    | What it is for                                                           | What moves a card on  |
 | --------- | ------------------------------------------------------------------------ | --------------------- |
@@ -17,8 +17,22 @@ On a card a person presses what happened, and the card moves, gets its next date
 cards that need somebody now. Each column says how many go on, and "Find leads" shows which kinds of business have replied and
 bought, so the next search starts from what works.
 
-It sends nothing by itself. Businesses come from OpenStreetMap, and each one’s own website is read for ad tags, video, a phone
-number and who runs it. Everything is found by fixed rules, not AI, and each reason links to the page it came from.
+## Emails and learning
+
+**Emails** takes one prospect from research to an approved email: a sales angle with the facts behind it, a draft, a person who
+changes, approves or throws it away, then "Open in Gmail" and "I sent it", which sets the follow-up. Nothing is sent by the board.
+An email can be approved only with a sign-off that says who writes, from where, and how to say no. A business whose website refuses
+sales email gets no draft.
+
+**Learning** closes the loop. When somebody answers, buys or says no, the card asks why. From 10 outcomes, every new lead is
+ranked by how businesses like it went, and the card shows the numbers behind that. This is counting (`public/learn.js`), and small
+numbers move little. Accepted lessons, problems, answered emails and results a client agreed to share go into the next emails.
+
+Drafts are written by Claude where `backend.askClaude` exists. The hosted app has none yet, because that needs a key on the server:
+there each email starts from a standard text. Everything else works the same.
+
+Businesses come from OpenStreetMap, and each one’s own website is read for ad tags, video, a phone number, published email
+addresses and who runs it. That is done by fixed rules, not AI, and each reason links to the page it came from.
 
 ## Try it without any account
 

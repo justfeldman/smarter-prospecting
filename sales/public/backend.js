@@ -66,6 +66,23 @@ export async function load() {
     if (data.length < 1000) return rows;
   }
 }
+/** What every email is written from. */
+export async function playbook() {
+  const { data, error } = await db.from("playbook").select("*");
+  if (error) throw error;
+  return data[0]?.words;
+}
+export async function savePlaybook(words) {
+  const { data, error } = await db
+    .from("playbook")
+    .update({ words })
+    .eq("id", 1)
+    .select();
+  if (error || !data[0]) throw error ?? Error("Not found");
+}
+/** Claude needs a key on the server, which is not there yet: emails start from the standard one. */
+export const askClaude = null;
+
 /** Calls `again` whenever the leads may have changed. */
 export function watch(again) {
   setInterval(() => document.hidden || again(), 20_000);

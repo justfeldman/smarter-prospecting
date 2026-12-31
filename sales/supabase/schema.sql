@@ -23,6 +23,12 @@ create table public.leads (
   why jsonb not null default '[]' check (jsonb_typeof(why) = 'array'),
   call text check (length(call) <= 2000),
   message text check (length(message) <= 2000),
+  -- What their own website says: about, news and the email addresses published there.
+  research jsonb check (jsonb_typeof(research) = 'object' and length(research::text) <= 20000),
+  -- The email being written, its state (draft, approved) and the ones sent before.
+  email jsonb check (jsonb_typeof(email) = 'object' and length(email::text) <= 100000),
+  -- Why they answered, bought or said no, and how our ads did for them.
+  learned jsonb check (jsonb_typeof(learned) = 'object' and length(learned::text) <= 5000),
   -- Where we found it. A removed lead is kept, so that a new search does not bring it back.
   source text check (length(source) <= 500),
   stage text not null default 'new'
@@ -38,6 +44,13 @@ create table public.leads (
   created_at timestamptz not null default now(),
   moved_at timestamptz not null default now()
 );
+
+-- What every email is written from. There is one.
+create table public.playbook (
+  id integer primary key default 1 check (id = 1),
+  words jsonb not null default '{}' check (jsonb_typeof(words) = 'object' and length(words::text) <= 20000)
+);
+insert into public.playbook default values;
 
 create function public.is_team() returns boolean
   language sql stable security definer set search_path = ''
@@ -71,9 +84,14 @@ create trigger note_stage before insert or update on public.leads
 
 alter table public.team enable row level security;
 alter table public.leads enable row level security;
-revoke all on public.team, public.leads from anon, authenticated;
+alter table public.playbook enable row level security;
+revoke all on public.team, public.leads, public.playbook from anon, authenticated;
 grant select on public.team to authenticated;
 grant select, insert, update on public.leads to authenticated;
+grant select, update on public.playbook to authenticated;
+create policy "The team reads the playbook" on public.playbook for select to authenticated using (public.is_team());
+create policy "The team changes the playbook" on public.playbook for update to authenticated
+  using (public.is_team()) with check (public.is_team());
 create policy "The team sees the team" on public.team for select to authenticated using (public.is_team());
 create policy "The team sees leads" on public.leads for select to authenticated using (public.is_team());
 create policy "The team adds leads" on public.leads for insert to authenticated with check (public.is_team());

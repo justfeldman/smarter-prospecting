@@ -46,5 +46,10 @@ export type Lead = {
   why: { text: string; url: string }[];
   call: string;
   message: string | null;
+  /** Only what their own website shows. */
+  research: {
+    emails: { address: string; url: string }[];
+    refusesEmail: boolean;
+  };
   source: string;
 };

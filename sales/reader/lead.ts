@@ -131,9 +131,28 @@ export async function readLead(
     message: first
       ? `Hi ${first}, I came across ${name}${business.city ? ` in ${business.city}` : ""}. I help ${words?.whom ?? "businesses"} turn footage they already have into video ads. Would be great to connect.`
       : null,
+    research: {
+      emails: [
+        ...new Map(
+          pages.flatMap(({ emails, url }) =>
+            emails.map((address) => [address, { address, url }] as const),
+          ),
+        ).values(),
+      ].slice(0, 4),
+      refusesEmail: pages.some(({ lines }) => refusesEmail(lines)),
+    },
     source: business.source,
   };
 }
+
+/** A site that says this must not be sent marketing email, whatever address it lists. */
+export const refusesEmail = (lines: readonly string[]) =>
+  lines.some(
+    (text) =>
+      /\b(no (unsolicited|solicitation|spam (please|allowed))|(do|does) not (send|accept|wish to receive|want).{0,25}(unsolicited|solicitation|commercial (e-?mail|electronic))|unsolicited (commercial )?(e-?mails?|messages) (is|are|will) not)\b/i.test(
+        text,
+      ) && !/r[eé]sum[eé]|agenc|recruit/i.test(text),
+  );
 
 const host = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 const key = (url: string) =>
